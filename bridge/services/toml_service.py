@@ -6,10 +6,20 @@ from services import yandex_tts
 
 
 def toml_escape(val) -> str:
-    """Escape string values for safe inclusion in TOML."""
+    """Escape string values for safe inclusion in TOML basic strings."""
     if val is None:
         return ""
-    return str(val).replace("\\", "\\\\").replace('"', '\\"').replace("\n", "").replace("\r", "")
+    s = (
+        str(val)
+        .replace("\\", "\\\\")
+        .replace('"', '\\"')
+        .replace("\b", "\\b")
+        .replace("\t", "\\t")
+        .replace("\f", "\\f")
+        .replace("\n", "")
+        .replace("\r", "")
+    )
+    return "".join(ch if ord(ch) >= 0x20 and ord(ch) != 0x7F else f"\\u{ord(ch):04x}" for ch in s)
 
 
 def validate_config(cfg: dict) -> None:
@@ -105,6 +115,11 @@ def serialize_toml(cfg: dict) -> str:
         "[donatex]",
         f"enabled = {str(cfg.get('donatex', {}).get('enabled', False)).lower()}",
         f'token = "{toml_escape(cfg.get("donatex", {}).get("token", ""))}"',
+        *(
+            [f'api_key = "{toml_escape(cfg["donatex"]["api_key"])}"']
+            if cfg.get("donatex", {}).get("api_key")
+            else []
+        ),
         "",
         "[goal]",
         f"enabled = {str(cfg.get('goal', {}).get('enabled', False)).lower()}",
@@ -123,6 +138,11 @@ def serialize_toml(cfg: dict) -> str:
         f"max_length = {int(cfg.get('tts', {}).get('max_length', 200))}",
         f'reward_name = "{toml_escape(cfg.get("tts", {}).get("reward_name", "TTS"))}"',
         f'auth_token = "{toml_escape(cfg.get("tts", {}).get("auth_token", yandex_tts.DEFAULT_AUTH_TOKEN))}"',
+        *(
+            [f'endpoint = "{toml_escape(cfg["tts"]["endpoint"])}"']
+            if cfg.get("tts", {}).get("endpoint")
+            else []
+        ),
         "",
     ]
 
@@ -142,7 +162,7 @@ def serialize_toml(cfg: dict) -> str:
     if vip:
         lines.append("[tts.vip_voices]")
         for nick, voice in vip.items():
-            lines.append(f'{toml_escape(nick)} = "{toml_escape(voice)}"')
+            lines.append(f'"{toml_escape(nick)}" = "{toml_escape(voice)}"')
         lines.append("")
 
     # 7. APPEARANCE & THEME PRESET

@@ -83,15 +83,27 @@ class Broadcaster:
         }
 
     def _persist_goal_current(self) -> None:
-        """Persist updated goal progress to config.toml."""
+        """Persist updated goal progress exclusively within the [goal] section of config.toml."""
         if not self.config_path or not self.config_path.exists() or not self.goal_config:
             return
         try:
             txt = self.config_path.read_text("utf-8")
             new_cur = f"{float(self.goal_config['current']):.1f}"
-            new_txt = re.sub(r"(?m)^(current\s*=\s*)[0-9.]+", rf"\g<1>{new_cur}", txt)
-            if new_txt != txt:
-                atomic_write_text(self.config_path, new_txt)
+            section_match = re.search(r"(?m)^\[goal\]\s*$", txt)
+            if not section_match:
+                return
+            start = section_match.end()
+            next_section = re.search(r"(?m)^\[", txt[start:])
+            end = start + next_section.start() if next_section else len(txt)
+            goal_body = txt[start:end]
+            new_goal_body = re.sub(
+                r"(?m)^([ \t]*current\s*=\s*)[-+]?[0-9]+(?:\.[0-9]+)?",
+                rf"\g<1>{new_cur}",
+                goal_body,
+                count=1,
+            )
+            if new_goal_body != goal_body:
+                atomic_write_text(self.config_path, txt[:start] + new_goal_body + txt[end:])
         except Exception as e:
             log.warning("failed to persist goal progress to config.toml: %s", e)
 
@@ -367,12 +379,12 @@ class Broadcaster:
             await self.broadcast({"type": "dnd_status", "active": self.dnd_active})
         elif msg_type == "tts_test":
             self.enqueue_tts(
-                username=data.get("user", "Tester"),
-                text=data.get("text", "Проверка синтеза речи."),
+                username=str(data.get("user") or "Tester"),
+                text=str(data.get("text") or "Проверка синтеза речи."),
                 force=True,
-                force_voice=data.get("voice"),
-                force_speed=data.get("speed"),
-                force_emotion=data.get("emotion"),
+                force_voice=str(data["voice"]) if data.get("voice") is not None else None,
+                force_speed=str(data["speed"]) if data.get("speed") is not None else None,
+                force_emotion=str(data["emotion"]) if data.get("emotion") is not None else None,
             )
         elif msg_type == "media_request_ended":
             request_id = data.get("requestId")
@@ -471,8 +483,12 @@ class Broadcaster:
                         "percent": pct,
                     }
                     self.last_goal = goal_payload
-                    self._create_background_task(self.broadcast(goal_payload))
-                    self._persist_goal_current()
+
+                    async def _persist_and_broadcast_goal(gp: dict) -> None:
+                        await asyncio.to_thread(self._persist_goal_current)
+                        await self.broadcast(gp)
+
+                    self._create_background_task(_persist_and_broadcast_goal(goal_payload))
         elif msg_type == "chat":
             self.chat_history.append(payload)
             # TTS: enqueue chat messages for speech synthesis

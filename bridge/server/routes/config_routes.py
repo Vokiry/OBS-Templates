@@ -37,17 +37,19 @@ def register_config_routes(
     if not enable_settings:
         return
 
+    SECRET_KEYS = {
+        "twitch": ("client_secret",),
+        "donationalerts": ("client_secret", "access_token"),
+        "donatex": ("token", "api_key"),
+        "tts": ("auth_token",),
+    }
+
     async def get_config_handler(request: web.Request) -> web.Response:
         sounds_info = get_sounds_catalog(src_dir)
         has_twitch_token = (project_root / "bridge" / ".twitch_token.json").exists()
         has_da_token = (project_root / "bridge" / ".da_token.json").exists()
         public_config = copy.deepcopy(config)
-        for section, keys in {
-            "twitch": ("client_secret",),
-            "donationalerts": ("client_secret", "access_token"),
-            "donatex": ("token",),
-            "tts": ("auth_token",),
-        }.items():
+        for section, keys in SECRET_KEYS.items():
             for key in keys:
                 if key in public_config.get(section, {}):
                     public_config[section][key] = mask_secret(public_config[section][key])
@@ -72,54 +74,61 @@ def register_config_routes(
 
         if not isinstance(payload, dict):
             return web.json_response({"error": "object expected"}, status=400)
-        section_names = {
+        section_names = (
             "server", "twitch", "twitch_chat", "donationalerts", "donatex", "goal",
             "tts", "appearance", "transitions", "media",
-        }
+        )
         if any(name in payload and not isinstance(payload[name], dict) for name in section_names):
             return web.json_response({"error": "configuration sections must be objects"}, status=400)
 
-        # 1. Update config dict
-        if "server" in payload:
-            config.setdefault("server", {}).update(payload["server"])
-        if "twitch" in payload:
-            config.setdefault("twitch", {}).update(payload["twitch"])
+        if "sounds" in payload:
+            if not isinstance(payload["sounds"], dict):
+                return web.json_response({"error": "sounds must be an object"}, status=400)
+            if "mapping" in payload["sounds"] and not isinstance(payload["sounds"]["mapping"], dict):
+                return web.json_response({"error": "sounds.mapping must be an object"}, status=400)
+
+        # 1. Build candidate config without mutating live state yet
+        candidate = copy.deepcopy(config)
+        for name in section_names:
+            if name in payload:
+                incoming = dict(payload[name])
+                # Preserve existing secret values when caller submits the masked placeholder
+                for secret_key in SECRET_KEYS.get(name, ()):
+                    if incoming.get(secret_key) == "********":
+                        incoming.pop(secret_key, None)
+                candidate.setdefault(name, {}).update(incoming)
+
+        # Validate & serialize BEFORE modifying backups, disk, or live state
+        try:
+            toml_str = serialize_toml(candidate)
+        except (ValueError, TypeError) as exc:
+            return web.json_response({"error": str(exc)}, status=400)
+
+        # 2. Backup existing config and atomically write validated TOML
+        if target_config_path.exists():
+            atomic_write_bytes(target_backup_path, target_config_path.read_bytes())
+        atomic_write_text(target_config_path, toml_str)
+
+        # 3. Commit validated config to live state and broadcast updates
+        config.clear()
+        config.update(candidate)
+
         if "twitch_chat" in payload:
-            config.setdefault("twitch_chat", {}).update(payload["twitch_chat"])
             fade_sec = int(config["twitch_chat"].get("fade_seconds", 45))
             broadcaster.last_chat_config = {"type": "chat_config", "fadeSeconds": fade_sec}
             await broadcaster.broadcast(broadcaster.last_chat_config)
-        if "donationalerts" in payload:
-            config.setdefault("donationalerts", {}).update(payload["donationalerts"])
-        if "donatex" in payload:
-            config.setdefault("donatex", {}).update(payload["donatex"])
         if "goal" in payload:
-            config.setdefault("goal", {}).update(payload["goal"])
             broadcaster.init_goal(config["goal"], target_config_path)
             if broadcaster.last_goal:
                 await broadcaster.broadcast(broadcaster.last_goal)
         if "tts" in payload:
-            config.setdefault("tts", {}).update(payload["tts"])
             broadcaster.init_tts(config["tts"])
         if "appearance" in payload:
-            config.setdefault("appearance", {}).update(payload["appearance"])
             broadcaster.init_appearance(config["appearance"])
             if broadcaster.last_theme:
                 await broadcaster.broadcast(broadcaster.last_theme)
-        if "transitions" in payload:
-            config.setdefault("transitions", {}).update(payload["transitions"])
-        if "media" in payload:
-            config.setdefault("media", {}).update(payload["media"])
 
-        # Backup existing config
-        if target_config_path.exists():
-            atomic_write_bytes(target_backup_path, target_config_path.read_bytes())
-
-        # Write clean TOML without exposing secrets to other local users.
-        toml_str = serialize_toml(config)
-        atomic_write_text(target_config_path, toml_str)
-
-        # 2. Save sound mappings if provided
+        # 4. Save sound mappings if provided
         if "sounds" in payload and "mapping" in payload["sounds"]:
             master_vol = payload["sounds"].get("masterVolume", 0.7)
             sound_data = save_sounds_catalog(src_dir, payload["sounds"]["mapping"], master_volume=master_vol)
@@ -131,7 +140,7 @@ def register_config_routes(
                 }
             )
 
-        # 3. Hot-reload adapters and media without restarting the server.
+        # 5. Hot-reload adapters and media without restarting the server.
         if adapter_mgr:
             await adapter_mgr.reload_if_changed(config)
         if "media" in payload and media_service:
@@ -150,6 +159,7 @@ def register_config_routes(
         if not request.content_type.startswith("multipart/"):
             return web.json_response({"error": "multipart content expected"}, status=400)
         sounds_dir = src_dir / "sounds"
+        sounds_dir.mkdir(parents=True, exist_ok=True)
         try:
             reader = await request.multipart()
             field = await reader.next()

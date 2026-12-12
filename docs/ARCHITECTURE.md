@@ -9,19 +9,26 @@
 ```
 obs-templates/
 ├── src/
-│   ├── tokens/          # Дизайн-токены (цвет, типографика, геометрия system24)
-│   ├── base/            # Базовые стили: fonts / reset / overlay / typography
-│   ├── components/      # Визуальные модули (chat, alerts, countdown, background)
+│   ├── tokens/          # Дизайн-токены (Catppuccin Mocha / Classic, типографика, геометрия system24)
+│   ├── base/            # Базовые стили: fonts / reset / overlay
+│   ├── components/      # Визуальные модули (chat, alerts, countdown, background, now-playing, media-request, tts)
 │   ├── overlays/        # Прозрачные browser sources (1920×1080) для OBS Studio
 │   ├── dock/            # Встроенная OBS док-панель управления (Stream Mode)
 │   ├── settings/        # Веб-панель конфигурации и аудиофайлов (Config Mode)
+│   ├── panels/          # Генератор графических Twitch-панелей (Config Mode)
+│   ├── transitions/     # Видео-маски переходов OBS Stinger (doom-melt, datamosh, scanline) и превью
 │   ├── sounds/          # Локальные аудиофайлы и sounds.json
 │   └── fonts/           # Локальные woff2 шрифты (IBM Plex Sans, IBM Plex Mono, Space Grotesk)
 ├── bridge/              # Локальный асинхронный мост событий (Python, aiohttp, websockets)
-│   ├── alerts_bridge.py # HTTP сервер + WebSocket broadcaster
+│   ├── alerts_bridge.py # Точка входа и CLI-раннер сервера
 │   ├── config.toml      # Локальная конфигурация пользователя
+│   ├── core/            # Broadcaster, AdapterManager, MediaCoordinator, security
+│   ├── server/          # Фабрика приложения aiohttp и модульные роуты (routes/)
+│   ├── services/        # Сервисы: media_service, lyrics_service, yandex_tts, goal, sound, toml, backup, doctor
 │   └── adapters/        # Адаптеры внешних сервисов (Twitch, Twitch Chat, DA, DonateX)
-├── obs/                 # Генератор и коллекции сцен для импорта в OBS Studio
+├── obs/                 # Генератор, синхронизатор и коллекция сцен для OBS Studio
+├── tools/               # Утилиты разработки (generate_mattes.py)
+├── tests/               # Модульные, интеграционные и регрессионные тесты (pytest + JS)
 └── docs/                # Внутренняя документация проекта
 ```
 
@@ -39,14 +46,18 @@ obs-templates/
 - **`/`** — автоматический редирект на пульт управления (`/dock`).
 - **`/dock`** — веб-интерфейс панели управления для Custom Browser Docks в OBS.
 - **`/settings`** — графическая веб-панель настроек (доступна при запуске с флагом `--settings`).
-- **`/src/...`** — раздача оверлеев, стилей, компонентов, локальных шрифтов и звуков.
-- **`/events`** — WebSocket-шина (`ws://127.0.0.1:8787/events`). Поддерживает многопоточную рассылку и кэширование состояний (статус сцены, активный опрос, прогноз, смайлы и бейджи) для мгновенной доставки новым оверлеям.
-- **`GET /health`** — JSON-статус работы сервера, количества подключённых оверлеев, активных адаптеров и режима настроек.
-- **`GET /api/config` / `POST /api/config`** — чтение и безопасное сохранение настроек в `config.toml` (с созданием `.bak` бэкапа) и `sounds.json`.
-- **`POST /api/sounds/upload`** — загрузка пользовательских аудиофайлов (`.wav`, `.mp3`, `.ogg`) в `src/sounds/`.
+- **`/panels`** — генератор Twitch-панелей в стилистике system24 (доступен с флагом `--settings`).
+- **`/src/...`** — раздача оверлеев, стилей, компонентов, локальных шрифтов, переходов и звуков.
+- **`/events`** — WebSocket-шина (`ws://127.0.0.1:8787/events`). Поддерживает многопоточную рассылку и кэширование состояний (статус сцены, тема, DND, активный опрос, прогноз, смайлы, бейджи, цель, текущий трек, лирика) для мгновенной доставки новым оверлеям.
+- **`GET /health`** — JSON-статус работы сервера, количества подключённых оверлеев, активных адаптеров, темы, DND и режима настроек.
+- **`GET /api/doctor` / `GET /api/system/doctor`** — расширенная диагностика всех модулей (защищено same-origin / API key).
+- **`GET /api/config` / `POST /api/config`** — чтение и атомарное сохранение настроек в `config.toml` (с валидацией, сохранением `.bak` бэкапа и live-перезагрузкой адаптеров) и `sounds.json`.
+- **`GET /api/backup/export` / `POST /api/backup/import`** — экспорт и транзакционное восстановление архива конфигурации, звуков и сцен.
+- **`POST /api/sounds/upload`** — загрузка пользовательских аудиофайлов (`.wav`, `.mp3`, `.ogg`, `.flac`) в `src/sounds/`.
 - **`GET /api/twitch/badges`** — полный каталог 540+ официальных графических бейджей Twitch (включая все Drops).
-- **`POST /api/media/skip`** — пропуск текущего трека в YouTube плеере и DonateX API.
+- **`GET /api/media/status` / `GET /api/media/cover` / `POST /api/media/control` / `POST /api/media/skip`** — статус и управление локальным плеером (MPRIS / SMTC) и очередью заказов DonateX.
 - **`POST /api/donations/skip`** — моментальный скип доната в DonateX, DonationAlerts и гашение алерта на экране.
+- **`POST /api/tts/stop`** — немедленная остановка очереди и воспроизведения чат-TTS.
 - **`POST /notify`** — HTTP API для эмуляции или внешней отправки событий:
   ```bash
   # Пример отправки алерта:
@@ -209,4 +220,4 @@ systemctl --user status system-bridge.service
 
 - **Стилизация**: CSS-файл размещается рядом с компонентом в `src/components/`, имена классов имеют префикс компонента (`.chat__*`, `.alert__*`), геометрия строится строго по токенам из `src/tokens/tokens.css` (радиус 0px, 1px границы).
 - **Изоляция скриптов**: все JS-скрипты оверлеев и компонентов оборачиваются в IIFE (`(() => { ... })()`), чтобы предотвратить конфликт глобальных переменных при подключении в общие страницы.
-- **Адаптеры**: новый адаптер создаётся в `bridge/adapters/<name>.py` с асинхронной функцией `run(config, broadcast)` и регистрируется в словаре `spawn_adapters` файла `alerts_bridge.py`.
+- **Адаптеры**: новый адаптер создаётся в `bridge/adapters/<name>.py` с асинхронной функцией `run(config, broadcast)` и функцией `get_status()`, после чего регистрируется в `AdapterManager._prepare_sections()` в `bridge/core/adapter_manager.py`.

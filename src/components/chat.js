@@ -234,42 +234,58 @@
     return rawUrl;
   }
 
-  function formatTextWithEmotes(text, twitchEmotes = []) {
-    if (!text) return '';
+  function isSafeHttpUrl(url) {
+    return typeof url === 'string' && /^https?:\/\//i.test(url);
+  }
 
-    // 1. Process native Twitch emotes by character slice ranges if provided from IRC
-    let tokens = [text];
-    if (twitchEmotes && twitchEmotes.length > 0) {
-      const sorted = [...twitchEmotes].sort((a, b) => b.start - a.start);
-      let cur = text;
-      for (const e of sorted) {
-        if (e.start >= 0 && e.end <= cur.length) {
-          const before = cur.slice(0, e.start);
-          const after = cur.slice(e.end);
-          const img = `<img class="chat__emote" src="${e.url}" alt="emote">`;
-          cur = before + '\uFFF0' + img + '\uFFF1' + after;
-        }
-      }
-      tokens = cur.split(/(\uFFF0[^\uFFF1]+\uFFF1)/);
-    }
-
-    // 2. Process remaining text chunks for 7TV & global seed emotes, safely escaping HTML
-    const htmlParts = [];
-    for (const token of tokens) {
-      if (token.startsWith('\uFFF0') && token.endsWith('\uFFF1')) {
-        htmlParts.push(token.slice(1, -1));
+  function appendTextChunkWith7TV(fragment, chunk) {
+    if (!chunk) return;
+    const words = chunk.split(' ');
+    for (let i = 0; i < words.length; i++) {
+      if (i > 0) fragment.appendChild(document.createTextNode(' '));
+      const w = words[i];
+      if (w && Object.hasOwn(emotesMap, w) && isSafeHttpUrl(emotesMap[w])) {
+        const img = document.createElement('img');
+        img.className = 'chat__emote';
+        img.src = emotesMap[w];
+        img.alt = w;
+        img.title = w;
+        fragment.appendChild(img);
       } else {
-        const words = token.split(' ');
-        const formattedWords = words.map(w => {
-          if (emotesMap[w]) {
-            return `<img class="chat__emote" src="${emotesMap[w]}" alt="${w}" title="${w}">`;
-          }
-          return w.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-        });
-        htmlParts.push(formattedWords.join(' '));
+        fragment.appendChild(document.createTextNode(w));
       }
     }
-    return htmlParts.join('');
+  }
+
+  function renderTextWithEmotes(text, twitchEmotes = []) {
+    const fragment = document.createDocumentFragment();
+    if (!text) return fragment;
+
+    // 1. Slice text cleanly around valid, non-overlapping native Twitch emote ranges
+    const validRanges = Array.isArray(twitchEmotes)
+      ? twitchEmotes
+          .filter(e => e && Number.isInteger(e.start) && Number.isInteger(e.end) && e.start >= 0 && e.end > e.start && e.end <= text.length && isSafeHttpUrl(e.url))
+          .sort((a, b) => a.start - b.start)
+      : [];
+
+    let cursor = 0;
+    for (const e of validRanges) {
+      if (e.start < cursor) continue;
+      if (e.start > cursor) {
+        appendTextChunkWith7TV(fragment, text.slice(cursor, e.start));
+      }
+      const img = document.createElement('img');
+      img.className = 'chat__emote';
+      img.src = e.url;
+      img.alt = text.slice(e.start, e.end) || 'emote';
+      fragment.appendChild(img);
+      cursor = e.end;
+    }
+
+    if (cursor < text.length) {
+      appendTextChunkWith7TV(fragment, text.slice(cursor));
+    }
+    return fragment;
   }
 
   async function addMessage(user, rawText, color, twitchEmotes = [], subtype = 'message', extra = {}) {
@@ -312,8 +328,13 @@
         const badgesEl = document.createElement('span');
         badgesEl.className = 'chat__badges';
         for (const b of extra.badges) {
-          const badgeUrl = badgesMap[`${b.set}/${b.version}`] || badgesMap[`${b.set}/1`] || badgesMap[`${b.set}/0`];
-          if (badgeUrl) {
+          const keyExact = `${b.set}/${b.version}`;
+          const keyV1 = `${b.set}/1`;
+          const keyV0 = `${b.set}/0`;
+          const badgeUrl = (Object.hasOwn(badgesMap, keyExact) && badgesMap[keyExact])
+            || (Object.hasOwn(badgesMap, keyV1) && badgesMap[keyV1])
+            || (Object.hasOwn(badgesMap, keyV0) && badgesMap[keyV0]);
+          if (badgeUrl && isSafeHttpUrl(badgeUrl)) {
             const img = document.createElement('img');
             img.className = 'chat__badge';
             img.src = badgeUrl;
@@ -339,7 +360,7 @@
     if (cleanText || !mediaUrl) {
       const textEl = document.createElement('span');
       textEl.className = 'chat__text';
-      textEl.innerHTML = formatTextWithEmotes(cleanText || rawText, twitchEmotes);
+      textEl.appendChild(renderTextWithEmotes(cleanText || rawText, twitchEmotes));
       contentEl.append(textEl);
     }
 
@@ -457,12 +478,14 @@
 
     let choicesHtml = '';
     (data.choices || []).forEach((c, idx) => {
-      const pct = c.percent !== undefined ? c.percent : (totalVotes > 0 ? Math.round((c.votes || 0) / totalVotes * 100) : 0);
+      const rawPct = c.percent !== undefined ? Number(c.percent) : (totalVotes > 0 ? Math.round((Number(c.votes) || 0) / totalVotes * 100) : 0);
+      const pct = Number.isFinite(rawPct) ? Math.max(0, Math.min(100, rawPct)) : 0;
+      const votes = Number.isFinite(Number(c.votes)) ? Number(c.votes) : 0;
       choicesHtml += `
         <div class="chat__poll-choice">
           <div class="chat__poll-choice-label">
             <span>${idx + 1}. ${escapeHtml(c.title)}</span>
-            <span>${pct}% (${c.votes || 0})</span>
+            <span>${pct}% (${votes})</span>
           </div>
           <div class="chat__poll-bar">
             <div class="chat__poll-bar-fill" style="width: ${pct}%"></div>
@@ -546,16 +569,19 @@
     const totalPoints = data.totalPoints || (data.outcomes ? data.outcomes.reduce((a, b) => a + (b.points || 0), 0) : 0);
     let outcomesHtml = '';
     (data.outcomes || []).forEach((o, idx) => {
-      const colorClass = (o.color || (idx === 0 ? 'blue' : 'pink')).toLowerCase();
-      const pct = o.percent !== undefined ? o.percent : (totalPoints > 0 ? Math.round((o.points || 0) / totalPoints * 100) : 0);
+      const rawColor = String(o.color || (idx === 0 ? 'blue' : 'pink')).toLowerCase();
+      const colorClass = rawColor === 'pink' ? 'pink' : 'blue';
+      const rawPct = o.percent !== undefined ? Number(o.percent) : (totalPoints > 0 ? Math.round((Number(o.points) || 0) / totalPoints * 100) : 0);
+      const pct = Number.isFinite(rawPct) ? Math.max(0, Math.min(100, rawPct)) : 0;
+      const pts = Number.isFinite(Number(o.points)) ? Number(o.points) : 0;
       outcomesHtml += `
-        <div class="chat__pred-outcome chat__pred-outcome--${colorClass}" data-id="${o.id}">
+        <div class="chat__pred-outcome chat__pred-outcome--${colorClass}" data-id="${escapeHtml(o.id || '')}">
           <div style="display:flex; justify-content:space-between; font-weight:bold;">
             <span>${escapeHtml(o.title)}</span>
             <span>${pct}%</span>
           </div>
           <div style="font-size:10px; color:var(--color-muted);">
-            ${o.points ? o.points.toLocaleString() + ' pts' : '0 pts'}
+            ${pts ? pts.toLocaleString() + ' pts' : '0 pts'}
           </div>
         </div>
       `;
@@ -564,7 +590,7 @@
     predBox.innerHTML = `
       <div class="chat__pred-header">
         <span class="chat__pred-title">[ PREDICTION // ${escapeHtml(data.title || 'Bet')} ]</span>
-        <span class="chat__pred-status">[ ${(data.status || 'ACTIVE').toUpperCase()} ]</span>
+        <span class="chat__pred-status">[ ${escapeHtml(String(data.status || 'ACTIVE').toUpperCase())} ]</span>
       </div>
       <div class="chat__pred-outcomes">${outcomesHtml}</div>
     `;
@@ -610,16 +636,18 @@
           } else if (data.type === 'chat_history' && Array.isArray(data.messages)) {
             chatBody.innerHTML = '';
             hasLiveMessage = true;
-            for (const m of data.messages) {
-              if (m && m.user) {
-                addMessage(m.user, m.text || '', m.color, m.emotes, m.subtype || 'message', {
-                  announcementColor: m.announcementColor,
-                  rewardTitle: m.rewardTitle,
-                  rewardCost: m.rewardCost,
-                  badges: m.badges
-                });
+            (async () => {
+              for (const m of data.messages) {
+                if (m && m.user) {
+                  await addMessage(m.user, m.text || '', m.color, m.emotes, m.subtype || 'message', {
+                    announcementColor: m.announcementColor,
+                    rewardTitle: m.rewardTitle,
+                    rewardCost: m.rewardCost,
+                    badges: m.badges
+                  });
+                }
               }
-            }
+            })();
           } else if (data.type === '7tv_emotes') {
             if (data.cdnBase && !params.get('source')) {
               cdnBase = data.cdnBase;

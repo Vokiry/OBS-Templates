@@ -2,11 +2,12 @@
   // 1. Positioning logic based on ?pos= URL parameter
   const params = new URLSearchParams(location.search);
   const pos = params.get('pos');
+  const cleanPos = pos ? pos.trim().replace(/[^a-z0-9_-]/gi, '') : '';
   const overlay = document.querySelector('.overlay');
   if (overlay) {
-    if (pos) {
+    if (cleanPos) {
       overlay.className = overlay.className.replace(/\boverlay--\S+/g, '').trim();
-      overlay.classList.add('overlay--' + pos);
+      overlay.classList.add('overlay--' + cleanPos);
     } else if (!overlay.className.includes('overlay--')) {
       overlay.classList.add('overlay--top-left');
     }
@@ -164,6 +165,10 @@
         return ws;
       };
       window.WebSocket.prototype = OriginalWebSocket.prototype;
+      window.WebSocket.CONNECTING = OriginalWebSocket.CONNECTING;
+      window.WebSocket.OPEN = OriginalWebSocket.OPEN;
+      window.WebSocket.CLOSING = OriginalWebSocket.CLOSING;
+      window.WebSocket.CLOSED = OriginalWebSocket.CLOSED;
     }
   } catch (e) {}
 })();

@@ -220,8 +220,9 @@ class AlertQueue {
       } catch (e) {}
     }
 
+    const safeTitle = String(event.title || '');
     // Pre-populate text to measure accurate targetHeight including progress bar and title
-    titleText.textContent = ' ' + (event.title || '');
+    titleText.textContent = ' ' + safeTitle;
     progress.textContent = this.bar(1);
 
     el.style.opacity = '0';
@@ -249,28 +250,30 @@ class AlertQueue {
       }
     }, 320);
 
-    if (this.reducedMotion) {
+    if (this.reducedMotion || safeTitle.length === 0) {
       spinner.replaceWith(this.doneMark());
       cursor.remove();
-      titleText.textContent = ' ' + event.title;
+      titleText.textContent = ' ' + safeTitle;
     } else {
       let frame = 0;
       let typed = 0;
-      timers.push(setInterval(() => {
+      const spinTimer = setInterval(() => {
         frame = (frame + 1) % SPIN_FRAMES.length;
         spinner.textContent = SPIN_FRAMES[frame];
-      }, SPIN_INTERVAL_MS));
+      }, SPIN_INTERVAL_MS);
+      timers.push(spinTimer);
 
-      timers.push(setInterval(() => {
+      const typeTimer = setInterval(() => {
         typed += 1;
-        titleText.textContent = ' ' + event.title.slice(0, typed);
-        if (typed >= event.title.length) {
-          clearInterval(timers[0]);
-          clearInterval(timers[1]);
+        titleText.textContent = ' ' + safeTitle.slice(0, typed);
+        if (typed >= safeTitle.length) {
+          clearInterval(spinTimer);
+          clearInterval(typeTimer);
           spinner.replaceWith(this.doneMark());
           cursor.remove();
         }
-      }, TYPE_INTERVAL_MS));
+      }, TYPE_INTERVAL_MS);
+      timers.push(typeTimer);
     }
 
     if (this.reducedMotion) {
@@ -307,6 +310,8 @@ class AlertQueue {
   }
 
   dismiss(el, timers, audios = []) {
+    if (!el || el.dataset.dismissed === '1') return;
+    el.dataset.dismissed = '1';
     this.activeAlerts = this.activeAlerts.filter(a => a.el !== el);
     // clearTimeout works for both setTimeout and setInterval IDs (shared ID pool)
     timers.forEach(id => clearTimeout(id));
@@ -325,7 +330,7 @@ class AlertQueue {
     });
     el.addEventListener('transitionend', () => el.remove(), { once: true });
     setTimeout(() => el.remove(), EXIT_FALLBACK_MS);
-    this.activeCount -= 1;
+    this.activeCount = Math.max(0, this.activeCount - 1);
     setTimeout(() => this.next(), NEXT_DELAY_MS);
   }
 }

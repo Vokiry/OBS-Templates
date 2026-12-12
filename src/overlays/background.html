@@ -11,17 +11,20 @@
 <body>
   <div class="bg"></div>
   <div class="hud"></div>
+  <script src="overlay.js"></script>
   <script>
     (() => {
       const params = new URLSearchParams(location.search);
       const fx = params.get('fx');
       if (fx && fx !== 'off') {
-        document.body.classList.add('fx--' + fx);
+        const cleanFx = fx.trim().replace(/[^a-z0-9_-]/gi, '');
+        if (cleanFx) document.body.classList.add('fx--' + cleanFx);
       }
 
       const explicitAnim = params.get('anim');
       if (explicitAnim && explicitAnim !== 'off' && explicitAnim !== 'none') {
-        document.body.classList.add('anim--' + explicitAnim);
+        const cleanAnim = explicitAnim.trim().replace(/[^a-z0-9_-]/gi, '');
+        if (cleanAnim) document.body.classList.add('anim--' + cleanAnim);
       }
 
       function applyStateAnim(state) {
@@ -41,7 +44,7 @@
       }
 
       const wsParam = params.get('ws');
-      if (wsParam !== 'off' && !explicitAnim) {
+      if (wsParam !== 'off') {
         const wsUrl = wsParam || `ws://${location.host || '127.0.0.1:8787'}/events`;
         let retryDelay = 1000;
         const connect = () => {
@@ -50,7 +53,7 @@
           socket.onmessage = (msg) => {
             try {
               const data = JSON.parse(msg.data);
-              if (data.type === 'status' && data.state) {
+              if (data.type === 'status' && data.state && !explicitAnim) {
                 applyStateAnim(data.state);
               }
             } catch (e) {}

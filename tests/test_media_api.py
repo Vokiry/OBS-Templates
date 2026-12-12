@@ -10,14 +10,15 @@ from bridge.services.media_service import DummyMediaTracker, MediaService
 
 
 @pytest.fixture
-async def media_client(aiohttp_client) -> TestClient:
+async def media_client(aiohttp_client, tmp_path) -> TestClient:
     broadcaster = Broadcaster()
     tracker = DummyMediaTracker(lambda s: None)
     config = {
         "server": {"host": "127.0.0.1", "port": 8787},
-        "media": {"enabled": True, "player": "auto", "auto_pause": True},
+        "media": {"enabled": True, "player": "auto", "auto_pause": True, "show_lyrics": False},
     }
     media_service = MediaService(broadcaster, config, tracker=tracker)
+    media_service.lyrics_service.cache_dir = tmp_path / "lyrics_cache"
     tracker.on_update = media_service._handle_tracker_update
     await tracker.start()
 
@@ -68,7 +69,9 @@ async def test_media_control_endpoint(media_client: TestClient) -> None:
 
 @pytest.mark.asyncio
 async def test_media_doctor_diagnostics(media_client: TestClient) -> None:
-    resp = await media_client.get("/api/doctor")
+    resp = await media_client.get(
+        "/api/doctor", headers={"Referer": str(media_client.make_url("/settings"))}
+    )
     assert resp.status == 200
     data = await resp.json()
     assert "media" in data

@@ -142,9 +142,10 @@ async def run(config: dict, broadcast) -> None:
 
     def redemption_event(event):
         reward = getattr(event, "reward", None)
+        reward_id = getattr(reward, "id", None) if reward else None
         reward_title = getattr(reward, "title", "Награда") if reward else "Награда"
         reward_cost = getattr(reward, "cost", 0) if reward else 0
-        return {
+        payload = {
             "type": "chat",
             "subtype": "reward",
             "user": event.user_name or event.user_login or "Viewer",
@@ -152,11 +153,17 @@ async def run(config: dict, broadcast) -> None:
             "rewardCost": reward_cost,
             "text": event.user_input or "",
         }
+        if reward_id:
+            payload["rewardId"] = reward_id
+        redemption_id = getattr(event, "id", None)
+        if redemption_id:
+            payload["redemptionId"] = redemption_id
+        return payload
 
-    twitch = None
-    eventsub = None
     try:
         while True:
+            twitch = None
+            eventsub = None
             try:
                 twitch = await Twitch(config["client_id"], config["client_secret"])
                 helper = UserAuthenticationStorageHelper(
@@ -165,6 +172,8 @@ async def run(config: dict, broadcast) -> None:
                 await helper.bind()
                 storage_path.chmod(0o600)
                 user = await first(twitch.get_users())
+                if not user:
+                    raise RuntimeError("Twitch get_users() returned no authenticated user")
                 user_id = user.id
                 log.info("twitch authenticated as %s (%s)", user.display_name, user_id)
 
@@ -295,9 +304,17 @@ async def run(config: dict, broadcast) -> None:
                 stats_task = asyncio.create_task(poll_stream_stats(twitch, user_id))
                 try:
                     while True:
-                        await asyncio.sleep(3600)
+                        await asyncio.sleep(10)
+                        # Detect silent EventSub task death and force reconnect
+                        es_task = getattr(eventsub, "_EventSubWebsocket__task", None)
+                        if es_task is not None and es_task.done():
+                            raise RuntimeError("Twitch EventSub websocket loop terminated")
                 finally:
                     stats_task.cancel()
+                    try:
+                        await stats_task
+                    except (asyncio.CancelledError, Exception):
+                        pass
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
@@ -305,14 +322,17 @@ async def run(config: dict, broadcast) -> None:
                 last_error = str(exc)
                 log.warning("twitch connection lost (%s), reconnecting in 10s", exc)
                 await asyncio.sleep(10)
+            finally:
+                is_connected = False
+                if eventsub:
+                    try:
+                        await eventsub.stop()
+                    except Exception:
+                        pass
+                if twitch:
+                    try:
+                        await twitch.close()
+                    except Exception:
+                        pass
     finally:
-        if eventsub:
-            try:
-                await eventsub.stop()
-            except Exception:
-                pass
-        if twitch:
-            try:
-                await twitch.close()
-            except Exception:
-                pass
+        is_connected = False

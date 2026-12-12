@@ -44,10 +44,12 @@
       goalBox.classList.add('goal--compact');
     }
 
+    const parsedCurrent = parseFloat(params.get('current'));
+    const parsedTarget = parseFloat(params.get('target'));
     let state = {
       title: params.get('title') || 'Сбор на цель',
-      current: parseFloat(params.get('current') || 0),
-      target: Math.max(0.01, parseFloat(params.get('target') || 10000)),
+      current: Number.isFinite(parsedCurrent) ? parsedCurrent : 0,
+      target: Math.max(0.01, Number.isFinite(parsedTarget) ? parsedTarget : 10000),
       currency: params.get('currency') || 'RUB',
       percent: 0
     };
@@ -70,7 +72,6 @@
       return `[${'#'.repeat(filledCount)}${'-'.repeat(emptyCount)}]`;
     }
 
-    let animFrame = null;
     function updateDisplay(targetState) {
       Object.assign(state, targetState);
 
@@ -78,16 +79,9 @@
       state.percent = pct;
 
       const currSign = formatCurrency(state.currency);
-
-      if (params.get('variant') === 'compact') {
-        titleEl.textContent = `[ GOAL // ${state.title.toUpperCase()} ]`;
-        currentEl.textContent = `${formatNumber(state.current)} ${currSign}`;
-        targetEl.textContent = `/ ${formatNumber(state.target)} ${currSign}`;
-      } else {
-        titleEl.textContent = `[ GOAL // ${state.title.toUpperCase()} ]`;
-        currentEl.textContent = `${formatNumber(state.current)} ${currSign}`;
-        targetEl.textContent = `/ ${formatNumber(state.target)} ${currSign}`;
-      }
+      titleEl.textContent = `[ GOAL // ${state.title.toUpperCase()} ]`;
+      currentEl.textContent = `${formatNumber(state.current)} ${currSign}`;
+      targetEl.textContent = `/ ${formatNumber(state.target)} ${currSign}`;
 
       barEl.textContent = renderAsciiBar(pct);
       pctEl.textContent = `${pct.toFixed(1)}%`;

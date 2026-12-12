@@ -49,10 +49,19 @@ def get_sounds_catalog(src_dir: Path) -> dict:
 def save_sounds_catalog(src_dir: Path, mapping: dict, master_volume: float = 0.7) -> dict:
     """Save sound mappings and master volume to sounds.json."""
     sounds_dir = src_dir / "sounds"
+    sounds_dir.mkdir(parents=True, exist_ok=True)
     sounds_json_path = sounds_dir / "sounds.json"
+    safe_sounds = {}
+    for k, fname in mapping.items():
+        if not isinstance(k, str) or not isinstance(fname, str):
+            continue
+        clean_name = Path(fname.replace("\\", "/")).name
+        if not clean_name or clean_name in (".", ".."):
+            continue
+        safe_sounds[k] = {"file": f"../sounds/{clean_name}", "volume": 0.8}
     data = {
         "masterVolume": max(0.0, min(1.0, float(master_volume))),
-        "sounds": {k: {"file": f"../sounds/{fname}", "volume": 0.8} for k, fname in mapping.items()},
+        "sounds": safe_sounds,
     }
     atomic_write_text(sounds_json_path, json.dumps(data, indent=2, ensure_ascii=False), mode=0o644)
     return data

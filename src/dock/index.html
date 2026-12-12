@@ -22,11 +22,11 @@
         </div>
       </div>
       <div class="dock__status-bar">
-        <span class="dock__tag is-ok" id="bridge-status" style="color: #63E6BE;">● ONLINE</span>
-        <span class="dock__tag is-off" id="tag-tw" title="Twitch Events" style="color: #E5484D;">○ TW</span>
-        <span class="dock__tag is-off" id="tag-chat" title="Twitch Chat" style="color: #E5484D;">○ CHAT</span>
-        <span class="dock__tag is-off" id="tag-da" title="DonationAlerts" style="color: #E5484D;">○ DA</span>
-        <span class="dock__tag is-off" id="tag-dx" title="DonateX" style="color: #E5484D;">○ DX</span>
+        <span class="dock__tag is-ok" id="bridge-status" style="color: var(--color-accent, #63E6BE);">● ONLINE</span>
+        <span class="dock__tag is-off" id="tag-tw" title="Twitch Events" style="color: var(--color-danger, #E5484D);">○ TW</span>
+        <span class="dock__tag is-off" id="tag-chat" title="Twitch Chat" style="color: var(--color-danger, #E5484D);">○ CHAT</span>
+        <span class="dock__tag is-off" id="tag-da" title="DonationAlerts" style="color: var(--color-danger, #E5484D);">○ DA</span>
+        <span class="dock__tag is-off" id="tag-dx" title="DonateX" style="color: var(--color-danger, #E5484D);">○ DX</span>
         <span class="dock__stream-stats" id="stream-stats">[ OFFLINE ]</span>
       </div>
     </header>
@@ -34,13 +34,13 @@
     <!-- 1. Stream State -->
     <div class="dock__section">
       <div class="dock__section-label">stream state</div>
-      <div class="dock__grid dock__grid--3">
-        <button class="dock__btn" onclick="setState('starting')">STARTING</button>
-        <button class="dock__btn dock__btn--active" onclick="setState('main')">MAIN</button>
-        <button class="dock__btn" onclick="setState('chatting')">CHAT</button>
-        <button class="dock__btn" onclick="setState('focus')">FOCUS</button>
-        <button class="dock__btn" onclick="setState('brb')">BRB</button>
-        <button class="dock__btn" onclick="setState('ending')">ENDING</button>
+      <div class="dock__grid dock__grid--3" id="dock-state-grid">
+        <button class="dock__btn" data-state="starting" onclick="setState('starting')">STARTING</button>
+        <button class="dock__btn dock__btn--active" data-state="main" onclick="setState('main')">MAIN</button>
+        <button class="dock__btn" data-state="chatting" onclick="setState('chatting')">CHAT</button>
+        <button class="dock__btn" data-state="focus" onclick="setState('focus')">FOCUS</button>
+        <button class="dock__btn" data-state="brb" onclick="setState('brb')">BRB</button>
+        <button class="dock__btn" data-state="ending" onclick="setState('ending')">ENDING</button>
       </div>
     </div>
 
@@ -79,7 +79,7 @@
         <button class="dock__btn" onclick="clearChat()">CLEAR CHAT</button>
       </div>
       <div class="dock__grid" style="margin-top: 3px;">
-        <button class="dock__btn" onclick="stopTTS()" style="color: #E5484D;">STOP TTS</button>
+        <button class="dock__btn" onclick="stopTTS()" style="color: var(--color-danger, #E5484D);">STOP TTS</button>
         <button class="dock__btn" onclick="toggleDND()" id="btn-dnd" title="Do Not Disturb: mute alert sounds & TTS during cutscenes">DND: OFF</button>
       </div>
     </div>

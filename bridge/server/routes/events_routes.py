@@ -44,12 +44,12 @@ def register_events_routes(app: web.Application, broadcaster) -> None:
             return web.json_response({"ok": True})
         elif payload.get("type") == "tts_test":
             broadcaster.enqueue_tts(
-                username=payload.get("user", "Tester"),
-                text=payload.get("text", "Проверка синтеза речи."),
+                username=str(payload.get("user") or "Tester"),
+                text=str(payload.get("text") or "Проверка синтеза речи."),
                 force=True,
-                force_voice=payload.get("voice"),
-                force_speed=payload.get("speed"),
-                force_emotion=payload.get("emotion"),
+                force_voice=str(payload["voice"]) if payload.get("voice") is not None else None,
+                force_speed=str(payload["speed"]) if payload.get("speed") is not None else None,
+                force_emotion=str(payload["emotion"]) if payload.get("emotion") is not None else None,
             )
             return web.json_response({"ok": True})
 

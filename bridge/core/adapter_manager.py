@@ -37,10 +37,15 @@ class AdapterManager:
             tc_cfg["client_id"] = tw_cfg["client_id"]
             tc_cfg["client_secret"] = tw_cfg.get("client_secret", "")
 
+        server_cfg = full_config.get("server", {})
+        da_cfg = dict(full_config.get("donationalerts", {}))
+        da_cfg["_server_host"] = str(server_cfg.get("host", "127.0.0.1"))
+        da_cfg["_server_port"] = int(server_cfg.get("port", 8787))
+
         return {
-            "twitch": ("adapters.twitch", dict(full_config.get("twitch", {}))),
+            "twitch": ("adapters.twitch", dict(tw_cfg)),
             "twitch_chat": ("adapters.twitch_chat", tc_cfg),
-            "donationalerts": ("adapters.donationalerts", dict(full_config.get("donationalerts", {}))),
+            "donationalerts": ("adapters.donationalerts", da_cfg),
             "donatex": ("adapters.donatex", dict(full_config.get("donatex", {}))),
         }
 

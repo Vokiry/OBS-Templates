@@ -116,6 +116,7 @@
 }
 
 /* Variant 3: Analog Film Grain & Deep Vignette */
+.fx--vhs::after,
 .fx--vhs-grain::after {
   content: "";
   position: absolute;

@@ -187,8 +187,16 @@ async def test_panels_redirect_route(aiohttp_client):
 
 
 @pytest.mark.asyncio
-async def test_system_doctor_api(aiohttp_client):
+async def test_system_doctor_api(aiohttp_client, monkeypatch):
+    import asyncio
+
+    from adapters import twitch_chat
     from bridge.alerts_bridge import AdapterManager
+
+    async def fake_chat_run(_section, _broadcast):
+        await asyncio.sleep(60)
+
+    monkeypatch.setattr(twitch_chat, "run", fake_chat_run)
 
     b = Broadcaster()
     b.init_tts({"mode": "all", "voice": "shitova.us", "volume": 0.8})
@@ -207,7 +215,11 @@ async def test_system_doctor_api(aiohttp_client):
     app = build_app(b, config, enable_settings=True, adapter_mgr=mgr)
     client = await aiohttp_client(app)
 
-    res = await client.get("/api/doctor")
+    # Unauthenticated request must be rejected
+    res_unauth = await client.get("/api/doctor")
+    assert res_unauth.status == 401
+
+    res = await client.get("/api/doctor", headers={"Referer": str(client.make_url("/settings"))})
     assert res.status == 200
     d = await res.json()
 
@@ -233,11 +245,15 @@ async def test_system_doctor_api(aiohttp_client):
 
 
 @pytest.mark.asyncio
-async def test_backup_export_and_import(aiohttp_client, tmp_path):
+async def test_backup_export_and_import(aiohttp_client, tmp_path, monkeypatch):
     import io
     import zipfile
 
     from aiohttp import FormData
+
+    from obs import sync_scenes
+
+    monkeypatch.setattr(sync_scenes, "get_default_obs_path", lambda: tmp_path / "nonexistent_obs.json")
 
     b = Broadcaster()
 

@@ -1,7 +1,9 @@
 """System health, diagnostics, and backup export/import routes."""
 
 import copy
+import json
 import logging
+import sys
 from pathlib import Path
 
 from aiohttp import web
@@ -71,7 +73,7 @@ def register_system_routes(
             adapter_mgr=adapter_mgr,
             adapter_states=adapter_states,
         )
-        return web.json_response(diag, headers={"Access-Control-Allow-Origin": "*"})
+        return web.json_response(diag)
 
     async def export_backup_handler(request: web.Request) -> web.Response:
         zip_bytes, filename = create_backup_zip(project_root, target_config_path, src_dir)
@@ -84,8 +86,11 @@ def register_system_routes(
     async def import_backup_handler(request: web.Request) -> web.Response:
         if not request.content_type.startswith("multipart/"):
             return web.json_response({"error": "multipart content expected"}, status=400)
-        reader = await request.multipart()
-        field = await reader.next()
+        try:
+            reader = await request.multipart()
+            field = await reader.next()
+        except Exception:
+            return web.json_response({"error": "failed to parse multipart data"}, status=400)
         if not field or not field.filename:
             return web.json_response({"error": "no backup file provided"}, status=400)
 
@@ -99,13 +104,33 @@ def register_system_routes(
             config.clear()
             config.update(copy.deepcopy(cfg))
             broadcaster.init_goal(config.get("goal", {}), target_config_path)
+            if broadcaster.last_goal:
+                await broadcaster.broadcast(broadcaster.last_goal)
             broadcaster.init_tts(config.get("tts", {}))
-            sounds_data = get_sounds_catalog(src_dir)
-            await broadcaster.broadcast({
-                "type": "sounds_update",
-                "sounds": sounds_data.get("mapping", {}),
-                "masterVolume": sounds_data.get("masterVolume", 0.7),
-            })
+            sounds_json_path = src_dir / "sounds" / "sounds.json"
+            sounds_payload = None
+            if sounds_json_path.exists():
+                try:
+                    raw_sounds = json.loads(sounds_json_path.read_text(encoding="utf-8"))
+                    if isinstance(raw_sounds, dict) and isinstance(raw_sounds.get("sounds"), dict):
+                        sounds_payload = {
+                            "type": "sounds_update",
+                            "sounds": raw_sounds.get("sounds", {}),
+                            "masterVolume": float(raw_sounds.get("masterVolume", 0.7)),
+                        }
+                except Exception:
+                    pass
+            if sounds_payload is None:
+                sounds_data = get_sounds_catalog(src_dir)
+                sounds_payload = {
+                    "type": "sounds_update",
+                    "sounds": {
+                        k: {"file": f"../sounds/{v}", "volume": 0.8}
+                        for k, v in sounds_data.get("mapping", {}).items()
+                    },
+                    "masterVolume": sounds_data.get("masterVolume", 0.7),
+                }
+            await broadcaster.broadcast(sounds_payload)
             broadcaster.last_chat_config = {
                 "type": "chat_config",
                 "fadeSeconds": int(config.get("twitch_chat", {}).get("fade_seconds", 45)),
@@ -128,6 +153,8 @@ def register_system_routes(
         try:
             new_cfg, staged = prepare_backup_restore(data, project_root, target_config_path, src_dir)
             previous, previous_modes = commit_staged_restore(staged, target_config_path, target_backup_path)
+            if str(project_root) not in sys.path:
+                sys.path.insert(0, str(project_root))
             from obs.sync_scenes import get_default_obs_path, sync_collection
 
             default_obs = get_default_obs_path()

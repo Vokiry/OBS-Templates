@@ -66,6 +66,8 @@ def parse_lrc(lrc_text: str) -> list[dict[str, int | str]]:
 class LyricsService:
     """Manages fetching, parsing, and caching synchronized lyrics."""
 
+    MAX_MEMORY_CACHE = 256
+
     def __init__(self, cache_dir: Path | None = None) -> None:
         self.cache_dir = cache_dir or (Path(__file__).parent.parent / ".lyrics_cache")
         self._memory_cache: dict[str, dict] = {}
@@ -73,6 +75,14 @@ class LyricsService:
             self.cache_dir.mkdir(parents=True, exist_ok=True)
         except Exception as e:
             log.warning("could not create lyrics cache dir: %s", e)
+
+    def _put_memory_cache(self, key: str, data: dict) -> None:
+        if key in self._memory_cache:
+            del self._memory_cache[key]
+        elif len(self._memory_cache) >= self.MAX_MEMORY_CACHE:
+            oldest_key = next(iter(self._memory_cache))
+            del self._memory_cache[oldest_key]
+        self._memory_cache[key] = data
 
     def _make_key(self, artist: str, title: str) -> str:
         clean = f"{artist.strip().lower()}:::{title.strip().lower()}"
@@ -154,7 +164,7 @@ class LyricsService:
 
         disk = self._read_disk_cache(key)
         if disk:
-            self._memory_cache[key] = disk
+            self._put_memory_cache(key, disk)
             return disk
 
         # 3. If missing artist or title, cannot query LRCLIB
@@ -184,6 +194,7 @@ class LyricsService:
             "source": "none",
         }
 
+        cacheable = False
         try:
             connector = aiohttp.TCPConnector(family=socket.AF_INET)
             timeout = aiohttp.ClientTimeout(total=4.5)
@@ -204,14 +215,17 @@ class LyricsService:
                             "lines": lines,
                             "source": "lrclib",
                         }
+                        cacheable = True
                     elif resp.status == 404:
                         log.debug("lrclib: no lyrics found for %s", track_display)
+                        cacheable = True
                     else:
                         log.debug("lrclib: status %d for %s", resp.status, track_display)
         except Exception as e:
             log.debug("lrclib fetch failed for %s: %s", track_display, e)
 
-        # Cache valid or negative result
-        self._memory_cache[key] = result
-        self._write_disk_cache(key, result)
+        # Only cache definitive outcomes (200 or 404), never transient network/5xx errors
+        if cacheable:
+            self._put_memory_cache(key, result)
+            self._write_disk_cache(key, result)
         return result

@@ -12,7 +12,8 @@ from pathlib import Path
 from aiohttp import web
 from tomllib import load as toml_load
 
-# Ensure bridge directory is on sys.path for direct script execution
+# Ensure bridge directory and project root are on sys.path for direct script execution
+sys.path.insert(0, str(Path(__file__).parent.parent))
 sys.path.insert(0, str(Path(__file__).parent))
 
 from core.adapter_manager import AdapterManager, watch

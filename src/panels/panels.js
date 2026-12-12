@@ -187,7 +187,20 @@
         } else if (block.type === 'list') {
           height += Math.max(1, (block.items || []).length) * 22;
         } else if (block.type === 'tags') {
-          height += 30;
+          const measureCanvas = document.createElement('canvas');
+          const mCtx = measureCanvas.getContext('2d');
+          mCtx.font = `700 10px ${font}`;
+          let curX = 14;
+          let rows = 1;
+          for (const t of (block.tags || [])) {
+            const pw = mCtx.measureText(t).width + 12;
+            if (curX > 14 && curX + pw > width - 14) {
+              curX = 14;
+              rows += 1;
+            }
+            curX += pw + 6;
+          }
+          height += 30 + (rows - 1) * 24;
         } else if (block.type === 'link') {
           height += 26;
         } else if (block.type === 'divider') {
@@ -380,7 +393,7 @@
             const tw = ctx.measureText(t).width;
             const pw = tw + 12;
 
-            if (curX + pw > width - 14) {
+            if (curX > 14 && curX + pw > width - 14) {
               curX = 14;
               y += 24;
             }
@@ -639,7 +652,11 @@
     const panel = panels.find(p => p.id === id);
     if (!panel) return;
     panel[field] = value;
-    renderPreview(panel);
+    if (field === 'bannerVariant') {
+      renderAll();
+    } else {
+      renderPreview(panel);
+    }
     saveState();
   };
 
@@ -925,9 +942,9 @@
       const curV = panel.bannerVariant || 'standard';
       html += `<div class="panel-editor__mode-strip">
         <span class="panel-editor__mode-label">Banner Height:</span>
-        <button class="panel-editor__btn ${curV === 'mini' ? 'panel-editor__btn--active' : ''}" onclick="updatePanelMeta(${panel.id}, 'bannerVariant', 'mini'); renderAll();">MINI (50px)</button>
-        <button class="panel-editor__btn ${curV === 'standard' ? 'panel-editor__btn--active' : ''}" onclick="updatePanelMeta(${panel.id}, 'bannerVariant', 'standard'); renderAll();">STANDARD (80px)</button>
-        <button class="panel-editor__btn ${curV === 'hero' ? 'panel-editor__btn--active' : ''}" onclick="updatePanelMeta(${panel.id}, 'bannerVariant', 'hero'); renderAll();">HERO (110px)</button>
+        <button class="panel-editor__btn ${curV === 'mini' ? 'panel-editor__btn--active' : ''}" onclick="updatePanelMeta(${panel.id}, 'bannerVariant', 'mini')">MINI (50px)</button>
+        <button class="panel-editor__btn ${curV === 'standard' ? 'panel-editor__btn--active' : ''}" onclick="updatePanelMeta(${panel.id}, 'bannerVariant', 'standard')">STANDARD (80px)</button>
+        <button class="panel-editor__btn ${curV === 'hero' ? 'panel-editor__btn--active' : ''}" onclick="updatePanelMeta(${panel.id}, 'bannerVariant', 'hero')">HERO (110px)</button>
       </div>`;
     }
 

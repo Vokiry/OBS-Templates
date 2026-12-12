@@ -64,7 +64,7 @@
 
     const wsParam = params.get('ws');
     if (wsParam !== 'off') {
-      const wsUrl = wsParam || 'ws://127.0.0.1:8787/events';
+      const wsUrl = wsParam || `ws://${location.host || '127.0.0.1:8787'}/events`;
       let retryDelay = 1000;
       const connect = () => {
         const socket = new WebSocket(wsUrl);

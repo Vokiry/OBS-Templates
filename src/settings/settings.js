@@ -332,7 +332,9 @@ async function testTtsVoice() {
 function copyDockUrl() {
   const url = SystemAPI.withKey(`${API_BASE}/dock`);
   if (navigator.clipboard) {
-    navigator.clipboard.writeText(url).then(() => showStatus('[ ✓ URL ДОКА СКОПИРОВАН В БУФЕР: ' + url + ' ]'));
+    navigator.clipboard.writeText(url)
+      .then(() => showStatus('[ ✓ URL ДОКА СКОПИРОВАН В БУФЕР: ' + url + ' ]'))
+      .catch(() => prompt('Скопируйте URL дока:', url));
   } else {
     prompt('Скопируйте URL дока:', url);
   }
@@ -366,6 +368,8 @@ async function sendTestChatMessage() {
         statusEl.className = 'test-status-line is-success';
         setTimeout(() => { if (statusEl.textContent.includes('✓')) statusEl.textContent = ''; }, 3000);
       }
+    } else {
+      throw new Error(`HTTP ${res.status}`);
     }
   } catch (e) {
     if (statusEl) {
@@ -496,7 +500,8 @@ async function runSystemDoctor() {
     const sndEl = document.getElementById('doc-sounds');
     if (sndEl) {
       const snd = d.sounds || {};
-      const volPct = Math.round((snd.master_volume || 0.7) * 100);
+      const rawVol = Number(snd.master_volume);
+      const volPct = Math.round((Number.isFinite(rawVol) ? rawVol : 0.7) * 100);
       sndEl.textContent = `● Звуки: ${snd.count} шт. [ ${volPct}% ]`;
       sndEl.className = 'doctor-badge is-ok';
     }
@@ -707,6 +712,17 @@ async function saveConfiguration() {
     if (sel && sel.value) soundMapping[t] = sel.value;
   });
 
+  const parseIntOr = (val, fallback) => {
+    const n = parseInt(val, 10);
+    return Number.isFinite(n) ? n : fallback;
+  };
+  const parseFloatOr = (val, fallback) => {
+    const n = parseFloat(val);
+    return Number.isFinite(n) ? n : fallback;
+  };
+  const mediaIgnoreEl = document.getElementById('media-ignore');
+  const mediaIgnoreRaw = mediaIgnoreEl ? mediaIgnoreEl.value : 'firefox';
+
   const payload = {
     server: {
       host: configData.server?.host || '127.0.0.1',
@@ -717,7 +733,7 @@ async function saveConfiguration() {
       channel: document.getElementById('chat-channel').value.trim(),
       seven_tv_source: document.getElementById('chat-7tv-source').value,
       seven_tv_mirror: document.getElementById('chat-7tv-mirror').value.trim(),
-      fade_seconds: parseInt(document.getElementById('chat-fade-seconds')?.value, 10) || 45
+      fade_seconds: Math.max(0, parseIntOr(document.getElementById('chat-fade-seconds')?.value, 45))
     },
     twitch: {
       enabled: modules.twitch,
@@ -736,25 +752,25 @@ async function saveConfiguration() {
       enabled: modules.goal,
       title: document.getElementById('goal-title').value.trim() || 'Сбор на цель',
       currency: document.getElementById('goal-currency').value.trim() || 'RUB',
-      current: parseFloat(document.getElementById('goal-current').value || 0),
-      target: Math.max(0.01, parseFloat(document.getElementById('goal-target').value || 10000))
+      current: parseFloatOr(document.getElementById('goal-current').value, 0),
+      target: Math.max(0.01, parseFloatOr(document.getElementById('goal-target').value, 10000))
     },
     transitions: {
       enabled: modules.transitions,
       effect: document.getElementById('transitions-effect')?.value || 'doom-melt',
-      duration_ms: parseInt(document.getElementById('transitions-duration')?.value, 10) || 600
+      duration_ms: Math.max(1, parseIntOr(document.getElementById('transitions-duration')?.value, 600))
     },
     media: {
       enabled: modules.media,
       player: document.getElementById('media-player')?.value.trim() || 'auto',
       auto_pause: document.getElementById('media-auto-pause')?.checked ?? true,
       show_lyrics: document.getElementById('media-show-lyrics')?.checked ?? true,
-      ignore: (document.getElementById('media-ignore')?.value || 'firefox').split(',').map(s => s.trim()).filter(Boolean),
+      ignore: mediaIgnoreRaw.split(',').map(s => s.trim()).filter(Boolean),
       youtube_domain: document.getElementById('media-youtube-domain')?.value || 'youtube-nocookie.com'
     },
     sounds: {
       mapping: soundMapping,
-      masterVolume: (parseInt(document.getElementById('alerts-volume').value, 10) || 70) / 100
+      masterVolume: Math.max(0, Math.min(100, parseIntOr(document.getElementById('alerts-volume').value, 70))) / 100
     },
     appearance: {
       theme: document.getElementById('appearance-theme')?.value || 'mocha-teal'
@@ -776,8 +792,8 @@ async function saveConfiguration() {
     voice: document.getElementById('tts-voice').value,
     speed: document.getElementById('tts-speed').value,
     emotion: document.getElementById('tts-emotion').value,
-    volume: (parseInt(document.getElementById('tts-volume').value, 10) || 80) / 100,
-    max_length: parseInt(document.getElementById('tts-max-length').value, 10) || 200,
+    volume: Math.max(0, Math.min(100, parseIntOr(document.getElementById('tts-volume').value, 80))) / 100,
+    max_length: Math.max(1, parseIntOr(document.getElementById('tts-max-length').value, 200)),
     reward_name: document.getElementById('tts-reward-name').value.trim() || 'TTS',
     vip_voices: vipVoices,
     blacklist: (document.getElementById('tts-blacklist')?.value || '').split(',').map(s => s.trim()).filter(Boolean),
@@ -829,7 +845,9 @@ document.getElementById('transitions-duration')?.addEventListener('input', (e) =
 function openTransitionsPreview() {
   const url = `${API_BASE}/src/transitions/preview.html`;
   if (navigator.clipboard) {
-    navigator.clipboard.writeText(url).then(() => showStatus('[ ✓ URL ПРЕВЬЮ СКОПИРОВАН: ' + url + ' ]'));
+    navigator.clipboard.writeText(url)
+      .then(() => showStatus('[ ✓ URL ПРЕВЬЮ СКОПИРОВАН: ' + url + ' ]'))
+      .catch(() => {});
   }
   window.open(url, '_blank');
 }
@@ -842,9 +860,9 @@ function copyMediaOverlayUrl(variant) {
     url += '&pos=bottom-left';
   }
   if (navigator.clipboard) {
-    navigator.clipboard.writeText(url).then(() => {
-      showStatus('[ ✓ URL ОВЕРЛЕЯ СКОПИРОВАН: ' + url + ' ]');
-    });
+    navigator.clipboard.writeText(url)
+      .then(() => showStatus('[ ✓ URL ОВЕРЛЕЯ СКОПИРОВАН: ' + url + ' ]'))
+      .catch(() => prompt('Скопируйте URL оверлея:', url));
   }
 }
 

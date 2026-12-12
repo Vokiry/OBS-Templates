@@ -38,6 +38,7 @@ def sync_collection(target_path: Path, dry_run: bool = False, backup: bool = Tru
 
     added_sources = []
     scenes_updated = set()
+    settings_updated = []
 
     # 1. Identify missing SYSTEM browser sources
     for name, tmpl_source in template_sources_by_name.items():
@@ -57,9 +58,13 @@ def sync_collection(target_path: Path, dry_run: bool = False, backup: bool = Tru
             curr = existing_sources_by_name[name]
             curr_settings = curr.setdefault("settings", {})
             tmpl_settings = tmpl_source.get("settings", {})
+            changed = False
             for key in ("restart_when_active", "shutdown", "fps", "width", "height"):
-                if key in tmpl_settings:
+                if key in tmpl_settings and curr_settings.get(key) != tmpl_settings[key]:
                     curr_settings[key] = tmpl_settings[key]
+                    changed = True
+            if changed:
+                settings_updated.append(name)
 
     # 2. Inject missing items into existing scenes
     template_scenes = {s.get("name"): s for s in template_data.get("sources", []) if s.get("id") == "scene"}
@@ -97,7 +102,8 @@ def sync_collection(target_path: Path, dry_run: bool = False, backup: bool = Tru
 
         scene_settings["id_counter"] = max_id + 1
 
-    if (added_sources or scenes_updated) and not dry_run:
+    has_changes = bool(added_sources or scenes_updated or settings_updated)
+    if has_changes and not dry_run:
         # Create timestamped backup
         if backup:
             ts = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -108,16 +114,18 @@ def sync_collection(target_path: Path, dry_run: bool = False, backup: bool = Tru
         # Save merged collection
         target_path.write_text(json.dumps(target_data, indent=4, ensure_ascii=False), encoding="utf-8")
         log.info(
-            "synchronized collection: %s (added %d sources, updated %d scenes)",
+            "synchronized collection: %s (added %d sources, updated %d scenes, synced %d source settings)",
             target_path,
             len(added_sources),
             len(scenes_updated),
+            len(settings_updated),
         )
 
     return {
-        "status": "updated" if (added_sources or scenes_updated) else "in_sync",
+        "status": "updated" if has_changes else "in_sync",
         "added_sources": added_sources,
         "scenes_updated": sorted(list(scenes_updated)),
+        "settings_updated": sorted(settings_updated),
     }
 
 

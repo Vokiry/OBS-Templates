@@ -3,27 +3,38 @@ $ErrorActionPreference = "Stop"
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $ScriptDir
 
+$ShowSettings = ($args -contains "--settings") -or ($args -contains "-settings")
+$ResetScenes = ($args -contains "--reset-scenes") -or ($args -contains "-reset-scenes")
+$LaunchObs = ($args -contains "--obs") -or ($args -contains "-obs")
+$OpenBrowser = ($args -contains "--open-browser") -or ($args -contains "-open-browser")
+
 Write-Host "==================================================" -ForegroundColor Cyan
 Write-Host "    SYSTEM — OBS Broadcast Templates Launcher     " -ForegroundColor Cyan
 Write-Host "==================================================" -ForegroundColor Cyan
 
-# 1. Check Python
-$PythonCmd = if (Get-Command "python" -ErrorAction SilentlyContinue) { "python" }
-             elseif (Get-Command "py" -ErrorAction SilentlyContinue) { "py" }
-             else {
-                 Write-Host "[!] Python 3 not found. Please install Python 3.10+ from python.org" -ForegroundColor Red
-                 Write-Host "    (Make sure to check 'Add python.exe to PATH' during installation)" -ForegroundColor Yellow
-                 Read-Host "Press Enter to exit..."
-                 exit 1
-             }
+# 1. Detect Python (Embedded Portable or System / Virtualenv)
+$PortablePython = Join-Path $ScriptDir "python\python.exe"
+if (Test-Path $PortablePython) {
+    $VenvPython = $PortablePython
+    Write-Host "[*] Standalone portable mode: using bundled embedded Python." -ForegroundColor Yellow
+} else {
+    $PythonCmd = if (Get-Command "python" -ErrorAction SilentlyContinue) { "python" }
+                 elseif (Get-Command "py" -ErrorAction SilentlyContinue) { "py" }
+                 else {
+                     Write-Host "[!] Python 3 not found. Please install Python 3.10+ from python.org" -ForegroundColor Red
+                     Write-Host "    (Make sure to check 'Add python.exe to PATH' during installation)" -ForegroundColor Yellow
+                     Read-Host "Press Enter to exit..."
+                     exit 1
+                 }
 
-# 2. Check virtualenv
-$VenvPython = Join-Path $ScriptDir "bridge\.venv\Scripts\python.exe"
-if (-not (Test-Path $VenvPython)) {
-    Write-Host "[*] Initializing virtual environment in bridge\.venv..." -ForegroundColor Yellow
-    & $PythonCmd -m venv "bridge\.venv"
-    & (Join-Path $ScriptDir "bridge\.venv\Scripts\pip.exe") install --upgrade pip
-    & (Join-Path $ScriptDir "bridge\.venv\Scripts\pip.exe") install -r "bridge\requirements.txt"
+    # 2. Check virtualenv
+    $VenvPython = Join-Path $ScriptDir "bridge\.venv\Scripts\python.exe"
+    if (-not (Test-Path $VenvPython)) {
+        Write-Host "[*] Initializing virtual environment in bridge\.venv..." -ForegroundColor Yellow
+        & $PythonCmd -m venv "bridge\.venv"
+        & (Join-Path $ScriptDir "bridge\.venv\Scripts\pip.exe") install --upgrade pip
+        & (Join-Path $ScriptDir "bridge\.venv\Scripts\pip.exe") install -r "bridge\requirements.txt"
+    }
 }
 
 # 3. Check config.toml
@@ -42,9 +53,10 @@ if (Test-Path $ObsScenesDir) {
         & $VenvPython "obs\generate_collection.py" | Out-Null
         Copy-Item "obs\SYSTEM_Scene_Collection.json" $DestFile -ErrorAction SilentlyContinue
         Write-Host "    [✓] Created $DestFile" -ForegroundColor Green
-    } elseif ($args -contains "--reset-scenes") {
+    } elseif ($ResetScenes) {
+        $Ts = Get-Date -Format "yyyyMMdd_HHmmss"
         Write-Host "[!] Backing up existing scenes and restoring template defaults..." -ForegroundColor Yellow
-        Copy-Item $DestFile "$DestFile.bak" -Force
+        Copy-Item $DestFile "$DestFile.bak.$Ts" -Force
         & $VenvPython "obs\generate_collection.py" | Out-Null
         Copy-Item "obs\SYSTEM_Scene_Collection.json" $DestFile -Force
         Write-Host "    [✓] Reset $DestFile to template defaults." -ForegroundColor Green
@@ -58,10 +70,10 @@ Write-Host ""
 Write-Host "  [✓] Unified Server:   http://localhost:8787/" -ForegroundColor Green
 Write-Host "  [✓] Control Dock:     http://localhost:8787/dock" -ForegroundColor Green
 Write-Host "  [✓] Event WebSocket:  ws://localhost:8787/events" -ForegroundColor Green
-if ($args -contains "--settings") {
+if ($ShowSettings) {
     Write-Host "  [✓] Settings Panel:   http://localhost:8787/settings" -ForegroundColor Green
 }
-if ($args -contains "--obs") {
+if ($LaunchObs) {
     Write-Host "[*] Launching OBS Studio..." -ForegroundColor Cyan
     $ObsExe = "$env:ProgramFiles\obs-studio\bin\64bit\obs64.exe"
     if (Test-Path $ObsExe) {
@@ -73,9 +85,10 @@ if ($args -contains "--obs") {
 }
 
 $PyArgs = @()
-if ($args -contains "--settings") { $PyArgs += "--settings" }
+if ($ShowSettings) { $PyArgs += "--settings" }
+if ($OpenBrowser) { $PyArgs += "--open-browser" }
 for ($i = 0; $i -lt $args.Count; $i++) {
-    if ($args[$i] -eq "--config" -and ($i + 1) -lt $args.Count) {
+    if (($args[$i] -eq "--config" -or $args[$i] -eq "-config") -and ($i + 1) -lt $args.Count) {
         $PyArgs += "--config"
         $PyArgs += $args[$i + 1]
     }

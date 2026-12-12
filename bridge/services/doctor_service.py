@@ -28,8 +28,9 @@ def collect_doctor_diagnostics(
     has_da_token = (project_root / "bridge" / ".da_token.json").exists()
 
     sounds_dir = src_dir / "sounds"
+    audio_exts = {".wav", ".mp3", ".ogg", ".flac"}
     sounds_count = (
-        len(list(sounds_dir.glob("*.wav"))) + len(list(sounds_dir.glob("*.mp3")))
+        sum(1 for f in sounds_dir.iterdir() if f.is_file() and f.suffix.lower() in audio_exts)
         if sounds_dir.exists()
         else 0
     )
@@ -76,7 +77,7 @@ def collect_doctor_diagnostics(
         },
         "donatex": {
             "enabled": bool(dx_cfg.get("enabled")),
-            "configured": bool(dx_cfg.get("token")),
+            "configured": bool(dx_cfg.get("token") or dx_cfg.get("api_key")),
             "connected": statuses.get("donatex", {}).get("connected", False),
             "status": statuses.get("donatex", {}).get("status", "off"),
             "error": statuses.get("donatex", {}).get("error"),

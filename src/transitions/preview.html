@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SYSTEM — Transition Mask Preview</title>
+  <link rel="stylesheet" href="../base/fonts.css">
   <link rel="stylesheet" href="../tokens/tokens.css">
   <link rel="stylesheet" href="../base/reset.css">
   <style>
@@ -101,15 +102,15 @@
   <div class="grid">
     <div class="card">
       <h2>Doom Melt</h2>
-      <video id="vid-doom-melt" src="../transitions/doom-melt.mp4"></video>
+      <video id="vid-doom-melt" src="../transitions/doom-melt.mp4" muted playsinline></video>
     </div>
     <div class="card">
       <h2>Datamosh</h2>
-      <video id="vid-datamosh" src="../transitions/datamosh.mp4"></video>
+      <video id="vid-datamosh" src="../transitions/datamosh.mp4" muted playsinline></video>
     </div>
     <div class="card">
       <h2>Scanline</h2>
-      <video id="vid-scanline" src="../transitions/scanline.mp4"></video>
+      <video id="vid-scanline" src="../transitions/scanline.mp4" muted playsinline></video>
     </div>
   </div>
 
@@ -135,14 +136,14 @@
         Object.values(videos).forEach(v => { v.pause(); v.style.display = 'none'; });
         videos[effect].style.display = 'block';
         videos[effect].currentTime = 0;
-        videos[effect].play();
+        videos[effect].play().catch(() => {});
       }
 
       select.addEventListener('change', () => show(select.value));
       playBtn.addEventListener('click', () => {
         const v = videos[select.value];
         v.currentTime = 0;
-        v.play();
+        v.play().catch(() => {});
       });
 
       show(select.value);

@@ -8,7 +8,6 @@
   <link rel="stylesheet" href="../tokens/tokens.css">
   <link rel="stylesheet" href="../base/reset.css">
   <link rel="stylesheet" href="../components/tts.css">
-  <script src="overlay.js"></script>
 </head>
 <body>
   <div class="tts-card" id="tts-card">
@@ -19,8 +18,11 @@
     <div class="tts-card__body" id="tts-text"></div>
   </div>
 
+  <script src="overlay.js"></script>
   <script>
-    const WS_URL = `ws://${location.host}/events`;
+    const params = new URLSearchParams(location.search);
+    const wsParam = params.get('ws');
+    const WS_URL = wsParam || `ws://${location.host || '127.0.0.1:8787'}/events`;
     const queue = [];
     let isPlaying = false;
     let currentAudio = null;
@@ -54,9 +56,21 @@
       isPlaying = true;
       const generation = playbackGeneration;
       const item = queue.shift();
-      if (item.show_card) showCard(item.nickname, item.text);
+      if (!item || typeof item.audio_b64 !== 'string' || !item.audio_b64) {
+        if (generation === playbackGeneration) setTimeout(playNext, 50);
+        return;
+      }
 
-      const url = URL.createObjectURL(b64toBlob(item.audio_b64, 'audio/ogg'));
+      let url;
+      try {
+        url = URL.createObjectURL(b64toBlob(item.audio_b64, 'audio/ogg'));
+      } catch (e) {
+        console.warn('tts: invalid base64 audio payload, skipping:', e);
+        if (generation === playbackGeneration) setTimeout(playNext, 50);
+        return;
+      }
+
+      if (item.show_card) showCard(item.nickname, item.text);
       const audio = new Audio();
       currentAudio = audio;
       currentObjectUrl = url;
@@ -133,7 +147,9 @@
       return new Blob([bytes], { type });
     }
 
-    connectWS();
+    if (wsParam !== 'off') {
+      connectWS();
+    }
   </script>
 </body>
 </html>

@@ -256,18 +256,26 @@
         }
       }
 
-      // Smooth 60fps ticker loop using performance.now()
+      // Smooth 60fps ticker loop using performance.now() (skips redundant DOM mutations)
+      let lastBarText = '';
+      let lastTimeText = '';
       function animationTick() {
         if (state.available && state.status !== 'Stopped') {
           const now = performance.now();
           const elapsed = (state.status === 'Playing') ? (now - lastPacketTime) : 0;
           const currentPosMs = Math.max(0, state.position_ms + elapsed);
 
-          barEl.textContent = renderAsciiBar(currentPosMs, state.duration_ms);
-          if (state.duration_ms) {
-            timeEl.textContent = `${formatTime(currentPosMs)} / ${formatTime(state.duration_ms)}`;
-          } else {
-            timeEl.textContent = `${formatTime(currentPosMs)} / [LIVE]`;
+          const nextBar = renderAsciiBar(currentPosMs, state.duration_ms);
+          if (nextBar !== lastBarText) {
+            lastBarText = nextBar;
+            barEl.textContent = nextBar;
+          }
+          const nextTime = state.duration_ms
+            ? `${formatTime(currentPosMs)} / ${formatTime(state.duration_ms)}`
+            : `${formatTime(currentPosMs)} / [LIVE]`;
+          if (nextTime !== lastTimeText) {
+            lastTimeText = nextTime;
+            timeEl.textContent = nextTime;
           }
 
           updateLyricsScroll(currentPosMs);
@@ -281,7 +289,7 @@
         Object.assign(state, payload);
         lastPacketTime = performance.now();
 
-        playerEl.textContent = `[ NOW PLAYING // ${state.player.toUpperCase()} ]`;
+        playerEl.textContent = `[ NOW PLAYING // ${String(state.player || 'MEDIA').toUpperCase()} ]`;
         titleEl.textContent = state.title || 'Unknown Track';
         artistEl.textContent = state.artist || '—';
         albumEl.textContent = state.album || '';
@@ -343,7 +351,8 @@
       }
 
       // Live WebSocket connection
-      const wsUrl = `ws://${location.host || '127.0.0.1:8787'}/events`;
+      const wsParam = params.get('ws');
+      const wsUrl = wsParam || `ws://${location.host || '127.0.0.1:8787'}/events`;
       let retryDelay = 1000;
 
       function connect() {
@@ -395,6 +404,7 @@
           setTimeout(connect, retryDelay);
           retryDelay = Math.min(retryDelay * 1.5, 5000);
         };
+        socket.onerror = () => socket.close();
       }
 
       connect();

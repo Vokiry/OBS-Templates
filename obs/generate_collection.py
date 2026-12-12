@@ -126,7 +126,7 @@ def build_collection() -> dict:
     countdown = make_browser_source("SYSTEM: Countdown", "countdown.html", "minutes=10&pos=center-left")
     ending_card = make_browser_source("SYSTEM: Ending Card", "ending-card.html", "pos=center")
     media_request = make_browser_source("SYSTEM: Media Request", "media-request.html", "pos=bottom-left")
-    goal = make_browser_source("SYSTEM: Goal", "goal.html", "pos=bottom-left")
+    goal = make_browser_source("SYSTEM: Goal", "goal.html", "pos=bottom-center")
     tts = make_browser_source("SYSTEM: TTS", "tts.html")
     now_playing = make_browser_source("SYSTEM: Now Playing", "now-playing.html", "variant=compact&pos=top-left")
     now_playing_starting = make_browser_source(

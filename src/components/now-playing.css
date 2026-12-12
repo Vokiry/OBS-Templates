@@ -262,6 +262,10 @@
   padding: 8px 12px;
 }
 
+.overlay--top-left .now-playing.np--compact {
+  margin-top: 44px; /* Sits cleanly beneath SYSTEM: State [Main] indicator */
+}
+
 .now-playing.np--compact.np--no-cover {
   width: 360px;
   min-width: 360px;

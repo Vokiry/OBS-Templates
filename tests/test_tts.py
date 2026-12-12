@@ -81,7 +81,14 @@ def test_vip_voice_lookup():
 
 
 @pytest.mark.asyncio
-async def test_broadcaster_tts_modes():
+async def test_broadcaster_tts_modes(monkeypatch):
+    from services import yandex_tts as yt_mod
+
+    async def fake_generate(**_kwargs):
+        return None
+
+    monkeypatch.setattr(yt_mod, "generate", fake_generate)
+
     b = Broadcaster()
 
     # 1. Mode: "off" -> nothing enqueued
@@ -99,7 +106,7 @@ async def test_broadcaster_tts_modes():
     assert len(b._tts_queue) == 1
     assert b._tts_queue[0]["show_card"] is True
     assert b._tts_queue[0]["text"] == "read this via reward"
-    b._tts_queue.clear()
+    await b.stop_tts()
 
     # 4. Mode: "all" -> all messages enqueued, show_card is False
     b.init_tts({"mode": "all"})
@@ -107,7 +114,7 @@ async def test_broadcaster_tts_modes():
     assert len(b._tts_queue) == 1
     assert b._tts_queue[0]["show_card"] is False
     assert b._tts_queue[0]["text"] == "hello everyone"
-    b._tts_queue.clear()
+    await b.stop_tts()
 
 
 @pytest.mark.asyncio
@@ -151,8 +158,8 @@ def test_serialize_toml_tts():
     assert 'auth_token = "custom-token-123"' in toml_str
     assert 'random_pool = ["krosh", "robot"]' in toml_str
     assert "[tts.vip_voices]" in toml_str
-    assert 'admin = "robot"' in toml_str
-    assert 'friend = "krosh"' in toml_str
+    assert '"admin" = "robot"' in toml_str
+    assert '"friend" = "krosh"' in toml_str
 
 
 @pytest.mark.asyncio

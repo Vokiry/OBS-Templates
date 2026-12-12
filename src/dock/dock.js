@@ -30,8 +30,8 @@ function showToast(text) {
 }
 
 function setState(state) {
-  document.querySelectorAll('.dock__grid--3 .dock__btn').forEach(b => {
-    b.classList.toggle('dock__btn--active', b.textContent.toLowerCase().includes(state));
+  document.querySelectorAll('#dock-state-grid .dock__btn').forEach(b => {
+    b.classList.toggle('dock__btn--active', b.dataset.state === state);
   });
   sendNotify({ type: 'status', state });
 }
@@ -109,7 +109,7 @@ function renderDndState() {
   if (!btn) return;
   btn.textContent = isDndActive ? 'DND: ON' : 'DND: OFF';
   btn.classList.toggle('dock__btn--active', isDndActive);
-  btn.style.color = isDndActive ? '#E9B13C' : '';
+  btn.style.color = isDndActive ? 'var(--color-warning, #E9B13C)' : '';
 }
 function toggleDND() {
   isDndActive = !isDndActive;
@@ -392,7 +392,7 @@ async function pollHealth() {
       badge.textContent = '● ONLINE';
       badge.classList.remove('is-off');
       badge.classList.add('is-ok');
-      badge.style.color = '#63E6BE';
+      badge.style.color = 'var(--color-accent, #63E6BE)';
 
       if (typeof data.dnd_active === 'boolean' && data.dnd_active !== isDndActive) {
         isDndActive = data.dnd_active;
@@ -416,7 +416,7 @@ async function pollHealth() {
     badge.textContent = '○ OFFLINE';
     badge.classList.add('is-off');
     badge.classList.remove('is-ok');
-    badge.style.color = '#E5484D';
+    badge.style.color = 'var(--color-danger, #E5484D)';
   }
 }
 

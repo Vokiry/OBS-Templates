@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-setlocal
+setlocal EnableDelayedExpansion
 
 cd /d "%~dp0"
 
@@ -12,6 +12,7 @@ echo ==================================================
 set "SHOW_SETTINGS=0"
 set "RESET_SCENES=0"
 set "LAUNCH_OBS=0"
+set "OPEN_BROWSER=0"
 set "CUSTOM_CONFIG="
 
 :parse_args
@@ -54,9 +55,9 @@ if exist "python\python.exe" (
 )
 
 where python >nul 2>nul
-if %ERRORLEVEL% neq 0 (
+if !ERRORLEVEL! neq 0 (
     where py >nul 2>nul
-    if %ERRORLEVEL% neq 0 (
+    if !ERRORLEVEL! neq 0 (
         echo [!] Python 3 not found. Please install Python 3.10+ from python.org
         echo     (Make sure to check "Add python.exe to PATH" during installation)
         echo.
@@ -106,7 +107,9 @@ if exist "%OBS_SCENES_DIR%" (
         echo     [+] Created %OBS_SCENES_DIR%\SYSTEM.json
     ) else if "%RESET_SCENES%"=="1" (
         echo [!] Backing up existing scenes and restoring template defaults...
-        copy "%OBS_SCENES_DIR%\SYSTEM.json" "%OBS_SCENES_DIR%\SYSTEM.json.bak" >nul 2>nul
+        for /f %%I in ('powershell -NoProfile -Command "Get-Date -Format yyyyMMdd_HHmmss"') do set "TS=%%I"
+        if "!TS!"=="" set "TS=backup"
+        copy "%OBS_SCENES_DIR%\SYSTEM.json" "%OBS_SCENES_DIR%\SYSTEM.json.bak.!TS!" >nul 2>nul
         "%PYTHON_EXE%" obs\generate_collection.py >nul 2>nul
         copy obs\SYSTEM_Scene_Collection.json "%OBS_SCENES_DIR%\SYSTEM.json" >nul 2>nul
         echo     [+] Reset %OBS_SCENES_DIR%\SYSTEM.json to template defaults.
@@ -139,7 +142,7 @@ if "%LAUNCH_OBS%"=="1" (
         echo     [+] OBS Studio launched.
     ) else (
         where obs64 >nul 2>nul
-        if %ERRORLEVEL% equ 0 (
+        if !ERRORLEVEL! equ 0 (
             start "" obs64.exe
             echo     [+] OBS Studio launched.
         ) else (

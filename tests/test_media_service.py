@@ -59,10 +59,11 @@ class MockBroadcaster:
 
 
 @pytest.mark.asyncio
-async def test_dummy_media_service_flow() -> None:
+async def test_dummy_media_service_flow(tmp_path) -> None:
     broadcaster = MockBroadcaster()
     tracker = DummyMediaTracker(lambda s: None)
-    service = MediaService(broadcaster, {"media": {"enabled": True}}, tracker=tracker)
+    service = MediaService(broadcaster, {"media": {"enabled": True, "show_lyrics": False}}, tracker=tracker)
+    service.lyrics_service.cache_dir = tmp_path / "lyrics_cache"
 
     # Wire update to service handler
     tracker.on_update = service._handle_tracker_update
@@ -81,10 +82,11 @@ async def test_dummy_media_service_flow() -> None:
 
 
 @pytest.mark.asyncio
-async def test_media_coordinator_auto_pause_and_resume() -> None:
+async def test_media_coordinator_auto_pause_and_resume(tmp_path) -> None:
     broadcaster = MockBroadcaster()
     tracker = DummyMediaTracker(lambda s: None)
-    service = MediaService(broadcaster, {"media": {"enabled": True}}, tracker=tracker)
+    service = MediaService(broadcaster, {"media": {"enabled": True, "show_lyrics": False}}, tracker=tracker)
+    service.lyrics_service.cache_dir = tmp_path / "lyrics_cache"
     tracker.on_update = service._handle_tracker_update
     await tracker.start()
 

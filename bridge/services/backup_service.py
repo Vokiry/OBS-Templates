@@ -40,13 +40,17 @@ def create_backup_zip(project_root: Path, config_path: Path, src_dir: Path) -> t
     return buf.getvalue(), filename
 
 
-def _read_member(archive: zipfile.ZipFile, info: zipfile.ZipInfo) -> bytes:
-    if info.file_size > MAX_MEMBER_BYTES:
+def _read_member(archive: zipfile.ZipFile, info: zipfile.ZipInfo, remaining_total: int) -> bytes:
+    if info.file_size > MAX_MEMBER_BYTES or info.file_size > remaining_total:
         raise ValueError(f"backup member is too large: {info.filename}")
+    max_read = min(MAX_MEMBER_BYTES, remaining_total)
     try:
-        data = archive.read(info)
+        with archive.open(info, "r") as member_stream:
+            data = member_stream.read(max_read + 1)
     except (zipfile.BadZipFile, RuntimeError, NotImplementedError) as exc:
         raise ValueError(f"cannot read backup member: {info.filename}") from exc
+    if len(data) > max_read:
+        raise ValueError(f"backup member is too large: {info.filename}")
     if len(data) != info.file_size:
         raise ValueError(f"corrupt backup member: {info.filename}")
     return data
@@ -68,20 +72,26 @@ def prepare_backup_restore(data: bytes, project_root: Path, config_path: Path, s
         if total_size > MAX_TOTAL_UNCOMPRESSED_BYTES:
             raise ValueError("backup uncompressed contents are too large")
 
+        actual_total_read = 0
         for info in infos:
             name = info.filename
             if ".." in name or name.startswith(("/", "\\")):
                 raise ValueError("malicious zip archive (path traversal)")
             if info.is_dir():
                 continue
-            if name == "config.toml":
-                names_to_data[name] = _read_member(archive, info)
-            elif name == "sounds/sounds.json":
-                names_to_data[name] = _read_member(archive, info)
-            elif name == "obs/SYSTEM_Scene_Collection.json":
-                names_to_data[name] = _read_member(archive, info)
-            elif name.startswith("sounds/") and Path(name).suffix.lower() in AUDIO_EXTENSIONS:
-                names_to_data[name] = _read_member(archive, info)
+            is_supported = (
+                name in ("config.toml", "sounds/sounds.json", "obs/SYSTEM_Scene_Collection.json")
+                or (name.startswith("sounds/") and Path(name).suffix.lower() in AUDIO_EXTENSIONS)
+            )
+            if is_supported:
+                remaining = MAX_TOTAL_UNCOMPRESSED_BYTES - actual_total_read
+                if remaining <= 0:
+                    raise ValueError("backup uncompressed contents are too large")
+                member_data = _read_member(archive, info, remaining)
+                actual_total_read += len(member_data)
+                if actual_total_read > MAX_TOTAL_UNCOMPRESSED_BYTES:
+                    raise ValueError("backup uncompressed contents are too large")
+                names_to_data[name] = member_data
 
     config_data = names_to_data.get("config.toml")
     if config_data is None:

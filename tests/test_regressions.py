@@ -260,7 +260,10 @@ async def test_multipart_above_old_one_mib_limit_reaches_validation(aiohttp_clie
 
 
 @pytest.mark.asyncio
-async def test_backup_runtime_failure_rolls_back_files_and_config(aiohttp_client, tmp_path):
+async def test_backup_runtime_failure_rolls_back_files_and_config(aiohttp_client, tmp_path, monkeypatch):
+    from obs import sync_scenes
+
+    monkeypatch.setattr(sync_scenes, "get_default_obs_path", lambda: tmp_path / "nonexistent_obs.json")
     config_path = tmp_path / "config.toml"
     original_text = "[server]\nhost = \"127.0.0.1\"\nport = 8787\n"
     config_path.write_text(original_text)

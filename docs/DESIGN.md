@@ -136,18 +136,17 @@ MUTED     — вторичная информация
 DANGER    — ошибки и предупреждения
 ```
 
-Предварительное направление:
+Актуальная палитра по умолчанию (**Catppuccin Mocha — Teal**, пресет `mocha-teal`; также доступны `mocha-harmony`, `mocha-mauve`, `mocha-sky` и оригинальная `classic`):
 
 ```text
-BASE:      #0B0F14
-SURFACE:   #151C24
-ACCENT:    #63E6BE
-TEXT:      #E8EEF2
-MUTED:     #7E8B96
-DANGER:    #FF6B6B
+BASE:      #11111B  (classic: #0B0F14)
+SURFACE:   #181825  (classic: #151C24)
+ACCENT:    #94E2D5  (classic: #63E6BE)
+TEXT:      #CDD6F4  (classic: #E8EEF2)
+MUTED:     #A6ADC8  (classic: #7E8B96)
+WARNING:   #F9E2AF  (classic: #E9B13C)
+DANGER:    #F38BA8  (classic: #E5484D)
 ```
-
-Цвета пока являются рабочим прототипом, а не окончательным решением.
 
 Основной акцентный цвет должен использоваться экономно:
 
@@ -226,18 +225,19 @@ Animation duration: 180–320 ms
 
 ```css
 :root {
-  --color-base: #0B0F14;
-  --color-surface: #151C24;
-  --color-accent: #63E6BE;
-  --color-text: #E8EEF2;
-  --color-muted: #7E8B96;
-  --color-danger: #FF6B6B;
+  --color-base: #11111b;
+  --color-surface: #181825;
+  --color-accent: #94e2d5;
+  --color-text: #cdd6f4;
+  --color-muted: #a6adc8;
+  --color-warning: #f9e2af;
+  --color-danger: #f38ba8;
 
   --radius-panel: 0px;
   --border-width: 1px;
-  --spacing-unit: 4px;
-  --animation-fast: 180ms;
-  --animation-normal: 280ms;
+  --space-1: 4px;
+  --anim-fast: 180ms;
+  --anim-normal: 280ms;
 }
 ```
 

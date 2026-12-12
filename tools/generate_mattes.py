@@ -14,7 +14,7 @@ codecs, no Playwright, no heavy dependencies. Output is small H.264 MP4.
 Usage:
     python tools/generate_mattes.py --effect doom-melt \
         --out src/transitions/doom-melt.mp4 --duration-ms 800
-    python tools/generate_mattes.py --all
+    python tools/generate_mattes.py --effect all
 """
 
 from __future__ import annotations
@@ -24,6 +24,7 @@ import math
 import random
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 WIDTH = 1920
@@ -169,7 +170,7 @@ EFFECTS = {
 def generate_video(frame_func, out_path: Path, duration_ms: int, fps: int = FPS,
                    width: int = WIDTH, height: int = HEIGHT, seed: int = 0) -> None:
     num_frames = max(1, (duration_ms * fps) // 1000)
-    frame_duration = 1.0 / fps
+    duration_sec = duration_ms / 1000.0
 
     cmd = [
         "ffmpeg", "-y",
@@ -186,20 +187,22 @@ def generate_video(frame_func, out_path: Path, duration_ms: int, fps: int = FPS,
         str(out_path),
     ]
 
-    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
+    with tempfile.TemporaryFile() as stderr_file:
+        proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=stderr_file)
+        assert proc.stdin is not None
+        try:
+            for i in range(num_frames):
+                t = duration_sec if num_frames == 1 else (i / (num_frames - 1)) * duration_sec
+                frame = frame_func(t, duration_ms, width, height, seed=seed)
+                proc.stdin.write(frame)
+        finally:
+            proc.stdin.close()
 
-    try:
-        for i in range(num_frames):
-            t = i * frame_duration
-            frame = frame_func(t, duration_ms, width, height, seed=seed)
-            proc.stdin.write(frame)
-    finally:
-        proc.stdin.close()
-
-    returncode = proc.wait()
-    if returncode != 0:
-        stderr = proc.stderr.read().decode("utf-8", errors="replace")
-        raise RuntimeError(f"ffmpeg exited {returncode}: {stderr}")
+        returncode = proc.wait()
+        if returncode != 0:
+            stderr_file.seek(0)
+            stderr = stderr_file.read().decode("utf-8", errors="replace")
+            raise RuntimeError(f"ffmpeg exited {returncode}: {stderr}")
 
 
 def main() -> int:

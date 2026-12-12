@@ -2,7 +2,10 @@ import asyncio
 import json
 import logging
 import os
+import secrets
+import time
 from pathlib import Path
+from urllib.parse import urlencode
 
 import aiohttp
 import websockets
@@ -15,6 +18,32 @@ TOKEN_API = "https://www.donationalerts.com/oauth/token"
 WS_URL = "wss://centrifugo.donationalerts.com/connection/websocket"
 
 TOKEN_FILE = Path(__file__).parent.parent / ".da_token.json"
+
+_OAUTH_STATE_TTL = 900.0  # 15 minutes
+_OAUTH_STATES: dict[str, float] = {}
+
+
+def create_oauth_state() -> str:
+    """Create and store a short-lived CSRF state nonce for DonationAlerts OAuth."""
+    now = time.monotonic()
+    for key, exp in list(_OAUTH_STATES.items()):
+        if exp <= now:
+            _OAUTH_STATES.pop(key, None)
+    state = secrets.token_urlsafe(24)
+    _OAUTH_STATES[state] = now + _OAUTH_STATE_TTL
+    return state
+
+
+def consume_oauth_state(state: str) -> bool:
+    """Validate and consume a DonationAlerts OAuth CSRF state nonce."""
+    if not state:
+        return False
+    now = time.monotonic()
+    for key, exp in list(_OAUTH_STATES.items()):
+        if exp <= now:
+            _OAUTH_STATES.pop(key, None)
+    exp = _OAUTH_STATES.pop(state, None)
+    return exp is not None and exp > now
 
 
 def _write_token_file(path: Path, data: dict) -> None:
@@ -57,7 +86,7 @@ def normalize_donation(data: dict) -> dict:
 
 
 async def exchange_da_code(client_id: str, client_secret: str, redirect_uri: str, code: str) -> dict:
-    async with aiohttp.ClientSession() as session:
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10)) as session:
         data = {
             "grant_type": "authorization_code",
             "client_id": client_id,
@@ -77,7 +106,7 @@ async def exchange_da_code(client_id: str, client_secret: str, redirect_uri: str
 
 
 async def refresh_da_token(client_id: str, client_secret: str, refresh_token: str) -> dict:
-    async with aiohttp.ClientSession() as session:
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10)) as session:
         data = {
             "grant_type": "refresh_token",
             "client_id": client_id,
@@ -249,80 +278,106 @@ async def run(config: dict, broadcast) -> None:
         client_secret = token
         token = ""
 
-    while True:
-        try:
-            current_token = token
-            if not current_token and TOKEN_FILE.exists():
-                try:
-                    with open(TOKEN_FILE, encoding="utf-8") as f:
-                        cached = json.load(f)
-                        current_token = cached.get("access_token", "")
-                except Exception:
-                    pass
+    server_host = str(config.get("_server_host", "127.0.0.1")).strip().strip("[]") or "localhost"
+    if server_host in ("127.0.0.1", "0.0.0.0", "::", "::1"):
+        server_host = "localhost"
+    server_port = int(config.get("_server_port", 8787))
+    redirect_uri = f"http://{server_host}:{server_port}/api/da/callback"
+    browser_opened = False
 
-            if not current_token:
-                if client_id and client_secret:
-                    redirect_uri = "http://localhost:8787/api/da/callback"
-                    auth_url = (
-                        f"https://www.donationalerts.com/oauth/authorize?"
-                        f"client_id={client_id}&redirect_uri={redirect_uri}&response_type=code&"
-                        f"scope=oauth-user-show%20oauth-donation-subscribe"
-                    )
-                    log.warning(
-                        "\n========================================================================\n"
-                        "[!] DonationAlerts требует подтверждения авторизации!\n"
-                        "    Открой эту ссылку в браузере:\n"
-                        "    %s\n"
-                        "========================================================================",
-                        auth_url,
-                    )
+    try:
+        while True:
+            try:
+                current_token = token
+                if not current_token and TOKEN_FILE.exists():
                     try:
-                        import shutil
-                        import subprocess
-
-                        if shutil.which("xdg-open"):
-                            subprocess.Popen(
-                                ["xdg-open", auth_url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
-                            )
-                        else:
-                            import webbrowser
-
-                            webbrowser.open(auth_url)
+                        with open(TOKEN_FILE, encoding="utf-8") as f:
+                            cached = json.load(f)
+                            current_token = cached.get("access_token", "")
                     except Exception:
                         pass
-                else:
-                    log.warning(
-                        "donationalerts: укажите client_id и client_secret (или access_token) в config.toml"
-                    )
-                await asyncio.sleep(15)
-                continue
 
-            adapter = DonationAlertsAdapter(current_token, broadcast)
-            active_adapter = adapter
-            try:
-                await adapter.run()
-            finally:
-                active_adapter = None
+                if not current_token:
+                    if client_id and client_secret:
+                        if not browser_opened:
+                            state = create_oauth_state()
+                            query = urlencode(
+                                {
+                                    "client_id": client_id,
+                                    "redirect_uri": redirect_uri,
+                                    "response_type": "code",
+                                    "scope": "oauth-user-show oauth-donation-subscribe",
+                                    "state": state,
+                                }
+                            )
+                            auth_url = f"https://www.donationalerts.com/oauth/authorize?{query}"
+                            log.warning(
+                                "\n========================================================================\n"
+                                "[!] DonationAlerts требует подтверждения авторизации!\n"
+                                "    Открой эту ссылку в браузере:\n"
+                                "    %s\n"
+                                "========================================================================",
+                                auth_url,
+                            )
+                            browser_opened = True
+                            try:
+                                import shutil
+                                import subprocess
 
-        except asyncio.CancelledError:
-            raise
-        except Exception as exc:
-            # Handle token expiry by attempting refresh
-            if "401" in str(exc) and client_id and client_secret and TOKEN_FILE.exists():
+                                if shutil.which("xdg-open"):
+                                    subprocess.Popen(
+                                        ["xdg-open", auth_url],
+                                        stdout=subprocess.DEVNULL,
+                                        stderr=subprocess.DEVNULL,
+                                    )
+                                else:
+                                    import webbrowser
+
+                                    webbrowser.open(auth_url)
+                            except Exception:
+                                pass
+                    else:
+                        log.warning(
+                            "donationalerts: укажите client_id и client_secret (или access_token) в config.toml"
+                        )
+                    await asyncio.sleep(15)
+                    continue
+
+                browser_opened = False
+                adapter = DonationAlertsAdapter(current_token, broadcast)
+                active_adapter = adapter
                 try:
-                    with open(TOKEN_FILE, encoding="utf-8") as f:
-                        cached = json.load(f)
-                    ref = cached.get("refresh_token")
-                    if ref:
-                        log.info("donationalerts: refreshing expired access token...")
-                        refreshed = await refresh_da_token(client_id, client_secret, ref)
-                        token = refreshed.get("access_token", "")
-                        continue
-                except Exception as ref_err:
-                    log.warning("donationalerts: could not refresh token: %s", ref_err)
-                    TOKEN_FILE.unlink(missing_ok=True)
+                    await adapter.run()
+                finally:
+                    active_adapter = None
+                    is_connected = False
 
-            is_connected = False
-            last_error = str(exc)
-            log.warning("donationalerts connection error (%s), retrying in 10s...", exc)
-            await asyncio.sleep(10)
+                log.warning("donationalerts connection closed cleanly, reconnecting in 10s...")
+                await asyncio.sleep(10)
+
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                # Handle token expiry by attempting refresh
+                if "401" in str(exc) and client_id and client_secret and TOKEN_FILE.exists():
+                    try:
+                        with open(TOKEN_FILE, encoding="utf-8") as f:
+                            cached = json.load(f)
+                        ref = cached.get("refresh_token")
+                        if ref:
+                            log.info("donationalerts: refreshing expired access token...")
+                            refreshed = await refresh_da_token(client_id, client_secret, ref)
+                            token = refreshed.get("access_token", "")
+                            continue
+                    except Exception as ref_err:
+                        log.warning("donationalerts: could not refresh token: %s", ref_err)
+                        TOKEN_FILE.unlink(missing_ok=True)
+                        token = ""
+
+                is_connected = False
+                last_error = str(exc)
+                log.warning("donationalerts connection error (%s), retrying in 10s...", exc)
+                await asyncio.sleep(10)
+    finally:
+        active_adapter = None
+        is_connected = False

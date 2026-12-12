@@ -69,7 +69,7 @@ start.bat
 start.bat --settings
 
 # Или в PowerShell:
-.\start.ps1 -settings
+.\start.ps1 --settings
 ```
 
 Скрипт автоматически подготовит окружение Python, создаст файл конфигурации и запустит единый сервер:

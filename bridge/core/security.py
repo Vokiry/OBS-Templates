@@ -27,6 +27,9 @@ PROTECTED_PATHS = {
 SENSITIVE_GET_PATHS = {
     "/api/config",
     "/api/backup/export",
+    "/api/doctor",
+    "/api/system/doctor",
+    "/api/da/auth-url",
 }
 
 

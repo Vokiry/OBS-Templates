@@ -4,6 +4,7 @@ import logging
 import os
 import random
 import re
+import sys
 from pathlib import Path
 
 import aiohttp
@@ -234,6 +235,21 @@ def parse_emotes(emotes_tag: str | None) -> list[dict]:
     return twitch_emotes
 
 
+_IRCV3_UNESCAPE_MAP = {
+    ":": ";",
+    "s": " ",
+    "\\": "\\",
+    "r": "\r",
+    "n": "\n",
+}
+_IRCV3_UNESCAPE_RE = re.compile(r"\\([:s\\rn])")
+
+
+def unescape_ircv3_tag(value: str) -> str:
+    """Single-pass IRCv3 tag value unescaping (avoids double-unescaping \\s)."""
+    return _IRCV3_UNESCAPE_RE.sub(lambda m: _IRCV3_UNESCAPE_MAP[m.group(1)], value)
+
+
 def parse_irc_message(line: str, channel: str) -> dict | None:
     tags = {}
     rest = line
@@ -243,14 +259,7 @@ def parse_irc_message(line: str, channel: str) -> dict | None:
             for pair in tag_str.split(";"):
                 if "=" in pair:
                     k, v = pair.split("=", 1)
-                    v = (
-                        v.replace(r"\s", " ")
-                        .replace(r"\:", ";")
-                        .replace(r"\r", "\r")
-                        .replace(r"\n", "\n")
-                        .replace(r"\\", "\\")
-                    )
-                    tags[k] = v
+                    tags[k] = unescape_ircv3_tag(v)
         except ValueError:
             rest = line
 
@@ -362,56 +371,94 @@ async def run(config: dict, broadcast) -> None:
                 }
             )
 
-    while True:
-        try:
-            nick = f"justinfan{random.randint(10000, 99999)}"
-            log.info("connecting to Twitch IRC chat for #%s...", channel)
-            async with websockets.connect(IRC_WS_URL) as ws:
-                await ws.send("CAP REQ :twitch.tv/tags twitch.tv/commands")
-                await ws.send(f"PASS oauth:{nick}")
-                await ws.send(f"NICK {nick}")
-                await ws.send(f"JOIN #{channel}")
-                is_connected = True
-                last_error = None
-                log.info("connected and listening to #%s chat", channel)
+    bg_tasks: set[asyncio.Task] = set()
 
-                room_id_fetched = False
-                async for raw in ws:
-                    for line in raw.splitlines():
-                        if not line:
-                            continue
-                        if line.startswith("PING"):
-                            await ws.send("PONG" + line[4:])
-                            continue
-                        if not room_id_fetched and "room-id=" in line:
-                            for item in line.split(";"):
-                                if "room-id=" in item:
-                                    try:
-                                        val = item.split("room-id=")[1].split()[0]
-                                        room_id_fetched = True
-                                        _task = asyncio.create_task(broadcast_badges_and_7tv(val))
-                                        _task.add_done_callback(
-                                            lambda t: (
-                                                t.result()
-                                                if not t.cancelled() and not t.exception()
-                                                else None
-                                            )
-                                        )
-                                    except Exception:
-                                        pass
-                                    break
-                        msg = parse_irc_message(line, channel)
-                        if msg:
-                            m_match = MEDIA_REGEX.search(msg["text"])
-                            if m_match:
-                                raw_url = m_match.group(1).rstrip('.,!?;:)"')
-                                resolved_url = await resolve_drisnya_media(raw_url)
-                                msg["mediaUrl"] = resolved_url
-                            await broadcast(msg)
-        except asyncio.CancelledError:
-            raise
-        except Exception as exc:
-            is_connected = False
-            last_error = str(exc)
-            log.warning("twitch_chat connection dropped (%s), reconnecting in 5s...", exc)
-            await asyncio.sleep(5)
+    def _spawn(coro) -> asyncio.Task:
+        t = asyncio.create_task(coro)
+        bg_tasks.add(t)
+
+        def _done(task: asyncio.Task) -> None:
+            bg_tasks.discard(task)
+            if not task.cancelled():
+                exc = task.exception()
+                if exc:
+                    log.debug("twitch_chat background task error: %s", exc)
+
+        t.add_done_callback(_done)
+        return t
+
+    async def _resolve_and_broadcast(msg: dict, raw_url: str) -> None:
+        resolved_url = await resolve_drisnya_media(raw_url)
+        msg["mediaUrl"] = resolved_url
+        await broadcast(msg)
+
+    def _is_twitch_eventsub_connected() -> bool:
+        for mod_name in ("adapters.twitch", "bridge.adapters.twitch"):
+            mod = sys.modules.get(mod_name)
+            if mod is not None and getattr(mod, "is_connected", False):
+                return True
+        return False
+
+    try:
+        while True:
+            try:
+                nick = f"justinfan{random.randint(10000, 99999)}"
+                log.info("connecting to Twitch IRC chat for #%s...", channel)
+                async with websockets.connect(IRC_WS_URL) as ws:
+                    await ws.send("CAP REQ :twitch.tv/tags twitch.tv/commands")
+                    await ws.send(f"PASS oauth:{nick}")
+                    await ws.send(f"NICK {nick}")
+                    await ws.send(f"JOIN #{channel}")
+                    is_connected = True
+                    last_error = None
+                    log.info("connected and listening to #%s chat", channel)
+
+                    room_id_fetched = False
+                    async for raw in ws:
+                        for line in raw.splitlines():
+                            if not line:
+                                continue
+                            if line.startswith("PING"):
+                                await ws.send("PONG" + line[4:])
+                                continue
+                            if not room_id_fetched and "room-id=" in line:
+                                for item in line.split(";"):
+                                    if "room-id=" in item:
+                                        try:
+                                            val = item.split("room-id=")[1].split()[0]
+                                            room_id_fetched = True
+                                            _spawn(broadcast_badges_and_7tv(val))
+                                        except Exception:
+                                            pass
+                                        break
+                            msg = parse_irc_message(line, channel)
+                            if msg:
+                                # Deduplicate Channel Points redemptions when Twitch EventSub is connected
+                                if msg.get("customRewardId") and _is_twitch_eventsub_connected():
+                                    continue
+                                m_match = MEDIA_REGEX.search(msg["text"])
+                                if m_match:
+                                    raw_url = m_match.group(1).rstrip('.,!?;:)"')
+                                    if "drisnya.online/post/" in raw_url.lower():
+                                        _spawn(_resolve_and_broadcast(msg, raw_url))
+                                        continue
+                                    msg["mediaUrl"] = raw_url
+                                await broadcast(msg)
+
+                is_connected = False
+                log.warning("twitch_chat connection closed cleanly, reconnecting in 5s...")
+                await asyncio.sleep(5)
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                is_connected = False
+                last_error = str(exc)
+                log.warning("twitch_chat connection dropped (%s), reconnecting in 5s...", exc)
+                await asyncio.sleep(5)
+    finally:
+        is_connected = False
+        for t in list(bg_tasks):
+            t.cancel()
+        if bg_tasks:
+            await asyncio.gather(*bg_tasks, return_exceptions=True)
+        bg_tasks.clear()

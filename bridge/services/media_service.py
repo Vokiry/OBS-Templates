@@ -225,70 +225,110 @@ class LinuxMprisTracker(BaseMediaTracker):
         cmd.extend(["-F", "metadata", "--format", fmt])
 
         log.info("starting MPRIS tracker: %s", " ".join(cmd))
-        self._proc = await asyncio.create_subprocess_exec(
+        proc = await asyncio.create_subprocess_exec(
             *cmd,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.DEVNULL,
         )
+        self._proc = proc
 
-        assert self._proc.stdout is not None
-        while self.is_running:
-            line_bytes = await self._proc.stdout.readline()
-            if not line_bytes:
-                break  # EOF / process terminated
-            line = line_bytes.decode("utf-8", errors="replace")
-            parsed = parse_mpris_line(line)
-            if parsed:
-                self._last_active_player = parsed.get("player") or self._last_active_player
-                # Invalidate or load cover when art_url changes
-                new_art = parsed.get("art_url") or ""
-                # Resolve spotify:image URI to CDN URL
-                if new_art.startswith("spotify:image:"):
-                    img_id = new_art.split(":")[-1]
-                    new_art = f"https://i.scdn.co/image/{img_id}"
-                    parsed["art_url"] = new_art
+        max_cover_bytes = 5 * 1024 * 1024
+        allowed_image_exts = {
+            ".jpg": "image/jpeg",
+            ".jpeg": "image/jpeg",
+            ".png": "image/png",
+            ".webp": "image/webp",
+            ".gif": "image/gif",
+        }
 
-                # Fallback: if art_url is empty, check for local cover.jpg/folder.jpg in audio folder
-                if not new_art and parsed.get("local_file"):
+        try:
+            assert proc.stdout is not None
+            while self.is_running:
+                line_bytes = await proc.stdout.readline()
+                if not line_bytes:
+                    break  # EOF / process terminated
+                line = line_bytes.decode("utf-8", errors="replace")
+                parsed = parse_mpris_line(line)
+                if parsed:
+                    self._last_active_player = parsed.get("player") or self._last_active_player
+                    # Invalidate or load cover when art_url changes
+                    new_art = parsed.get("art_url") or ""
+                    # Resolve spotify:image URI to CDN URL
+                    if new_art.startswith("spotify:image:"):
+                        img_id = new_art.split(":")[-1]
+                        new_art = f"https://i.scdn.co/image/{img_id}"
+                        parsed["art_url"] = new_art
+
+                    # Fallback: if art_url is empty, check for local cover.jpg/folder.jpg in audio folder
+                    if not new_art and parsed.get("local_file"):
+                        try:
+                            audio_p = Path(parsed["local_file"])
+                            for candidate_name in ("cover.jpg", "cover.png", "folder.jpg", "front.jpg", "album.jpg"):
+                                c_path = audio_p.parent / candidate_name
+                                if c_path.exists() and c_path.is_file():
+                                    new_art = c_path.as_uri()
+                                    parsed["art_url"] = new_art
+                                    break
+                        except Exception:
+                            pass
+
+                    if new_art != self._current_art_url:
+                        self._current_art_url = new_art
+                        self._cached_cover_bytes = None
+                        if new_art.startswith("file://"):
+                            try:
+                                local_p = Path(url2pathname(unquote(urlparse(new_art).path)))
+                                ext = local_p.suffix.lower()
+                                if (
+                                    ext in allowed_image_exts
+                                    and local_p.exists()
+                                    and local_p.is_file()
+                                    and local_p.stat().st_size <= max_cover_bytes
+                                ):
+                                    self._cached_cover_bytes = local_p.read_bytes()
+                                    self._cached_cover_mime = allowed_image_exts[ext]
+                            except Exception as e:
+                                log.debug("error reading local cover art: %s", e)
+                    parsed["has_cover"] = bool(
+                        self._cached_cover_bytes or self._current_art_url.startswith("http")
+                    )
+                    await self.on_update(parsed)
+        finally:
+            if proc.returncode is None:
+                try:
+                    proc.terminate()
+                except ProcessLookupError:
+                    pass
+                try:
+                    await asyncio.wait_for(proc.wait(), timeout=2.0)
+                except (asyncio.TimeoutError, Exception):
                     try:
-                        audio_p = Path(parsed["local_file"])
-                        for candidate_name in ("cover.jpg", "cover.png", "folder.jpg", "front.jpg", "album.jpg"):
-                            c_path = audio_p.parent / candidate_name
-                            if c_path.exists() and c_path.is_file():
-                                new_art = c_path.as_uri()
-                                parsed["art_url"] = new_art
-                                break
+                        proc.kill()
+                        await proc.wait()
                     except Exception:
                         pass
-
-                if new_art != self._current_art_url:
-                    self._current_art_url = new_art
-                    self._cached_cover_bytes = None
-                    if new_art.startswith("file://"):
-                        try:
-                            local_p = Path(url2pathname(unquote(urlparse(new_art).path)))
-                            if local_p.exists() and local_p.is_file():
-                                self._cached_cover_bytes = local_p.read_bytes()
-                                ext = local_p.suffix.lower()
-                                self._cached_cover_mime = "image/png" if ext == ".png" else "image/jpeg"
-                        except Exception as e:
-                            log.debug("error reading local cover art: %s", e)
-                parsed["has_cover"] = bool(self._cached_cover_bytes or self._current_art_url.startswith("http"))
-                await self.on_update(parsed)
+            if self._proc is proc:
+                self._proc = None
 
     async def get_cover_bytes(self) -> tuple[bytes | None, str]:
         if self._cached_cover_bytes:
             return self._cached_cover_bytes, self._cached_cover_mime
-        # If remote http URL, fetch once and cache
+        # If remote http URL, fetch once and cache with size & MIME guard
         if self._current_art_url.startswith("http://") or self._current_art_url.startswith("https://"):
+            max_cover_bytes = 5 * 1024 * 1024
             try:
                 import aiohttp
 
                 async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=4.0)) as s:
                     async with s.get(self._current_art_url) as r:
                         if r.status == 200:
-                            data = await r.read()
-                            ct = r.headers.get("Content-Type", "image/jpeg")
+                            ct = r.headers.get("Content-Type", "image/jpeg").split(";")[0].strip().lower()
+                            if not ct.startswith("image/"):
+                                return None, "image/jpeg"
+                            data = await r.content.read(max_cover_bytes + 1)
+                            if len(data) > max_cover_bytes:
+                                log.warning("remote cover art exceeds 5MB limit")
+                                return None, "image/jpeg"
                             self._cached_cover_bytes = data
                             self._cached_cover_mime = ct
                             return data, ct
@@ -630,9 +670,14 @@ class MediaService:
         await self.tracker.start()
 
     async def stop(self) -> None:
-        if self._lyrics_fetch_task and not self._lyrics_fetch_task.done():
-            self._lyrics_fetch_task.cancel()
+        task = self._lyrics_fetch_task
         self._lyrics_fetch_task = None
+        if task and not task.done():
+            task.cancel()
+            try:
+                await task
+            except (asyncio.CancelledError, Exception):
+                pass
         await self.tracker.stop()
 
     async def reconfigure(self, media_config: dict) -> None:
@@ -709,7 +754,7 @@ class MediaService:
             self._active_track_hash = track_hash
             if self._lyrics_fetch_task and not self._lyrics_fetch_task.done():
                 self._lyrics_fetch_task.cancel()
-            self._lyrics_fetch_task = asyncio.create_task(
+            task = asyncio.create_task(
                 self._load_and_broadcast_lyrics(
                     artist=artist,
                     title=title,
@@ -718,6 +763,12 @@ class MediaService:
                     local_file=raw_state.get("local_file"),
                 )
             )
+            task.add_done_callback(
+                lambda t: log.debug("lyrics task error: %s", t.exception())
+                if not t.cancelled() and t.exception()
+                else None
+            )
+            self._lyrics_fetch_task = task
 
     async def _load_and_broadcast_lyrics(
         self,

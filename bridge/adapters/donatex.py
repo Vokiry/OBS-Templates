@@ -124,12 +124,18 @@ class DonateXAdapter:
         if not success and did and self.widget_id:
             try:
                 async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=6)) as session:
-                    url_complete = f"https://donatex.gg/api/music-widgets/complete-playback?widgetId={self.widget_id}&donationId={did}"
-                    async with session.post(url_complete, headers=self.headers) as resp:
+                    async with session.post(
+                        "https://donatex.gg/api/music-widgets/complete-playback",
+                        params={"widgetId": str(self.widget_id), "donationId": str(did)},
+                        headers=self.headers,
+                    ) as resp:
                         success = resp.status == 200
                     if not success:
-                        url_played = f"https://donatex.gg/api/music-widgets/set-music-as-played?donationId={did}"
-                        async with session.post(url_played, headers=self.headers) as resp:
+                        async with session.post(
+                            "https://donatex.gg/api/music-widgets/set-music-as-played",
+                            params={"donationId": str(did)},
+                            headers=self.headers,
+                        ) as resp:
                             success = resp.status == 200
             except Exception as e:
                 log.debug("donatex: complete-playback error: %s", e)
@@ -153,52 +159,61 @@ class DonateXAdapter:
     async def run_donations_hub(self) -> None:
         """Connects to public-donations-hub for real-time donations & alerts."""
         global is_connected, last_error
-        while True:
-            try:
-                log.info("donatex: negotiating public donations hub...")
-                async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as session:
-                    async with session.post(PUBLIC_HUB_NEGOTIATE, headers=self.headers) as resp:
-                        if resp.status == 401:
-                            log.error(
-                                "donatex: 401 Unauthorized. Check External token in donatex.gg -> Settings -> Api"
-                            )
-                            await asyncio.sleep(25)
-                            continue
-                        resp.raise_for_status()
-                        data = await resp.json()
+        try:
+            while True:
+                try:
+                    log.info("donatex: negotiating public donations hub...")
+                    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as session:
+                        async with session.post(PUBLIC_HUB_NEGOTIATE, headers=self.headers) as resp:
+                            if resp.status == 401:
+                                is_connected = False
+                                last_error = "401 Unauthorized"
+                                log.error(
+                                    "donatex: 401 Unauthorized. Check External token in donatex.gg -> Settings -> Api"
+                                )
+                                await asyncio.sleep(25)
+                                continue
+                            resp.raise_for_status()
+                            data = await resp.json()
 
-                    connection_token = data.get("connectionToken") or data.get("connectionId")
-                    ws_url = f"{PUBLIC_HUB_WS}?id={connection_token}"
+                        connection_token = data.get("connectionToken") or data.get("connectionId")
+                        ws_url = f"{PUBLIC_HUB_WS}?id={connection_token}"
 
-                    async with session.ws_connect(ws_url, headers=self.headers, heartbeat=15) as ws:
-                        await ws.send_str(json.dumps({"protocol": "json", "version": 1}) + RECORD_SEP)
-                        await ws.receive_str()
-                        is_connected = True
-                        last_error = None
-                        log.info("donatex: donations hub connected & listening for donations!")
+                        async with session.ws_connect(ws_url, headers=self.headers, heartbeat=15) as ws:
+                            await ws.send_str(json.dumps({"protocol": "json", "version": 1}) + RECORD_SEP)
+                            await ws.receive_str()
+                            is_connected = True
+                            last_error = None
+                            log.info("donatex: donations hub connected & listening for donations!")
 
-                        buffer = ""
-                        async for msg in ws:
-                            if msg.type == aiohttp.WSMsgType.TEXT:
-                                buffer += msg.data
-                                while RECORD_SEP in buffer:
-                                    raw, buffer = buffer.split(RECORD_SEP, 1)
-                                    if not raw.strip():
-                                        continue
-                                    try:
-                                        await self.handle_donation_message(json.loads(raw))
-                                    except Exception as e:
-                                        log.warning("donatex donations hub parse error: %s", e)
-                            elif msg.type in (aiohttp.WSMsgType.CLOSED, aiohttp.WSMsgType.ERROR):
-                                break
+                            buffer = ""
+                            async for msg in ws:
+                                if msg.type == aiohttp.WSMsgType.TEXT:
+                                    buffer += msg.data
+                                    while RECORD_SEP in buffer:
+                                        raw, buffer = buffer.split(RECORD_SEP, 1)
+                                        if not raw.strip():
+                                            continue
+                                        try:
+                                            await self.handle_donation_message(json.loads(raw))
+                                        except Exception as e:
+                                            log.warning("donatex donations hub parse error: %s", e)
+                                elif msg.type in (aiohttp.WSMsgType.CLOSED, aiohttp.WSMsgType.ERROR):
+                                    break
 
-            except asyncio.CancelledError:
-                raise
-            except Exception as e:
-                is_connected = False
-                last_error = str(e)
-                log.warning("donatex donations hub error (%s), reconnecting in 10s...", e)
-                await asyncio.sleep(10)
+                    is_connected = False
+                    log.warning("donatex donations hub closed cleanly, reconnecting in 10s...")
+                    await asyncio.sleep(10)
+
+                except asyncio.CancelledError:
+                    raise
+                except Exception as e:
+                    is_connected = False
+                    last_error = str(e)
+                    log.warning("donatex donations hub error (%s), reconnecting in 10s...", e)
+                    await asyncio.sleep(10)
+        finally:
+            is_connected = False
 
     async def run_music_hub(self) -> None:
         """Connects to music-widgets-hub to register widget presence and receive song orders."""
@@ -257,7 +272,7 @@ class DonateXAdapter:
                                         )
                                         + RECORD_SEP
                                     )
-                            except asyncio.CancelledError:
+                            except (asyncio.CancelledError, Exception):
                                 pass
 
                         hb_task = asyncio.create_task(heartbeat_loop())
@@ -278,7 +293,14 @@ class DonateXAdapter:
                                     break
                         finally:
                             hb_task.cancel()
+                            try:
+                                await hb_task
+                            except (asyncio.CancelledError, Exception):
+                                pass
                             self.music_ws = None
+
+                log.warning("donatex music hub closed cleanly, reconnecting in 10s...")
+                await asyncio.sleep(10)
 
             except asyncio.CancelledError:
                 raise

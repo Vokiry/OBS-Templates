@@ -5,6 +5,7 @@ Yandex Browser SpeechKit endpoint. Zero external dependencies beyond
 aiohttp (already in the project).
 """
 
+import asyncio
 import json
 import logging
 import re
@@ -181,9 +182,9 @@ async def generate(
 
     timeout = aiohttp.ClientTimeout(total=timeout_sec, connect=5.0, sock_read=18.0)
 
-    try:
+    async def _run_generation() -> bytes | None:
         async with aiohttp.ClientSession(timeout=timeout) as session:
-            async with session.ws_connect(endpoint, headers=headers) as ws:
+            async with session.ws_connect(endpoint, headers=headers, receive_timeout=18.0) as ws:
                 # 1. SynchronizeState
                 sync_event = {
                     "event": {
@@ -226,13 +227,18 @@ async def generate(
                 await ws.send_str(json.dumps(sync_event))
 
                 # Wait for SynchronizeStateResponse
+                synced = False
                 async for msg in ws:
                     if msg.type == aiohttp.WSMsgType.TEXT:
                         if "SynchronizeStateResponse" in msg.data:
+                            synced = True
                             break
                     elif msg.type in (aiohttp.WSMsgType.CLOSED, aiohttp.WSMsgType.ERROR):
                         log.warning("tts: ws closed during sync")
                         return None
+                if not synced:
+                    log.warning("tts: ws ended without SynchronizeStateResponse")
+                    return None
 
                 # 2. Generate TTS
                 speed_num = 1.0
@@ -297,13 +303,11 @@ async def generate(
                     return bytes(audio)
                 return None
 
+    try:
+        return await asyncio.wait_for(_run_generation(), timeout=timeout_sec)
     except asyncio.TimeoutError:
         log.warning("tts: generation timed out for voice=%s len=%d", voice, len(text))
         return None
     except Exception as e:
         log.warning("tts: generation failed: %s", e)
         return None
-
-
-# Make asyncio importable at module level for timeout handling
-import asyncio  # noqa: E402

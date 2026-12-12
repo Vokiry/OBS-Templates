@@ -7,9 +7,11 @@ cd "$DIR"
 LAUNCH_OBS=false
 RESET_SCENES=false
 ENABLE_SETTINGS=false
+OPEN_BROWSER=false
+CUSTOM_CONFIG=""
 
-for arg in "$@"; do
-  case "$arg" in
+while [ "$#" -gt 0 ]; do
+  case "$1" in
     --obs)
       LAUNCH_OBS=true
       ;;
@@ -22,19 +24,30 @@ for arg in "$@"; do
     --open-browser)
       OPEN_BROWSER=true
       ;;
+    --config)
+      if [ -z "${2:-}" ]; then
+        echo "[!] Missing path after --config"
+        exit 1
+      fi
+      CUSTOM_CONFIG="$2"
+      shift
+      ;;
     -h|--help)
       echo "SYSTEM Broadcast Templates — Launcher"
       echo ""
       echo "Usage: ./start.sh [options]"
       echo ""
       echo "Options:"
-      echo "  --obs           Start OBS Studio (with QT_QPA_PLATFORM=xcb) once bridge is ready"
-      echo "  --settings      Launch web configuration panel at http://localhost:8787/settings"
-      echo "  --reset-scenes  Force restore OBS scenes from template (backs up existing SYSTEM.json)"
-      echo "  -h, --help      Show this help message"
+      echo "  --obs            Start OBS Studio (with QT_QPA_PLATFORM=xcb) once bridge is ready"
+      echo "  --settings       Launch web configuration panel at http://localhost:8787/settings"
+      echo "  --open-browser   Automatically open settings or dock in the default browser"
+      echo "  --config <path>  Use an alternate TOML configuration file"
+      echo "  --reset-scenes   Force restore OBS scenes from template (backs up existing SYSTEM.json)"
+      echo "  -h, --help       Show this help message"
       exit 0
       ;;
   esac
+  shift
 done
 
 echo "=================================================="
@@ -108,6 +121,7 @@ if [ "$LAUNCH_OBS" = true ]; then
   EXTRA_FLAGS=()
   if [ "$ENABLE_SETTINGS" = true ]; then EXTRA_FLAGS+=("--settings"); fi
   if [ "$OPEN_BROWSER" = true ]; then EXTRA_FLAGS+=("--open-browser"); fi
+  if [ -n "$CUSTOM_CONFIG" ]; then EXTRA_FLAGS+=("--config" "$CUSTOM_CONFIG"); fi
   ./bridge/.venv/bin/python bridge/alerts_bridge.py "${EXTRA_FLAGS[@]}" &
   SERVER_PID=$!
 
@@ -123,6 +137,10 @@ if [ "$LAUNCH_OBS" = true ]; then
   echo "[*] Waiting for server on http://localhost:8787/health..."
   READY=false
   for i in {1..30}; do
+    if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+      echo "    [!] SYSTEM server exited unexpectedly (is port 8787 already in use?)."
+      exit 1
+    fi
     if curl -s http://127.0.0.1:8787/health | grep -E -q '"status"[[:space:]]*:[[:space:]]*"running"'; then
       READY=true
       break
@@ -136,9 +154,13 @@ if [ "$LAUNCH_OBS" = true ]; then
     echo "    [!] Server check timed out, continuing..."
   fi
 
-  echo "[*] Launching OBS Studio with QT_QPA_PLATFORM=xcb..."
-  QT_QPA_PLATFORM=xcb obs &
-  echo "    [✓] OBS Studio launched."
+  if command -v obs &>/dev/null; then
+    echo "[*] Launching OBS Studio with QT_QPA_PLATFORM=xcb..."
+    QT_QPA_PLATFORM=xcb obs &
+    echo "    [✓] OBS Studio launched."
+  else
+    echo "    [!] 'obs' executable not found in PATH. Please launch OBS Studio manually."
+  fi
   echo ""
   echo "[*] SYSTEM bridge running. Press Ctrl+C to stop."
 
@@ -149,5 +171,6 @@ else
   EXTRA_FLAGS=()
   if [ "$ENABLE_SETTINGS" = true ]; then EXTRA_FLAGS+=("--settings"); fi
   if [ "$OPEN_BROWSER" = true ]; then EXTRA_FLAGS+=("--open-browser"); fi
+  if [ -n "$CUSTOM_CONFIG" ]; then EXTRA_FLAGS+=("--config" "$CUSTOM_CONFIG"); fi
   exec ./bridge/.venv/bin/python bridge/alerts_bridge.py "${EXTRA_FLAGS[@]}"
 fi

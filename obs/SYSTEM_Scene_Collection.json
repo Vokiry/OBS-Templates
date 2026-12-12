@@ -570,11 +570,11 @@
         {
             "prev_ver": 537001985,
             "name": "SYSTEM: Goal",
-            "uuid": "986a1d77-0f03-567b-9ee3-db4eeab47e44",
+            "uuid": "c797fd70-05da-51c3-851b-0d13e4d8ae82",
             "id": "browser_source",
             "versioned_id": "browser_source",
             "settings": {
-                "url": "http://localhost:8787/src/overlays/goal.html?pos=bottom-left",
+                "url": "http://localhost:8787/src/overlays/goal.html?pos=bottom-center",
                 "width": 1920,
                 "height": 1080,
                 "fps": 60,
@@ -882,7 +882,7 @@
                     },
                     {
                         "name": "SYSTEM: Goal",
-                        "source_uuid": "986a1d77-0f03-567b-9ee3-db4eeab47e44",
+                        "source_uuid": "c797fd70-05da-51c3-851b-0d13e4d8ae82",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
@@ -1056,7 +1056,7 @@
                     },
                     {
                         "name": "SYSTEM: Goal",
-                        "source_uuid": "986a1d77-0f03-567b-9ee3-db4eeab47e44",
+                        "source_uuid": "c797fd70-05da-51c3-851b-0d13e4d8ae82",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
@@ -1230,7 +1230,7 @@
                     },
                     {
                         "name": "SYSTEM: Goal",
-                        "source_uuid": "986a1d77-0f03-567b-9ee3-db4eeab47e44",
+                        "source_uuid": "c797fd70-05da-51c3-851b-0d13e4d8ae82",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
@@ -1483,7 +1483,7 @@
                     },
                     {
                         "name": "SYSTEM: Goal",
-                        "source_uuid": "986a1d77-0f03-567b-9ee3-db4eeab47e44",
+                        "source_uuid": "c797fd70-05da-51c3-851b-0d13e4d8ae82",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,

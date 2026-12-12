@@ -377,7 +377,13 @@
       schedule(playNextTrack, delay);
     } else {
       advancing = true;
-      schedule(() => stopPlayback(), 1200);
+      schedule(() => {
+        if (trackQueue.length > 0) {
+          playNextTrack();
+        } else {
+          stopPlayback();
+        }
+      }, 1200);
     }
   }
 

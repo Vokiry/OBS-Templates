@@ -24,11 +24,14 @@ def register_media_routes(
         resolved = await resolve_drisnya_media(url)
         return web.json_response({"url": resolved}, headers={"Access-Control-Allow-Origin": "*"})
 
-    tc_cfg = config.get("twitch_chat", {})
-    tv_source = str(tc_cfg.get("seven_tv_source", "direct")).strip().lower()
-    tv_mirror = str(tc_cfg.get("seven_tv_mirror", "https://enhanced.jeetbot.cc")).strip().rstrip("/")
+    def _get_7tv_cfg() -> tuple[str, str]:
+        tc_cfg = config.get("twitch_chat", {})
+        source = str(tc_cfg.get("seven_tv_source", "direct")).strip().lower()
+        mirror = str(tc_cfg.get("seven_tv_mirror", "https://enhanced.jeetbot.cc")).strip().rstrip("/")
+        return source, mirror
 
     async def get_7tv_config_handler(request: web.Request) -> web.Response:
+        tv_source, tv_mirror = _get_7tv_cfg()
         cdn = (
             "https://cdn.7tv.app/emote" if tv_source != "mirror" else f"{tv_mirror}/https://cdn.7tv.app/emote"
         )
@@ -42,6 +45,7 @@ def register_media_routes(
         )
 
     async def proxy_7tv_global_handler(request: web.Request) -> web.Response:
+        tv_source, tv_mirror = _get_7tv_cfg()
         direct_url = "https://7tv.io/v3/emote-sets/global"
         mirror_url = f"{tv_mirror}/https://7tv.io/v3/emote-sets/global"
 
@@ -75,6 +79,9 @@ def register_media_routes(
 
     async def proxy_7tv_channel_handler(request: web.Request) -> web.Response:
         room_id = request.match_info["room_id"]
+        if not room_id.isdigit():
+            return web.json_response({"error": "invalid room_id"}, status=400)
+        tv_source, tv_mirror = _get_7tv_cfg()
         direct_url = f"https://7tv.io/v3/users/twitch/{room_id}"
         mirror_url = f"{tv_mirror}/https://7tv.io/v3/users/twitch/{room_id}"
 
