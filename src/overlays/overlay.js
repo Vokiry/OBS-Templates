@@ -14,9 +14,11 @@
     }
     if (fit) {
       overlay.classList.add('overlay--fit');
-      document.documentElement.classList.add('is-fit');
-      if (document.body) document.body.classList.add('is-fit');
     }
+  }
+  if (fit) {
+    document.documentElement.classList.add('is-fit');
+    if (document.body) document.body.classList.add('is-fit');
   }
 
   // 2. Anti-Freeze Repaint Trigger for OBS Browser (CEF OSR)

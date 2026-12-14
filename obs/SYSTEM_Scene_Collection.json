@@ -54,7 +54,7 @@
             },
             "deinterlace_mode": 0,
             "deinterlace_field_order": 0,
-            "monitoring_type": 1,
+            "monitoring_type": 0,
             "private_settings": {}
         },
         {
@@ -69,42 +69,8 @@
                 "height": 340,
                 "fps": 60,
                 "reroute_audio": false,
-                "restart_when_active": true,
+                "restart_when_active": false,
                 "shutdown": false
-            },
-            "mixers": 255,
-            "sync": 0,
-            "flags": 0,
-            "volume": 1.0,
-            "balance": 0.5,
-            "enabled": true,
-            "muted": false,
-            "push-to-mute": false,
-            "push-to-mute-delay": 0,
-            "push-to-talk": false,
-            "push-to-talk-delay": 0,
-            "hotkeys": {
-                "ObsBrowser.Refresh": []
-            },
-            "deinterlace_mode": 0,
-            "deinterlace_field_order": 0,
-            "monitoring_type": 1,
-            "private_settings": {}
-        },
-        {
-            "prev_ver": 537001985,
-            "name": "SYSTEM: Pulse",
-            "uuid": "380fe7eb-7c3a-5029-a701-c2e10ba8a0e6",
-            "id": "browser_source",
-            "versioned_id": "browser_source",
-            "settings": {
-                "url": "http://localhost:8787/src/overlays/activity-pulse.html?pos=top-right&fit=1",
-                "width": 260,
-                "height": 64,
-                "fps": 15,
-                "reroute_audio": false,
-                "restart_when_active": true,
-                "shutdown": true
             },
             "mixers": 255,
             "sync": 0,
@@ -137,7 +103,7 @@
                 "height": 52,
                 "fps": 15,
                 "reroute_audio": false,
-                "restart_when_active": true,
+                "restart_when_active": false,
                 "shutdown": false
             },
             "mixers": 255,
@@ -156,7 +122,7 @@
             },
             "deinterlace_mode": 0,
             "deinterlace_field_order": 0,
-            "monitoring_type": 1,
+            "monitoring_type": 0,
             "private_settings": {}
         },
         {
@@ -190,7 +156,7 @@
             },
             "deinterlace_mode": 0,
             "deinterlace_field_order": 0,
-            "monitoring_type": 1,
+            "monitoring_type": 0,
             "private_settings": {}
         },
         {
@@ -205,7 +171,7 @@
                 "height": 720,
                 "fps": 30,
                 "reroute_audio": false,
-                "restart_when_active": true,
+                "restart_when_active": false,
                 "shutdown": false
             },
             "mixers": 255,
@@ -224,7 +190,7 @@
             },
             "deinterlace_mode": 0,
             "deinterlace_field_order": 0,
-            "monitoring_type": 1,
+            "monitoring_type": 0,
             "private_settings": {}
         },
         {
@@ -258,41 +224,7 @@
             },
             "deinterlace_mode": 0,
             "deinterlace_field_order": 0,
-            "monitoring_type": 1,
-            "private_settings": {}
-        },
-        {
-            "prev_ver": 537001985,
-            "name": "SYSTEM: Activity Feed",
-            "uuid": "15e46502-862a-5860-b637-93e22faec34b",
-            "id": "browser_source",
-            "versioned_id": "browser_source",
-            "settings": {
-                "url": "http://localhost:8787/src/overlays/activity-feed.html?pos=top-right&fit=1",
-                "width": 360,
-                "height": 260,
-                "fps": 15,
-                "reroute_audio": false,
-                "restart_when_active": true,
-                "shutdown": true
-            },
-            "mixers": 255,
-            "sync": 0,
-            "flags": 0,
-            "volume": 1.0,
-            "balance": 0.5,
-            "enabled": true,
-            "muted": false,
-            "push-to-mute": false,
-            "push-to-mute-delay": 0,
-            "push-to-talk": false,
-            "push-to-talk-delay": 0,
-            "hotkeys": {
-                "ObsBrowser.Refresh": []
-            },
-            "deinterlace_mode": 0,
-            "deinterlace_field_order": 0,
-            "monitoring_type": 1,
+            "monitoring_type": 0,
             "private_settings": {}
         },
         {
@@ -326,7 +258,7 @@
             },
             "deinterlace_mode": 0,
             "deinterlace_field_order": 0,
-            "monitoring_type": 1,
+            "monitoring_type": 0,
             "private_settings": {}
         },
         {
@@ -360,7 +292,7 @@
             },
             "deinterlace_mode": 0,
             "deinterlace_field_order": 0,
-            "monitoring_type": 1,
+            "monitoring_type": 0,
             "private_settings": {}
         },
         {
@@ -375,7 +307,7 @@
                 "height": 420,
                 "fps": 30,
                 "reroute_audio": false,
-                "restart_when_active": true,
+                "restart_when_active": false,
                 "shutdown": false
             },
             "mixers": 255,
@@ -409,7 +341,7 @@
                 "height": 124,
                 "fps": 20,
                 "reroute_audio": false,
-                "restart_when_active": true,
+                "restart_when_active": false,
                 "shutdown": false
             },
             "mixers": 255,
@@ -428,7 +360,7 @@
             },
             "deinterlace_mode": 0,
             "deinterlace_field_order": 0,
-            "monitoring_type": 1,
+            "monitoring_type": 0,
             "private_settings": {}
         },
         {
@@ -443,7 +375,7 @@
                 "height": 180,
                 "fps": 30,
                 "reroute_audio": false,
-                "restart_when_active": true,
+                "restart_when_active": false,
                 "shutdown": false
             },
             "mixers": 255,
@@ -477,7 +409,7 @@
                 "height": 124,
                 "fps": 30,
                 "reroute_audio": false,
-                "restart_when_active": true,
+                "restart_when_active": false,
                 "shutdown": false
             },
             "mixers": 255,
@@ -496,7 +428,7 @@
             },
             "deinterlace_mode": 0,
             "deinterlace_field_order": 0,
-            "monitoring_type": 1,
+            "monitoring_type": 0,
             "private_settings": {}
         },
         {
@@ -530,7 +462,7 @@
             },
             "deinterlace_mode": 0,
             "deinterlace_field_order": 0,
-            "monitoring_type": 1,
+            "monitoring_type": 0,
             "private_settings": {}
         },
         {
@@ -564,7 +496,7 @@
             },
             "deinterlace_mode": 0,
             "deinterlace_field_order": 0,
-            "monitoring_type": 1,
+            "monitoring_type": 0,
             "private_settings": {}
         },
         {

@@ -6,6 +6,7 @@ to local .lrc files alongside media files. Results are cached in memory and on d
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import logging
@@ -14,6 +15,8 @@ import socket
 from pathlib import Path
 
 import aiohttp
+
+from services.file_service import atomic_write_text
 
 log = logging.getLogger("bridge.services.lyrics")
 
@@ -67,14 +70,11 @@ class LyricsService:
     """Manages fetching, parsing, and caching synchronized lyrics."""
 
     MAX_MEMORY_CACHE = 256
+    MAX_DISK_CACHE = 500
 
     def __init__(self, cache_dir: Path | None = None) -> None:
         self.cache_dir = cache_dir or (Path(__file__).parent.parent / ".lyrics_cache")
         self._memory_cache: dict[str, dict] = {}
-        try:
-            self.cache_dir.mkdir(parents=True, exist_ok=True)
-        except Exception as e:
-            log.warning("could not create lyrics cache dir: %s", e)
 
     def _put_memory_cache(self, key: str, data: dict) -> None:
         if key in self._memory_cache:
@@ -100,11 +100,15 @@ class LyricsService:
         return None
 
     def _write_disk_cache(self, key: str, data: dict) -> None:
-        if not self.cache_dir.exists():
-            return
-        target = self.cache_dir / f"{key}.json"
         try:
-            target.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+            self.cache_dir.mkdir(parents=True, exist_ok=True)
+            target = self.cache_dir / f"{key}.json"
+            atomic_write_text(target, json.dumps(data, ensure_ascii=False))
+            cached_files = list(self.cache_dir.glob("*.json"))
+            if len(cached_files) > self.MAX_DISK_CACHE:
+                cached_files.sort(key=lambda p: p.stat().st_mtime)
+                for stale in cached_files[: len(cached_files) - self.MAX_DISK_CACHE]:
+                    stale.unlink(missing_ok=True)
         except Exception as e:
             log.debug("failed to write lyrics disk cache: %s", e)
 
@@ -147,7 +151,7 @@ class LyricsService:
         track_display = f"{artist} — {title}" if artist and title else (title or "Unknown Track")
 
         # 1. Check local .lrc file first
-        local_cues = self.get_local_lrc(local_file)
+        local_cues = await asyncio.to_thread(self.get_local_lrc, local_file)
         if local_cues:
             return {
                 "track": track_display,
@@ -162,7 +166,7 @@ class LyricsService:
         if key in self._memory_cache:
             return self._memory_cache[key]
 
-        disk = self._read_disk_cache(key)
+        disk = await asyncio.to_thread(self._read_disk_cache, key)
         if disk:
             self._put_memory_cache(key, disk)
             return disk
@@ -227,5 +231,5 @@ class LyricsService:
         # Only cache definitive outcomes (200 or 404), never transient network/5xx errors
         if cacheable:
             self._put_memory_cache(key, result)
-            self._write_disk_cache(key, result)
+            await asyncio.to_thread(self._write_disk_cache, key, result)
         return result

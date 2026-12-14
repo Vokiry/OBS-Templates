@@ -60,6 +60,7 @@ def register_system_routes(
                 "adapter_details": statuses,
                 "settings_enabled": enable_settings,
                 "stream_stats": broadcaster.last_stream_stats,
+                "state": broadcaster.last_status.get("state") if isinstance(broadcaster.last_status, dict) else None,
                 "theme": broadcaster.current_theme,
                 "dnd_active": broadcaster.dnd_active,
             }

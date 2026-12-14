@@ -17,10 +17,13 @@ def make_browser_source(
     height: int = 1080,
     fps: int = 60,
     shutdown: bool = False,
+    restart_when_active: bool | None = None,
+    audio_monitor: bool = False,
 ) -> dict:
     url = f"{BASE_URL}/src/overlays/{path}"
     if query:
         url += f"?{query}"
+    restart_flag = shutdown if restart_when_active is None else restart_when_active
     return {
         "prev_ver": 537001985,
         "name": name,
@@ -33,7 +36,7 @@ def make_browser_source(
             "height": height,
             "fps": fps,
             "reroute_audio": False,
-            "restart_when_active": True,
+            "restart_when_active": restart_flag,
             "shutdown": shutdown,
         },
         "mixers": 255,
@@ -52,7 +55,7 @@ def make_browser_source(
         },
         "deinterlace_mode": 0,
         "deinterlace_field_order": 0,
-        "monitoring_type": 1,  # Monitor and Output
+        "monitoring_type": 1 if audio_monitor else 0,  # 1 = Monitor and Output (audio overlays only)
         "private_settings": {},
     }
 
@@ -130,10 +133,14 @@ def build_collection() -> dict:
     # 1. Define atomic browser sources with compact bounding-box sizes, optimal FPS, and shutdown policies
     bg = make_browser_source("SYSTEM: Background", "background.html", width=1920, height=1080, fps=15, shutdown=True)
     alerts = make_browser_source(
-        "SYSTEM: Alerts", "alerts.html", "pos=top-center&fit=1", width=520, height=340, fps=60, shutdown=False
-    )
-    pulse = make_browser_source(
-        "SYSTEM: Pulse", "activity-pulse.html", "pos=top-right&fit=1", width=260, height=64, fps=15, shutdown=True
+        "SYSTEM: Alerts",
+        "alerts.html",
+        "pos=top-center&fit=1",
+        width=520,
+        height=340,
+        fps=60,
+        shutdown=False,
+        audio_monitor=True,
     )
 
     # Single unified state indicator (updates dynamically via WebSocket status events)
@@ -169,16 +176,6 @@ def build_collection() -> dict:
         shutdown=True,
     )
 
-    feed_right = make_browser_source(
-        "SYSTEM: Activity Feed",
-        "activity-feed.html",
-        "pos=top-right&fit=1",
-        width=360,
-        height=260,
-        fps=15,
-        shutdown=True,
-    )
-
     countdown = make_browser_source(
         "SYSTEM: Countdown",
         "countdown.html",
@@ -205,6 +202,7 @@ def build_collection() -> dict:
         height=420,
         fps=30,
         shutdown=False,
+        audio_monitor=True,
     )
     goal = make_browser_source(
         "SYSTEM: Goal",
@@ -223,6 +221,7 @@ def build_collection() -> dict:
         height=180,
         fps=30,
         shutdown=False,
+        audio_monitor=True,
     )
     now_playing = make_browser_source(
         "SYSTEM: Now Playing",
@@ -255,12 +254,10 @@ def build_collection() -> dict:
     all_browser_sources = [
         bg,
         alerts,
-        pulse,
         state_ind,
         chat_half,
         chat_main,
         chat_standard,
-        feed_right,
         countdown,
         ending_card,
         media_request,

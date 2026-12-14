@@ -7,8 +7,10 @@ or reordering any user-configured sources (PipeWire, ALSA, DroidCam, etc.).
 
 import json
 import logging
+import os
 import shutil
 import sys
+import tempfile
 from datetime import datetime
 from pathlib import Path
 
@@ -104,16 +106,25 @@ def sync_collection(
         if compact_layout and "SYSTEM: State" in tmpl_items_by_name:
             unified_src = existing_sources_by_name.get("SYSTEM: State")
             tmpl_state_item = tmpl_items_by_name["SYSTEM: State"]
+            has_unified_state = any(it.get("name") == "SYSTEM: State" for it in scene_items)
+            deduped_items = []
             for it in scene_items:
                 it_name = str(it.get("name", ""))
                 if it_name.startswith("SYSTEM: State ["):
+                    if has_unified_state:
+                        scenes_updated.add(scene_name)
+                        continue
                     it["name"] = "SYSTEM: State"
                     if unified_src:
                         it["source_uuid"] = unified_src.get("uuid", tmpl_state_item["source_uuid"])
                     it["pos"] = dict(tmpl_state_item.get("pos", {"x": 32.0, "y": 32.0}))
                     if "pos_rel" in tmpl_state_item:
                         it["pos_rel"] = dict(tmpl_state_item["pos_rel"])
+                    has_unified_state = True
                     scenes_updated.add(scene_name)
+                deduped_items.append(it)
+            if len(deduped_items) != len(scene_items):
+                scene_items[:] = deduped_items
 
         existing_item_names = {it.get("name") for it in scene_items}
         has_legacy_state = any(str(n).startswith("SYSTEM: State [") for n in existing_item_names)
@@ -173,15 +184,30 @@ def sync_collection(
 
     has_changes = bool(added_sources or scenes_updated or settings_updated)
     if has_changes and not dry_run:
-        # Create timestamped backup
+        # Create timestamped backup and retain at most 5 most recent backups
         if backup:
             ts = datetime.now().strftime("%Y%m%d_%H%M%S")
             bak_path = target_path.with_name(f"{target_path.name}.bak.{ts}")
             shutil.copy2(target_path, bak_path)
             log.info("created safety backup: %s", bak_path)
+            existing_baks = sorted(
+                target_path.parent.glob(f"{target_path.name}.bak.*"),
+                key=lambda p: p.stat().st_mtime,
+                reverse=True,
+            )
+            for stale_bak in existing_baks[5:]:
+                stale_bak.unlink(missing_ok=True)
 
-        # Save merged collection
-        target_path.write_text(json.dumps(target_data, indent=4, ensure_ascii=False), encoding="utf-8")
+        # Atomically write merged collection
+        payload = json.dumps(target_data, indent=4, ensure_ascii=False)
+        fd, tmp_name = tempfile.mkstemp(prefix=f".{target_path.name}.", dir=target_path.parent)
+        tmp_path = Path(tmp_name)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                handle.write(payload)
+            os.replace(tmp_path, target_path)
+        finally:
+            tmp_path.unlink(missing_ok=True)
         log.info(
             "synchronized collection: %s (added %d sources, updated %d scenes, synced %d source settings)",
             target_path,

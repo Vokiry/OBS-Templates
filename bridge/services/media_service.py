@@ -182,18 +182,24 @@ class LinuxMprisTracker(BaseMediaTracker):
     async def stop(self) -> None:
         self.is_running = False
         if self._proc:
+            proc = self._proc
+            self._proc = None
             try:
-                self._proc.terminate()
-                await self._proc.wait()
+                proc.terminate()
+                try:
+                    await asyncio.wait_for(proc.wait(), timeout=2.0)
+                except asyncio.TimeoutError:
+                    proc.kill()
+                    await asyncio.wait_for(proc.wait(), timeout=1.0)
             except Exception:
                 pass
-            self._proc = None
         if self._worker_task:
             self._worker_task.cancel()
             try:
                 await self._worker_task
             except asyncio.CancelledError:
                 pass
+            self._worker_task = None
 
     async def _supervisor_loop(self) -> None:
         while self.is_running:
@@ -285,7 +291,7 @@ class LinuxMprisTracker(BaseMediaTracker):
                                     and local_p.is_file()
                                     and local_p.stat().st_size <= max_cover_bytes
                                 ):
-                                    self._cached_cover_bytes = local_p.read_bytes()
+                                    self._cached_cover_bytes = await asyncio.to_thread(local_p.read_bytes)
                                     self._cached_cover_mime = allowed_image_exts[ext]
                             except Exception as e:
                                 log.debug("error reading local cover art: %s", e)
@@ -353,7 +359,12 @@ class LinuxMprisTracker(BaseMediaTracker):
         cmd.append(action)
         try:
             p = await asyncio.create_subprocess_exec(*cmd, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
-            await p.wait()
+            try:
+                await asyncio.wait_for(p.wait(), timeout=2.5)
+            except asyncio.TimeoutError:
+                p.kill()
+                await p.wait()
+                return False
             return p.returncode == 0
         except Exception:
             return False
@@ -474,38 +485,54 @@ class WindowsSmtcTracker(BaseMediaTracker):
                     except Exception:
                         pass
 
-                # Handle cover art update on track change
-                if title != last_title and props and props.thumbnail:
-                    last_title = title
+                # Handle cover art update on track (title or artist) change
+                track_key = (title, artist)
+                max_cover_bytes = 5 * 1024 * 1024
+                if track_key != last_title and props and props.thumbnail:
+                    last_title = track_key
+                    readable_stream = None
                     try:
                         readable_stream = await props.thumbnail.open_read_async()
-                        buf = Buffer(readable_stream.size)
-                        await readable_stream.read_async(buf, buf.capacity, InputStreamOptions.READ_AHEAD)
-                        self._cached_cover_bytes = bytes(buf)
-                        self._cached_cover_mime = "image/jpeg"
+                        if 0 < readable_stream.size <= max_cover_bytes:
+                            buf = Buffer(readable_stream.size)
+                            await readable_stream.read_async(buf, buf.capacity, InputStreamOptions.READ_AHEAD)
+                            self._cached_cover_bytes = bytes(buf)
+                            self._cached_cover_mime = "image/jpeg"
+                        else:
+                            self._cached_cover_bytes = None
                     except Exception as e:
                         log.debug("error reading Windows SMTC thumbnail: %s", e)
                         self._cached_cover_bytes = None
-                elif title != last_title:
-                    last_title = title
+                    finally:
+                        if readable_stream is not None and hasattr(readable_stream, "close"):
+                            try:
+                                readable_stream.close()
+                            except Exception:
+                                pass
+                elif track_key != last_title:
+                    last_title = track_key
                     self._cached_cover_bytes = None
 
-                last_status_name = status
                 player_id = session.source_app_user_model_id or "windows_media"
-
-                await self.on_update({
-                    "available": status in ("Playing", "Paused"),
-                    "player": player_id.split("!")[0].split(".")[-1].lower() or "windows_media",
-                    "status": status,
-                    "title": title or "Unknown Track",
-                    "artist": artist,
-                    "album": album,
-                    "position_ms": max(0, pos_ms),
-                    "duration_ms": dur_ms,
-                    "has_cover": self._cached_cover_bytes is not None,
-                    "art_url": "/api/media/cover" if self._cached_cover_bytes else "",
-                    "local_file": None,
-                })
+                player_name = player_id.split("!")[0].split(".")[-1].lower() or "windows_media"
+                state_sig = (player_name, status, title, artist, album, self._cached_cover_bytes is not None)
+                now_mono = time.monotonic()
+                if state_sig != last_status_name or (status == "Playing" and now_mono - getattr(self, "_last_emit_ts", 0.0) >= 10.0):
+                    last_status_name = state_sig
+                    self._last_emit_ts = now_mono
+                    await self.on_update({
+                        "available": status in ("Playing", "Paused"),
+                        "player": player_name,
+                        "status": status,
+                        "title": title or "Unknown Track",
+                        "artist": artist,
+                        "album": album,
+                        "position_ms": max(0, pos_ms),
+                        "duration_ms": dur_ms,
+                        "has_cover": self._cached_cover_bytes is not None,
+                        "art_url": "/api/media/cover" if self._cached_cover_bytes else "",
+                        "local_file": None,
+                    })
             except Exception as e:
                 log.debug("Windows SMTC loop error: %s", e)
 
@@ -619,7 +646,7 @@ class MediaService:
         self.broadcaster = broadcaster
         self.config = config.get("media", {})
         self.enabled = bool(self.config.get("enabled", False))
-        self.lyrics_service = lyrics_service or LyricsService()
+        self._lyrics_service: LyricsService | None = lyrics_service
 
         # Last known states
         self.last_track_state: dict = {
@@ -646,12 +673,22 @@ class MediaService:
             "source": "none",
         }
 
-        # Initialize OS-specific or custom tracker
+        # Initialize OS-specific tracker lazily on start() when disabled
         self._custom_tracker = tracker
-        self.tracker = tracker or self._create_tracker()
+        self.tracker: BaseMediaTracker | None = tracker or (self._create_tracker() if self.enabled else None)
 
         self._active_track_hash = ""
         self._lyrics_fetch_task: asyncio.Task | None = None
+
+    @property
+    def lyrics_service(self) -> LyricsService:
+        if self._lyrics_service is None:
+            self._lyrics_service = LyricsService()
+        return self._lyrics_service
+
+    @lyrics_service.setter
+    def lyrics_service(self, value: LyricsService | None) -> None:
+        self._lyrics_service = value
 
     def _create_tracker(self) -> BaseMediaTracker:
         if sys.platform == "win32":
@@ -664,6 +701,8 @@ class MediaService:
         if not self.enabled:
             log.info("media player tracking is disabled in config")
             return
+        if self.tracker is None:
+            self.tracker = self._custom_tracker or self._create_tracker()
         if self.tracker.is_running:
             return
         log.info("starting media service on platform: %s", sys.platform)
@@ -678,7 +717,8 @@ class MediaService:
                 await task
             except (asyncio.CancelledError, Exception):
                 pass
-        await self.tracker.stop()
+        if self.tracker is not None:
+            await self.tracker.stop()
 
     async def reconfigure(self, media_config: dict) -> None:
         """Apply changed media settings and restart only the OS tracker."""
@@ -686,7 +726,7 @@ class MediaService:
         self.config = dict(media_config)
         self.enabled = bool(self.config.get("enabled", False))
         if self._custom_tracker is None:
-            self.tracker = self._create_tracker()
+            self.tracker = self._create_tracker() if self.enabled else None
         self._active_track_hash = ""
         if not self.enabled:
             self.last_track_state = {
@@ -799,19 +839,31 @@ class MediaService:
         await self.broadcaster.broadcast(lyrics_payload)
 
     async def get_cover_bytes(self) -> tuple[bytes | None, str]:
+        if not self.enabled or self.tracker is None:
+            return None, "image/jpeg"
         return await self.tracker.get_cover_bytes()
 
     async def play(self) -> bool:
+        if not self.enabled or self.tracker is None:
+            return False
         return await self.tracker.play()
 
     async def pause(self) -> bool:
+        if not self.enabled or self.tracker is None:
+            return False
         return await self.tracker.pause()
 
     async def toggle(self) -> bool:
+        if not self.enabled or self.tracker is None:
+            return False
         return await self.tracker.toggle()
 
     async def next_track(self) -> bool:
+        if not self.enabled or self.tracker is None:
+            return False
         return await self.tracker.next_track()
 
     async def previous_track(self) -> bool:
+        if not self.enabled or self.tracker is None:
+            return False
         return await self.tracker.previous_track()

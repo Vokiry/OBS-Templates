@@ -11,6 +11,7 @@ system-wide firewall or routing changes.
 from __future__ import annotations
 
 import asyncio
+import importlib.util
 import ipaddress
 import json
 import logging
@@ -610,13 +611,10 @@ def detect_system_dpi_bypass() -> dict[str, Any]:
 
 
 def has_yt_dlp() -> bool:
-    """Return True if yt_dlp Python package or yt-dlp CLI binary is available."""
-    try:
-        import yt_dlp  # noqa: F401
-
+    """Return True if yt_dlp Python package or yt-dlp CLI binary is available (without importing yt_dlp)."""
+    if importlib.util.find_spec("yt_dlp") is not None:
         return True
-    except ImportError:
-        return bool(shutil.which("yt-dlp"))
+    return bool(shutil.which("yt-dlp"))
 
 
 async def _probe_youtube_url(
@@ -844,14 +842,20 @@ class NetworkService:
         return ""
 
     async def start(self) -> None:
-        """Start the local userspace proxy if configured transport needs it."""
-        await self._sync_proxy_state()
+        """Prepare service without eagerly binding proxy sockets (proxies start lazily on demand)."""
+        return None
+
+    async def _cancel_inflight(self) -> None:
+        tasks = list(self._inflight.values())
+        self._inflight.clear()
+        for task in tasks:
+            task.cancel()
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
 
     async def stop(self) -> None:
         """Stop the local userspace proxies and cancel in-flight extractions."""
-        for task in list(self._inflight.values()):
-            task.cancel()
-        self._inflight.clear()
+        await self._cancel_inflight()
         for proxy_attr in ("_split_proxy", "_chain_proxy"):
             proxy = getattr(self, proxy_attr)
             if proxy is not None:
@@ -860,6 +864,7 @@ class NetworkService:
 
     async def reconfigure(self, net_cfg: dict | None) -> None:
         """Apply updated [network] configuration live without server restart."""
+        await self._cancel_inflight()
         self._apply_config_values(net_cfg or {})
         self._auto_effective_mode = None
         self._auto_mode_expires_at = 0.0
@@ -896,6 +901,7 @@ class NetworkService:
         return self._chain_proxy.http_proxy_url
 
     async def _sync_proxy_state(self) -> None:
+        """Tear down or update already-running proxies on reconfigure without eager startup."""
         if self.transport == "direct":
             for proxy_attr in ("_split_proxy", "_chain_proxy"):
                 proxy = getattr(self, proxy_attr)
@@ -904,17 +910,21 @@ class NetworkService:
                     setattr(self, proxy_attr, None)
             return
 
-        if self.transport in ("auto", "tls_split"):
-            await self._ensure_split_proxy()
-        elif self._split_proxy is not None:
-            await self._split_proxy.stop()
-            self._split_proxy = None
+        if self._split_proxy is not None:
+            if self.transport not in ("auto", "tls_split"):
+                await self._split_proxy.stop()
+                self._split_proxy = None
+            else:
+                self._split_proxy.force_ipv4 = self.force_ipv4
 
-        if self.proxy_url and self.transport in ("auto", "local_proxy"):
-            await self._ensure_chain_proxy(self.proxy_url)
-        elif self.transport != "local_proxy" and self._chain_proxy is not None and not self._auto_detected_proxy_url:
-            await self._chain_proxy.stop()
-            self._chain_proxy = None
+        if self._chain_proxy is not None:
+            upstream = self.proxy_url or self._auto_detected_proxy_url
+            if self.transport not in ("auto", "local_proxy") or not upstream:
+                await self._chain_proxy.stop()
+                self._chain_proxy = None
+            else:
+                self._chain_proxy.upstream_proxy_url = upstream
+                self._chain_proxy.force_ipv4 = self.force_ipv4
 
     def get_public_status(self) -> dict[str, Any]:
         """Return diagnostic summary for /api/media/config and /api/system/doctor."""
@@ -961,6 +971,8 @@ class NetworkService:
             return (await self.get_http_proxy_for_mode(self._auto_effective_mode)) or None
         if self.proxy_url:
             return (await self.get_http_proxy_for_mode("local_proxy")) or None
+        if detect_system_dpi_bypass()["active"]:
+            return None
         return (await self.get_http_proxy_for_mode("tls_split")) or None
 
     async def extract_youtube_stream(self, yt_id: str, *, force_refresh: bool = False) -> ResolvedYouTubeStream:
@@ -1071,19 +1083,13 @@ class NetworkService:
     async def _run_yt_dlp_extract(
         self, yt_id: str, *, proxy_url: str, force_ipv4: bool
     ) -> dict[str, Any]:
-        """Run yt-dlp via Python library (preferred) or CLI subprocess fallback."""
+        """Run yt-dlp via Python library (imported inside worker thread) or CLI subprocess fallback."""
         watch_url = f"https://www.youtube.com/watch?v={yt_id}"
 
-        try:
-            import yt_dlp  # type: ignore[import-untyped]
-        except ImportError:
-            yt_dlp = None
-
-        if yt_dlp is not None:
+        if importlib.util.find_spec("yt_dlp") is not None:
             return await asyncio.wait_for(
                 asyncio.to_thread(
                     self._extract_via_python_ytdlp,
-                    yt_dlp,
                     watch_url,
                     proxy_url,
                     force_ipv4,
@@ -1098,8 +1104,10 @@ class NetworkService:
 
     @staticmethod
     def _extract_via_python_ytdlp(
-        yt_dlp_mod: Any, watch_url: str, proxy_url: str, force_ipv4: bool
+        watch_url: str, proxy_url: str, force_ipv4: bool
     ) -> dict[str, Any]:
+        import yt_dlp  # type: ignore[import-untyped]
+
         base_opts: dict[str, Any] = {
             "format": YTDLP_MUXED_FORMAT,
             "remote_components": ["ejs:github"],
@@ -1124,7 +1132,7 @@ class NetworkService:
         last_err: Exception | None = None
         for opts in attempts:
             try:
-                with yt_dlp_mod.YoutubeDL(opts) as ydl:
+                with yt_dlp.YoutubeDL(opts) as ydl:
                     info = ydl.extract_info(watch_url, download=False)
                 if isinstance(info, dict):
                     return NetworkService._parse_ytdlp_info(info)
@@ -1136,7 +1144,7 @@ class NetworkService:
     async def _extract_via_cli_ytdlp(
         binary: str, watch_url: str, proxy_url: str, force_ipv4: bool
     ) -> dict[str, Any]:
-        cmd = [
+        base_args = [
             binary,
             "--no-playlist",
             "--no-warnings",
@@ -1144,40 +1152,51 @@ class NetworkService:
             "-j",
             "-f",
             YTDLP_MUXED_FORMAT,
-            "--remote-components",
-            "ejs:github",
             "--socket-timeout",
             "12",
             "--retries",
             "1",
         ]
         if force_ipv4:
-            cmd.append("--force-ipv4")
+            base_args.append("--force-ipv4")
         if proxy_url:
-            cmd.extend(["--proxy", proxy_url])
-        cmd.append(watch_url)
+            base_args.extend(["--proxy", proxy_url])
 
-        proc = await asyncio.create_subprocess_exec(
-            *cmd,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-        )
-        try:
-            stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=20.0)
-        except asyncio.TimeoutError:
-            proc.kill()
-            await proc.wait()
-            raise RuntimeError("yt-dlp CLI timed out") from None
+        cmd_attempts = [
+            [*base_args, "--remote-components", "ejs:github", watch_url],
+            [*base_args, "--extractor-args", "youtube:player_client=android,ios,web", watch_url],
+        ]
+        last_err = "yt-dlp CLI failed"
+        for cmd in cmd_attempts:
+            proc = await asyncio.create_subprocess_exec(
+                *cmd,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+            )
+            try:
+                stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=20.0)
+            except BaseException as exc:
+                try:
+                    proc.kill()
+                    await proc.wait()
+                except Exception:
+                    pass
+                if isinstance(exc, asyncio.TimeoutError):
+                    last_err = "yt-dlp CLI timed out"
+                    continue
+                raise
 
-        if proc.returncode != 0:
-            err_msg = stderr.decode("utf-8", errors="replace").strip().splitlines()
-            tail = err_msg[-1] if err_msg else f"exit code {proc.returncode}"
-            raise RuntimeError(tail)
-        raw = stdout.decode("utf-8", errors="replace").strip().splitlines()
-        if not raw:
-            raise RuntimeError("yt-dlp CLI produced empty output")
-        info = json.loads(raw[0])
-        return NetworkService._parse_ytdlp_info(info)
+            if proc.returncode == 0:
+                raw = stdout.decode("utf-8", errors="replace").strip().splitlines()
+                if raw:
+                    info = json.loads(raw[0])
+                    return NetworkService._parse_ytdlp_info(info)
+                last_err = "yt-dlp CLI produced empty output"
+            else:
+                err_msg = stderr.decode("utf-8", errors="replace").strip().splitlines()
+                last_err = err_msg[-1] if err_msg else f"exit code {proc.returncode}"
+
+        raise RuntimeError(last_err)
 
     @staticmethod
     def _parse_ytdlp_info(info: dict[str, Any]) -> dict[str, Any]:

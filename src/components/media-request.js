@@ -18,7 +18,8 @@
   let youtubeDomain = allowedDomains.includes(params.get('domain')) ? params.get('domain') : 'youtube-nocookie.com';
   let playbackMode = allowedPlaybackModes.includes(params.get('mode')) ? params.get('mode') : 'auto';
   let ytDlpAvailable = false;
-  const mediaConfigReady = (async () => {
+
+  async function refreshMediaConfig() {
     if (params.get('ws') === 'off') return;
     try {
       const response = await SystemAPI.fetch('/api/media/config');
@@ -33,12 +34,25 @@
       }
       ytDlpAvailable = Boolean(config.ytDlpAvailable);
     } catch (e) {}
-  })();
+  }
+
+  const mediaConfigReady = refreshMediaConfig();
 
   let socketRef = null;
   let ytPlayer = null;
   let relayVideo = null;
   let ytApiReady = Boolean(window.YT && window.YT.Player);
+  let ytApiLoading = false;
+
+  function ensureYouTubeIframeApi() {
+    if (ytApiReady || ytApiLoading) return;
+    ytApiLoading = true;
+    const tag = document.createElement('script');
+    tag.src = 'https://www.youtube.com/iframe_api';
+    tag.async = true;
+    tag.onerror = () => { ytApiLoading = false; };
+    document.head.appendChild(tag);
+  }
   let trackQueue = [];
   let currentTrack = null;
   let isPlaying = false;
@@ -302,6 +316,7 @@
 
   function renderIframePlayer(track, generation, forcedDomain = null) {
     if (!track || track !== currentTrack || generation !== playbackGeneration) return;
+    ensureYouTubeIframeApi();
     clearPlaybackTimers();
     destroyPlayer();
     lastReportedTime = 0;
@@ -426,9 +441,9 @@
           const duration = ytPlayer.getDuration();
           if (duration > 0 && current >= duration - 0.8) {
             onTrackEnded(currentTrack);
-            return;
           }
         } catch (e) {}
+        return;
       }
       const iframe = container.querySelector('iframe');
       if (iframe && iframe.contentWindow) {
@@ -588,7 +603,10 @@
     const connect = () => {
       const socket = new WebSocket(wsUrl);
       socketRef = socket;
-      socket.onopen = () => { retryDelay = 1000; };
+      socket.onopen = () => {
+        retryDelay = 1000;
+        refreshMediaConfig();
+      };
       socket.onmessage = message => {
         try {
           const data = JSON.parse(message.data);

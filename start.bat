@@ -44,19 +44,31 @@ if /i "%~1"=="--update-deps" (
     goto parse_args
 )
 if /i "%~1"=="--config" (
+    if "%~2"=="" (
+        echo [!] Missing path after --config
+        exit /b 1
+    )
     set "CUSTOM_CONFIG=%~2"
     shift
     shift
     goto parse_args
 )
+if /i "%~1"=="-h" goto show_help
+if /i "%~1"=="--help" goto show_help
 shift
 goto parse_args
+:show_help
+echo Usage: start.bat [--obs] [--settings] [--open-browser] [--update-deps] [--reset-scenes] [--config ^<path^>]
+exit /b 0
 :done_args
 
 :: 1. Detect Python (Embedded Portable or System / Virtualenv)
 if exist "python\python.exe" (
     set "PYTHON_EXE=python\python.exe"
     echo [*] Standalone portable mode: using bundled embedded Python.
+    if "%UPDATE_DEPS%"=="1" (
+        echo [!] Note: --update-deps is ignored in portable embedded Python mode.
+    )
     goto python_ready
 )
 
@@ -97,6 +109,7 @@ set "INSTALLED_HASH="
 if exist "%STAMP_FILE%" (
     set /p INSTALLED_HASH=<"%STAMP_FILE%"
 )
+set "NEED_SYNC=0"
 if "%VENV_NEW%"=="1" set "NEED_SYNC=1"
 if "%UPDATE_DEPS%"=="1" set "NEED_SYNC=1"
 if not "!REQ_HASH!"=="!INSTALLED_HASH!" set "NEED_SYNC=1"
@@ -118,10 +131,12 @@ if "!NEED_SYNC!"=="1" (
 
 :python_ready
 
-:: 3. Check config.toml
-if not exist "bridge\config.toml" (
-    echo [*] Creating bridge\config.toml from template...
-    copy bridge\config.example.toml bridge\config.toml >nul
+:: 3. Check config.toml (only when not using a custom --config path)
+if "%CUSTOM_CONFIG%"=="" (
+    if not exist "bridge\config.toml" (
+        echo [*] Creating bridge\config.toml from template...
+        copy bridge\config.example.toml bridge\config.toml >nul
+    )
 )
 
 :: 4. Safe scene collection handling for Windows OBS
@@ -142,7 +157,11 @@ if exist "%OBS_SCENES_DIR%" (
         echo     [+] Reset %OBS_SCENES_DIR%\SYSTEM.json to template defaults.
     ) else (
         "%PYTHON_EXE%" obs\sync_scenes.py --target "%OBS_SCENES_DIR%\SYSTEM.json" >nul 2>nul
-        echo     [+] OBS scene collection synchronized: custom sources preserved.
+        if !ERRORLEVEL! equ 0 (
+            echo     [+] OBS scene collection synchronized: custom sources preserved.
+        ) else (
+            echo     [!] OBS scene collection sync reported a warning.
+        )
     )
 )
 
@@ -163,24 +182,15 @@ echo [*] Starting SYSTEM server... (Press Ctrl+C to stop)
 echo.
 
 if "%LAUNCH_OBS%"=="1" (
-    echo [*] Launching OBS Studio...
-    if exist "%ProgramFiles%\obs-studio\bin\64bit\obs64.exe" (
-        start "" /d "%ProgramFiles%\obs-studio\bin\64bit" obs64.exe
-        echo     [+] OBS Studio launched.
-    ) else (
-        where obs64 >nul 2>nul
-        if !ERRORLEVEL! equ 0 (
-            start "" obs64.exe
-            echo     [+] OBS Studio launched.
-        ) else (
-            echo     [!] OBS Studio executable not found in default path. Please launch OBS manually.
-        )
-    )
+    echo [*] Scheduling OBS Studio launch once bridge /health is ready...
+    start "" /b powershell -NoProfile -Command "$ready = $false; for ($i=0; $i -lt 50; $i++) { try { $r = Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:8787/health' -TimeoutSec 1; if ($r.StatusCode -eq 200) { $ready = $true; break } } catch {}; Start-Sleep -Milliseconds 200 }; $obs = Join-Path $env:ProgramFiles 'obs-studio\bin\64bit\obs64.exe'; if (Test-Path $obs) { Start-Process -FilePath $obs -WorkingDirectory (Split-Path $obs) } elseif (Get-Command obs64 -ErrorAction SilentlyContinue) { Start-Process -FilePath 'obs64.exe' }"
 )
 
-set "PY_ARGS="
 if "%SHOW_SETTINGS%"=="1" set "PY_ARGS=--settings"
-if "%OPEN_BROWSER%"=="1" set "PY_ARGS=%PY_ARGS% --open-browser"
-if not "%CUSTOM_CONFIG%"=="" set "PY_ARGS=%PY_ARGS% --config "%CUSTOM_CONFIG%""
+if "%OPEN_BROWSER%"=="1" set "PY_ARGS=!PY_ARGS! --open-browser"
 
-"%PYTHON_EXE%" bridge\alerts_bridge.py %PY_ARGS%
+if "%CUSTOM_CONFIG%"=="" (
+    "%PYTHON_EXE%" bridge\alerts_bridge.py !PY_ARGS!
+) else (
+    "%PYTHON_EXE%" bridge\alerts_bridge.py !PY_ARGS! --config "%CUSTOM_CONFIG%"
+)

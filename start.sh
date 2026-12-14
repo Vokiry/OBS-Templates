@@ -93,14 +93,25 @@ if [ "$VENV_NEW" = true ] || [ "$UPDATE_DEPS" = true ] || [ "$REQ_HASH" != "$INS
   echo "    [✓] Dependencies are up to date."
 fi
 
-# 3. Check config.toml
-if [ ! -f "bridge/config.toml" ]; then
+# 3. Check config.toml (only when not using a custom --config path)
+ACTIVE_CONFIG="${CUSTOM_CONFIG:-bridge/config.toml}"
+if [ -z "$CUSTOM_CONFIG" ] && [ ! -f "bridge/config.toml" ]; then
   echo "[*] Creating bridge/config.toml from template..."
   cp bridge/config.example.toml bridge/config.toml
   chmod 600 bridge/config.toml
 fi
-chmod 600 bridge/config.toml 2>/dev/null || true
-if [ -f "bridge/config.toml.bak" ]; then chmod 600 bridge/config.toml.bak; fi
+if [ -f "$ACTIVE_CONFIG" ]; then chmod 600 "$ACTIVE_CONFIG" 2>/dev/null || true; fi
+if [ -f "${ACTIVE_CONFIG}.bak" ]; then chmod 600 "${ACTIVE_CONFIG}.bak" 2>/dev/null || true; fi
+
+# Read configured server port for accurate health check & banner
+SERVER_PORT="$(./bridge/.venv/bin/python -c 'import pathlib, sys, tomllib
+p = pathlib.Path(sys.argv[1])
+try:
+    cfg = tomllib.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+    print(int(cfg.get("server", {}).get("port", 8787)))
+except Exception:
+    print(8787)
+' "$ACTIVE_CONFIG" 2>/dev/null || echo 8787)"
 
 # 4. Safe scene collection handling (never overwrite user sources without confirmation)
 OBS_SCENES_DIR="$HOME/.config/obs-studio/basic/scenes"
@@ -120,25 +131,28 @@ if [ -d "$OBS_SCENES_DIR" ]; then
     echo "    [✓] Reset $DEST_FILE to template defaults."
   else
     # Smart sync: merge missing SYSTEM sources into existing collection without touching user sources
-    ./bridge/.venv/bin/python obs/sync_scenes.py --target "$DEST_FILE" >/dev/null 2>&1 || true
-    echo "[✓] OBS scene collection synchronized (custom sources preserved)."
+    if ./bridge/.venv/bin/python obs/sync_scenes.py --target "$DEST_FILE" >/dev/null 2>&1; then
+      echo "[✓] OBS scene collection synchronized (custom sources preserved)."
+    else
+      echo "[!] OBS scene collection sync reported a warning (continuing)."
+    fi
     echo "    (To force reset all scenes to default: ./start.sh --reset-scenes)"
   fi
 fi
 
 echo ""
-echo "  [✓] Unified Server:   http://localhost:8787/"
-echo "  [✓] Control Dock:     http://localhost:8787/dock"
-echo "  [✓] Event WebSocket:  ws://localhost:8787/events"
+echo "  [✓] Unified Server:   http://localhost:${SERVER_PORT}/"
+echo "  [✓] Control Dock:     http://localhost:${SERVER_PORT}/dock"
+echo "  [✓] Event WebSocket:  ws://localhost:${SERVER_PORT}/events"
 if [ "$ENABLE_SETTINGS" = true ]; then
-  echo "  [✓] Settings Panel:   http://localhost:8787/settings"
+  echo "  [✓] Settings Panel:   http://localhost:${SERVER_PORT}/settings"
 fi
 echo ""
 echo "  [!] In OBS Studio:"
 echo "      1. Scene Collection -> select 'SYSTEM Broadcast Templates'"
 echo "         (or Scene Collection -> Import -> obs/SYSTEM_Scene_Collection.json)"
 echo "      2. Docks -> Custom Browser Docks:"
-echo "         Name: SYSTEM Dock, URL: http://localhost:8787/dock"
+echo "         Name: SYSTEM Dock, URL: http://localhost:${SERVER_PORT}/dock"
 echo "=================================================="
 
 if [ "$LAUNCH_OBS" = true ]; then
@@ -151,22 +165,24 @@ if [ "$LAUNCH_OBS" = true ]; then
   SERVER_PID=$!
 
   cleanup() {
+    local rc=$?
+    trap - SIGINT SIGTERM EXIT
     echo ""
     echo "[*] Stopping SYSTEM server (PID $SERVER_PID)..."
     kill "$SERVER_PID" 2>/dev/null || true
     wait "$SERVER_PID" 2>/dev/null || true
-    exit 0
+    exit "$rc"
   }
   trap cleanup SIGINT SIGTERM EXIT
 
-  echo "[*] Waiting for server on http://localhost:8787/health..."
+  echo "[*] Waiting for server on http://127.0.0.1:${SERVER_PORT}/health..."
   READY=false
   for i in {1..30}; do
     if ! kill -0 "$SERVER_PID" 2>/dev/null; then
-      echo "    [!] SYSTEM server exited unexpectedly (is port 8787 already in use?)."
+      echo "    [!] SYSTEM server exited unexpectedly (is port ${SERVER_PORT} already in use?)."
       exit 1
     fi
-    if curl -s http://127.0.0.1:8787/health | grep -E -q '"status"[[:space:]]*:[[:space:]]*"running"'; then
+    if ./bridge/.venv/bin/python -c "import sys, urllib.request; body = urllib.request.urlopen(f'http://127.0.0.1:${SERVER_PORT}/health', timeout=0.5).read().decode(); sys.exit(0 if '\"running\"' in body else 1)" 2>/dev/null; then
       READY=true
       break
     fi

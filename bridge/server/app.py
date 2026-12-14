@@ -140,9 +140,10 @@ def build_app(
     app[MEDIA_COORDINATOR_KEY] = media_coord
     app[NETWORK_SERVICE_KEY] = net_srv
 
-    async def _cleanup_network(_app: web.Application) -> None:
+    async def _cleanup_services(_app: web.Application) -> None:
+        await media_srv.stop()
         await net_srv.stop()
 
-    app.on_cleanup.append(_cleanup_network)
+    app.on_cleanup.append(_cleanup_services)
 
     return app

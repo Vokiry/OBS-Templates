@@ -1,5 +1,10 @@
 /* ── TTS Card (rewards mode visual) ── */
 
+html,
+body {
+  background: transparent;
+}
+
 .tts-card {
   position: fixed;
   bottom: 120px;
@@ -19,10 +24,14 @@
   box-sizing: border-box;
 }
 
-.is-fit .tts-card {
-  bottom: 8px;
-  width: calc(100vw - 16px);
-  max-width: calc(100vw - 16px);
+.is-fit .tts-card,
+.overlay--fit .tts-card {
+  position: relative;
+  bottom: auto;
+  left: auto;
+  transform: none;
+  width: 100%;
+  max-width: 100%;
   min-width: 0;
 }
 

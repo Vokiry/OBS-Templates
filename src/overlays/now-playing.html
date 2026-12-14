@@ -205,13 +205,17 @@
         lyricsStream.appendChild(frag);
       }
 
+      let lastLyricsDisplay = '';
+
       function updateLyricsScroll(currMs) {
-        if (!shouldShowLyrics()) {
-          lyricsBox.style.display = 'none';
+        const nextDisplay = shouldShowLyrics() ? 'flex' : 'none';
+        if (nextDisplay !== lastLyricsDisplay) {
+          lastLyricsDisplay = nextDisplay;
+          lyricsBox.style.display = nextDisplay;
+        }
+        if (nextDisplay === 'none') {
           return;
         }
-
-        lyricsBox.style.display = 'flex';
 
         if (currentLyrics.instrumental || !currentLyrics.lines || currentLyrics.lines.length === 0) {
           return;
@@ -256,10 +260,10 @@
         }
       }
 
-      // Demand-driven ticker loop: runs ONLY while actively playing (0% CPU when paused/stopped)
+      // Demand-driven 250ms ticker: runs ONLY while actively playing (0% CPU when paused/stopped)
       let lastBarText = '';
       let lastTimeText = '';
-      let rafId = null;
+      let tickerTimer = null;
 
       function renderPlaybackFrame() {
         if (!state.available || state.status === 'Stopped') return;
@@ -284,30 +288,24 @@
       }
 
       function stopTicker() {
-        if (rafId !== null) {
-          cancelAnimationFrame(rafId);
-          rafId = null;
-        }
-      }
-
-      function animationTick() {
-        rafId = null;
-        if (state.available && state.status === 'Playing') {
-          renderPlaybackFrame();
-          rafId = requestAnimationFrame(animationTick);
+        if (tickerTimer !== null) {
+          clearInterval(tickerTimer);
+          tickerTimer = null;
         }
       }
 
       function syncTicker() {
         renderPlaybackFrame();
-        if (state.available && state.status === 'Playing') {
-          if (rafId === null) {
-            rafId = requestAnimationFrame(animationTick);
+        if (state.available && state.status === 'Playing' && !document.hidden) {
+          if (tickerTimer === null) {
+            tickerTimer = setInterval(renderPlaybackFrame, 250);
           }
         } else {
           stopTicker();
         }
       }
+
+      document.addEventListener('visibilitychange', syncTicker);
 
       // Handle server updates
       function applyNowPlaying(payload) {
@@ -400,6 +398,7 @@
               systemBroadcastState = data.state || 'live';
             } else if (data.type === 'media_mode') {
               if (data.mode === 'request' && data.request) {
+                applyLyrics({ instrumental: false, has_synced: false, lines: [] });
                 applyNowPlaying({
                   available: true,
                   player: 'donatex',

@@ -64,36 +64,10 @@ body {
   justify-content: center;
 }
 
-/* Compact bounding-box mode (?fit=1): fills exact OBS Browser Source dimensions */
+/* Compact bounding-box mode (?fit=1): fills exact OBS Browser Source dimensions
+   while preserving any .overlay--<pos> flex alignment declared above. */
 .overlay--fit {
   width: 100vw;
   height: 100vh;
   padding: 4px;
-  align-items: flex-start;
-  justify-content: flex-start;
-}
-
-.overlay--fit.overlay--center {
-  align-items: center;
-  justify-content: center;
-}
-
-.overlay--fit.overlay--top-center {
-  align-items: flex-start;
-  justify-content: center;
-}
-
-.overlay--fit.overlay--bottom-center {
-  align-items: flex-end;
-  justify-content: center;
-}
-
-.overlay--fit.overlay--bottom-left {
-  align-items: flex-end;
-  justify-content: flex-start;
-}
-
-.overlay--fit.overlay--bottom-right {
-  align-items: flex-end;
-  justify-content: flex-end;
 }

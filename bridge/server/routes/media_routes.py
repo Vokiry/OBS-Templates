@@ -199,7 +199,7 @@ def register_media_routes(
                 await broadcaster.broadcast({"type": "media_control", "action": overlay_action})
                 success = True
         elif media_service:
-            if action == "play":
+            if action in ("play", "resume"):
                 success = await media_service.play()
             elif action == "pause":
                 success = await media_service.pause()
@@ -303,11 +303,14 @@ def register_media_routes(
                             ConnectionResetError,
                             BrokenPipeError,
                             aiohttp.ClientConnectionResetError,
-                            asyncio.CancelledError,
                         ):
                             pass
+                        except asyncio.CancelledError:
+                            raise
                         return resp
-            except (ConnectionResetError, asyncio.CancelledError):
+            except asyncio.CancelledError:
+                raise
+            except ConnectionResetError:
                 return web.Response(status=499)
             except Exception as exc:
                 if attempt == 0:

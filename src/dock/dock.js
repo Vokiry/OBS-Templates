@@ -10,16 +10,22 @@ try {
 
 const API_BASE = window.location.origin;
 
-async function sendNotify(payload) {
+async function sendNotify(payload, successToast = 'OK') {
   try {
     const res = await SystemAPI.fetch(`${API_BASE}/notify`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     });
-    showToast(res.ok ? 'OK' : 'ERR');
+    if (res.ok) {
+      if (successToast) showToast(successToast);
+      return true;
+    }
+    showToast(res.status === 401 ? 'AUTH ERR' : 'ERR');
+    return false;
   } catch (err) {
     showToast('OFFLINE');
+    return false;
   }
 }
 
@@ -61,46 +67,54 @@ function resetTimer() {
 
 let isMediaPaused = false;
 async function toggleMediaPause() {
-  isMediaPaused = !isMediaPaused;
+  const nextPaused = !isMediaPaused;
+  const action = nextPaused ? 'pause' : 'resume';
   const btn = document.getElementById('btn-media-pause');
-  if (btn) btn.textContent = isMediaPaused ? 'RESUME' : 'PAUSE';
   try {
     const res = await SystemAPI.fetch(`${API_BASE}/api/media/control`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: isMediaPaused ? 'pause' : 'resume' })
+      body: JSON.stringify({ action })
     });
-    showToast(res.ok ? (isMediaPaused ? 'MEDIA PAUSED' : 'MEDIA RESUMED') : 'ERR');
+    const data = res.ok ? await res.json().catch(() => ({})) : {};
+    if (res.ok && data.ok !== false) {
+      isMediaPaused = nextPaused;
+      if (btn) btn.textContent = isMediaPaused ? 'RESUME' : 'PAUSE';
+      showToast(isMediaPaused ? 'MEDIA PAUSED' : 'MEDIA RESUMED');
+    } else {
+      showToast(res.status === 401 ? 'AUTH ERR' : 'NO PLAYER');
+    }
   } catch (e) {
-    sendNotify({ type: 'media_control', action: isMediaPaused ? 'pause' : 'resume' });
+    sendNotify({ type: 'media_control', action }, nextPaused ? 'MEDIA PAUSED' : 'MEDIA RESUMED');
   }
 }
 
 async function skipMedia() {
   try {
     const res = await SystemAPI.fetch(`${API_BASE}/api/media/skip`, { method: 'POST' });
-    showToast(res.ok ? 'TRACK SKIPPED' : 'ERR');
+    const data = res.ok ? await res.json().catch(() => ({})) : {};
+    showToast(res.ok && data.ok !== false ? 'TRACK SKIPPED' : (res.status === 401 ? 'AUTH ERR' : 'NO TRACK'));
   } catch (e) {
-    sendNotify({ type: 'media_control', action: 'skip' });
+    sendNotify({ type: 'media_control', action: 'skip' }, 'TRACK SKIPPED');
   }
 }
 
 async function skipAlert() {
   try {
     const res = await SystemAPI.fetch(`${API_BASE}/api/donations/skip`, { method: 'POST' });
-    showToast(res.ok ? 'ALERT SKIPPED' : 'ERR');
+    const data = res.ok ? await res.json().catch(() => ({})) : {};
+    showToast(res.ok && data.ok !== false ? 'ALERT SKIPPED' : (res.status === 401 ? 'AUTH ERR' : 'ERR'));
   } catch (e) {
-    sendNotify({ type: 'alert_skip' });
+    sendNotify({ type: 'alert_skip' }, 'ALERT SKIPPED');
   }
 }
 
 function clearChat() {
-  sendNotify({ type: 'chat_clear' });
+  sendNotify({ type: 'chat_clear' }, 'CHAT CLEARED');
 }
 
 function replayAlert() {
-  sendNotify({ type: 'alert_replay' });
-  showToast('REPLAY SENT');
+  sendNotify({ type: 'alert_replay' }, 'REPLAY SENT');
 }
 
 let isDndActive = false;
@@ -114,16 +128,16 @@ function renderDndState() {
 function toggleDND() {
   isDndActive = !isDndActive;
   renderDndState();
-  sendNotify({ type: 'dnd_control', active: isDndActive });
-  showToast(isDndActive ? 'DND: SILENT' : 'DND: NORMAL');
+  sendNotify({ type: 'dnd_control', active: isDndActive }, isDndActive ? 'DND: SILENT' : 'DND: NORMAL');
 }
 
 async function stopTTS() {
   try {
     const res = await SystemAPI.fetch(`${API_BASE}/api/tts/stop`, { method: 'POST' });
-    showToast(res.ok ? 'TTS STOPPED' : 'ERR');
+    const data = res.ok ? await res.json().catch(() => ({})) : {};
+    showToast(res.ok && data.ok !== false ? 'TTS STOPPED' : (res.status === 401 ? 'AUTH ERR' : 'ERR'));
   } catch (e) {
-    sendNotify({ type: 'tts_stop' });
+    sendNotify({ type: 'tts_stop' }, 'TTS STOPPED');
   }
 }
 
@@ -290,8 +304,7 @@ function sendTestReward() {
     rewardTitle: 'Попить воды',
     rewardCost: 350,
     text: 'Держи водный баланс на стриме!'
-  });
-  showToast('REWARD SENT');
+  }, 'REWARD SENT');
 }
 
 function sendTestTTS() {
@@ -299,11 +312,22 @@ function sendTestTTS() {
     type: 'tts_test',
     user: 'Tester',
     text: 'Привет, стрим! Проверка озвучки сообщений.'
-  });
-  showToast('TTS SENT');
+  }, 'TTS SENT');
 }
 
 let currentStreamStats = null;
+let statsInterval = null;
+
+function syncStatsTicker() {
+  if (currentStreamStats && currentStreamStats.live) {
+    if (statsInterval === null) {
+      statsInterval = setInterval(updateStatsDisplay, 1000);
+    }
+  } else if (statsInterval !== null) {
+    clearInterval(statsInterval);
+    statsInterval = null;
+  }
+}
 
 function formatUptime(startedAt) {
   if (!startedAt) return '00:00:00';
@@ -402,16 +426,34 @@ async function pollHealth() {
       if (data.theme && document.documentElement.dataset.theme !== data.theme) {
         document.documentElement.dataset.theme = data.theme;
         if (document.body) document.body.dataset.theme = data.theme;
+        try { localStorage.setItem('system_theme', data.theme); } catch (e) {}
+      }
+
+      if (data.state) {
+        document.querySelectorAll('#dock-state-grid .dock__btn').forEach(b => {
+          b.classList.toggle('dock__btn--active', b.dataset.state === data.state);
+        });
       }
 
       if (data.stream_stats !== undefined) {
         currentStreamStats = data.stream_stats;
         updateStatsDisplay();
+        syncStatsTicker();
       }
+    } else {
+      currentStreamStats = null;
+      updateStatsDisplay();
+      syncStatsTicker();
+      const badge = document.getElementById('bridge-status');
+      badge.textContent = (res.status === 401 || res.status === 403) ? '○ AUTH ERR' : '○ ERR';
+      badge.classList.add('is-off');
+      badge.classList.remove('is-ok');
+      badge.style.color = 'var(--color-danger, #E5484D)';
     }
   } catch (e) {
     currentStreamStats = null;
     updateStatsDisplay();
+    syncStatsTicker();
     const badge = document.getElementById('bridge-status');
     badge.textContent = '○ OFFLINE';
     badge.classList.add('is-off');
@@ -422,4 +464,3 @@ async function pollHealth() {
 
 pollHealth();
 setInterval(pollHealth, 3000);
-setInterval(updateStatsDisplay, 1000);

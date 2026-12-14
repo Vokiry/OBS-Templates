@@ -7,15 +7,18 @@
   <link rel="stylesheet" href="../base/fonts.css">
   <link rel="stylesheet" href="../tokens/tokens.css">
   <link rel="stylesheet" href="../base/reset.css">
+  <link rel="stylesheet" href="../base/overlay.css">
   <link rel="stylesheet" href="../components/tts.css">
 </head>
 <body>
-  <div class="tts-card" id="tts-card">
-    <div class="tts-card__header">
-      <span class="tts-card__tag">TTS</span>
-      <span class="tts-card__user" id="tts-user"></span>
+  <div class="overlay overlay--bottom-center">
+    <div class="tts-card" id="tts-card">
+      <div class="tts-card__header">
+        <span class="tts-card__tag">TTS</span>
+        <span class="tts-card__user" id="tts-user"></span>
+      </div>
+      <div class="tts-card__body" id="tts-text"></div>
     </div>
-    <div class="tts-card__body" id="tts-text"></div>
   </div>
 
   <script src="overlay.js"></script>

@@ -15,19 +15,6 @@
   transition: border-color var(--border-hover-transition), opacity var(--anim-scene, 420ms) var(--anim-ease);
 }
 
-.overlay--fit .chat,
-.overlay--fit .chat--half,
-.overlay--fit .chat[data-layout="half"],
-.overlay--fit .chat--main-sidebar {
-  width: 100% !important;
-  min-width: 0 !important;
-  max-width: 100% !important;
-  height: 100% !important;
-  max-height: 100% !important;
-  margin-top: 0 !important;
-  flex: 1 1 auto !important;
-}
-
 .chat.is-idle {
   opacity: 0;
   pointer-events: none;
@@ -59,6 +46,20 @@
   flex: 0 0 400px;
   height: calc(1080px - var(--safe-area) * 2 - 86px - 240px);
   max-height: calc(1080px - var(--safe-area) * 2 - 86px - 240px);
+}
+
+/* Compact bounding-box mode (?fit=1): declared last with matching specificity to win cascade */
+.overlay.overlay--fit .chat,
+.overlay.overlay--fit .chat.chat--half,
+.overlay.overlay--fit .chat[data-layout="half"],
+.overlay.overlay--fit .chat.chat--main-sidebar {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  height: 100% !important;
+  max-height: 100% !important;
+  margin-top: 0 !important;
+  flex: 1 1 auto !important;
 }
 
 .chat__header {

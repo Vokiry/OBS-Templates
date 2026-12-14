@@ -493,6 +493,100 @@ async def test_media_stream_relay_and_network_endpoints(tmp_path: Path):
             assert save_resp.status == 200
             assert net_srv.transport == "tls_split"
             assert net_srv.playback_mode == "relay"
+            # Lazy proxy: no listening socket bound until an actual request asks for one
+            assert net_srv.proxy_running is False
+            proxy_url = await net_srv.get_aiohttp_proxy_url()
+            assert proxy_url and proxy_url.startswith("http://127.0.0.1:")
             assert net_srv.proxy_running is True
     finally:
         await upstream_server.close()
+
+
+# ---------------------------------------------------------------------------
+# 4. Wave 1 audit regressions: lazy loading, media guards, Dock resume, OBS sync
+# ---------------------------------------------------------------------------
+
+
+def test_has_yt_dlp_does_not_eagerly_import_yt_dlp():
+    from services.network_service import has_yt_dlp
+
+    had_mod = "yt_dlp" in sys.modules
+    saved = sys.modules.pop("yt_dlp", None)
+    try:
+        assert has_yt_dlp() is True
+        assert "yt_dlp" not in sys.modules
+    finally:
+        if had_mod and saved is not None:
+            sys.modules["yt_dlp"] = saved
+
+
+@pytest.mark.asyncio
+async def test_disabled_media_service_is_lazy_and_blocks_controls(tmp_path: Path):
+    from services.lyrics_service import LyricsService
+    from services.media_service import DummyMediaTracker, MediaService
+
+    cache_dir = tmp_path / ".lyrics_cache"
+    lyrics = LyricsService(cache_dir=cache_dir)
+    assert not cache_dir.exists()
+
+    broadcaster = Broadcaster()
+    tracker = DummyMediaTracker(lambda _s: None)
+    tracker.play = AsyncMock(return_value=True)
+    tracker.pause = AsyncMock(return_value=True)
+    srv = MediaService(broadcaster, {"media": {"enabled": False}}, lyrics_service=lyrics, tracker=tracker)
+
+    assert await srv.play() is False
+    assert await srv.pause() is False
+    assert await srv.toggle() is False
+    assert await srv.next_track() is False
+    assert await srv.previous_track() is False
+    tracker.play.assert_not_awaited()
+    tracker.pause.assert_not_awaited()
+    assert not cache_dir.exists()
+
+
+@pytest.mark.asyncio
+async def test_dock_resume_action_resumes_local_media_service(tmp_path: Path):
+    from services.media_service import DummyMediaTracker, MediaService
+
+    set_api_key("resume-test-key", require_for_external=False)
+    broadcaster = Broadcaster()
+    tracker = DummyMediaTracker(lambda _s: None)
+    tracker.play = AsyncMock(return_value=True)
+    srv = MediaService(broadcaster, {"media": {"enabled": True}}, tracker=tracker)
+    app = build_app(
+        broadcaster,
+        {"server": {"host": "127.0.0.1", "port": 8787}, "media": {"enabled": True}},
+        config_path=tmp_path / "config.toml",
+        media_service=srv,
+    )
+    async with TestClient(TestServer(app)) as client:
+        resp = await client.post(
+            "/api/media/control",
+            headers={"Authorization": "Bearer resume-test-key"},
+            json={"action": "resume"},
+        )
+        assert resp.status == 200
+        body = await resp.json()
+        assert body["ok"] is True
+        tracker.play.assert_awaited_once()
+
+
+def test_obs_collection_persistent_sources_do_not_restart_and_no_orphans():
+    from obs.generate_collection import build_collection
+
+    col = build_collection()
+    browser_sources = [s for s in col["sources"] if s.get("id") == "browser_source"]
+    scenes = [s for s in col["sources"] if s.get("id") == "scene"]
+    referenced = {
+        it["name"] for sc in scenes for it in sc.get("settings", {}).get("items", [])
+    }
+
+    for src in browser_sources:
+        name = src["name"]
+        assert name in referenced, f"orphan source not placed in any scene: {name}"
+        if not src["settings"]["shutdown"]:
+            assert src["settings"]["restart_when_active"] is False, (
+                f"persistent source {name} must not set restart_when_active=True"
+            )
+

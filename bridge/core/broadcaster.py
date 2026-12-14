@@ -63,6 +63,7 @@ class Broadcaster:
         self.last_lyrics = None
         self.last_media_mode = None
         self.last_media_request = None
+        self.last_media_config = None
         self.media_coordinator = None
 
     def init_goal(self, goal_cfg: dict, config_path: Path | None = None) -> None:
@@ -324,6 +325,8 @@ class Broadcaster:
                 await socket.send_str(base.encode(self.last_media_mode))
             if self.last_media_request and self.last_media_request.get("user"):
                 await socket.send_str(base.encode(self.last_media_request))
+            if self.last_media_config:
+                await socket.send_str(base.encode(self.last_media_config))
             if self.last_ending_config:
                 await socket.send_str(base.encode(self.last_ending_config))
         except Exception:
@@ -451,6 +454,8 @@ class Broadcaster:
             self.last_lyrics = payload
         elif msg_type == "media_mode":
             self.last_media_mode = payload
+        elif msg_type == "media_config":
+            self.last_media_config = payload
         elif msg_type == "media_request":
             payload["requestId"] = str(payload.get("requestId") or payload.get("donationId") or uuid.uuid4())
             self.last_media_request = payload
