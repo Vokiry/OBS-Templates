@@ -33,10 +33,10 @@
                 "url": "http://localhost:8787/src/overlays/background.html",
                 "width": 1920,
                 "height": 1080,
-                "fps": 60,
+                "fps": 15,
                 "reroute_audio": false,
                 "restart_when_active": true,
-                "shutdown": false
+                "shutdown": true
             },
             "mixers": 255,
             "sync": 0,
@@ -60,13 +60,13 @@
         {
             "prev_ver": 537001985,
             "name": "SYSTEM: Alerts",
-            "uuid": "7dbdae1a-510b-5e25-9fc4-c4eace844764",
+            "uuid": "60e0a2ac-b1ea-56d1-82b7-b7c98f7a3b5c",
             "id": "browser_source",
             "versioned_id": "browser_source",
             "settings": {
-                "url": "http://localhost:8787/src/overlays/alerts.html?pos=top-center",
-                "width": 1920,
-                "height": 1080,
+                "url": "http://localhost:8787/src/overlays/alerts.html?pos=top-center&fit=1",
+                "width": 520,
+                "height": 340,
                 "fps": 60,
                 "reroute_audio": false,
                 "restart_when_active": true,
@@ -94,17 +94,17 @@
         {
             "prev_ver": 537001985,
             "name": "SYSTEM: Pulse",
-            "uuid": "9deb67ec-b1d0-5623-9e74-d48b70596eb0",
+            "uuid": "380fe7eb-7c3a-5029-a701-c2e10ba8a0e6",
             "id": "browser_source",
             "versioned_id": "browser_source",
             "settings": {
-                "url": "http://localhost:8787/src/overlays/activity-pulse.html?pos=top-right",
-                "width": 1920,
-                "height": 1080,
-                "fps": 60,
+                "url": "http://localhost:8787/src/overlays/activity-pulse.html?pos=top-right&fit=1",
+                "width": 260,
+                "height": 64,
+                "fps": 15,
                 "reroute_audio": false,
                 "restart_when_active": true,
-                "shutdown": false
+                "shutdown": true
             },
             "mixers": 255,
             "sync": 0,
@@ -127,185 +127,15 @@
         },
         {
             "prev_ver": 537001985,
-            "name": "SYSTEM: State [Starting]",
-            "uuid": "f8829f14-f8d4-555d-9f4f-2ca90b4c39f8",
+            "name": "SYSTEM: State",
+            "uuid": "5cbb1c56-f1fc-5b49-b2cd-772cb31bacbd",
             "id": "browser_source",
             "versioned_id": "browser_source",
             "settings": {
-                "url": "http://localhost:8787/src/overlays/scene-indicator.html?state=starting&pos=top-left",
-                "width": 1920,
-                "height": 1080,
-                "fps": 60,
-                "reroute_audio": false,
-                "restart_when_active": true,
-                "shutdown": false
-            },
-            "mixers": 255,
-            "sync": 0,
-            "flags": 0,
-            "volume": 1.0,
-            "balance": 0.5,
-            "enabled": true,
-            "muted": false,
-            "push-to-mute": false,
-            "push-to-mute-delay": 0,
-            "push-to-talk": false,
-            "push-to-talk-delay": 0,
-            "hotkeys": {
-                "ObsBrowser.Refresh": []
-            },
-            "deinterlace_mode": 0,
-            "deinterlace_field_order": 0,
-            "monitoring_type": 1,
-            "private_settings": {}
-        },
-        {
-            "prev_ver": 537001985,
-            "name": "SYSTEM: State [Main]",
-            "uuid": "6b47d452-78aa-5112-8768-a694d0dfd30c",
-            "id": "browser_source",
-            "versioned_id": "browser_source",
-            "settings": {
-                "url": "http://localhost:8787/src/overlays/scene-indicator.html?state=main&pos=top-left",
-                "width": 1920,
-                "height": 1080,
-                "fps": 60,
-                "reroute_audio": false,
-                "restart_when_active": true,
-                "shutdown": false
-            },
-            "mixers": 255,
-            "sync": 0,
-            "flags": 0,
-            "volume": 1.0,
-            "balance": 0.5,
-            "enabled": true,
-            "muted": false,
-            "push-to-mute": false,
-            "push-to-mute-delay": 0,
-            "push-to-talk": false,
-            "push-to-talk-delay": 0,
-            "hotkeys": {
-                "ObsBrowser.Refresh": []
-            },
-            "deinterlace_mode": 0,
-            "deinterlace_field_order": 0,
-            "monitoring_type": 1,
-            "private_settings": {}
-        },
-        {
-            "prev_ver": 537001985,
-            "name": "SYSTEM: State [Chatting]",
-            "uuid": "f462f60a-839f-5153-a063-8f1cf6c54329",
-            "id": "browser_source",
-            "versioned_id": "browser_source",
-            "settings": {
-                "url": "http://localhost:8787/src/overlays/scene-indicator.html?state=chatting&pos=top-center",
-                "width": 1920,
-                "height": 1080,
-                "fps": 60,
-                "reroute_audio": false,
-                "restart_when_active": true,
-                "shutdown": false
-            },
-            "mixers": 255,
-            "sync": 0,
-            "flags": 0,
-            "volume": 1.0,
-            "balance": 0.5,
-            "enabled": true,
-            "muted": false,
-            "push-to-mute": false,
-            "push-to-mute-delay": 0,
-            "push-to-talk": false,
-            "push-to-talk-delay": 0,
-            "hotkeys": {
-                "ObsBrowser.Refresh": []
-            },
-            "deinterlace_mode": 0,
-            "deinterlace_field_order": 0,
-            "monitoring_type": 1,
-            "private_settings": {}
-        },
-        {
-            "prev_ver": 537001985,
-            "name": "SYSTEM: State [Focus]",
-            "uuid": "50fc5c0a-5c20-524a-ae1a-8b77e4529a98",
-            "id": "browser_source",
-            "versioned_id": "browser_source",
-            "settings": {
-                "url": "http://localhost:8787/src/overlays/scene-indicator.html?state=focus&pos=top-left",
-                "width": 1920,
-                "height": 1080,
-                "fps": 60,
-                "reroute_audio": false,
-                "restart_when_active": true,
-                "shutdown": false
-            },
-            "mixers": 255,
-            "sync": 0,
-            "flags": 0,
-            "volume": 1.0,
-            "balance": 0.5,
-            "enabled": true,
-            "muted": false,
-            "push-to-mute": false,
-            "push-to-mute-delay": 0,
-            "push-to-talk": false,
-            "push-to-talk-delay": 0,
-            "hotkeys": {
-                "ObsBrowser.Refresh": []
-            },
-            "deinterlace_mode": 0,
-            "deinterlace_field_order": 0,
-            "monitoring_type": 1,
-            "private_settings": {}
-        },
-        {
-            "prev_ver": 537001985,
-            "name": "SYSTEM: State [BRB]",
-            "uuid": "968fd2e5-9677-5638-9769-8ae9f9a1b728",
-            "id": "browser_source",
-            "versioned_id": "browser_source",
-            "settings": {
-                "url": "http://localhost:8787/src/overlays/scene-indicator.html?state=brb&pos=top-left",
-                "width": 1920,
-                "height": 1080,
-                "fps": 60,
-                "reroute_audio": false,
-                "restart_when_active": true,
-                "shutdown": false
-            },
-            "mixers": 255,
-            "sync": 0,
-            "flags": 0,
-            "volume": 1.0,
-            "balance": 0.5,
-            "enabled": true,
-            "muted": false,
-            "push-to-mute": false,
-            "push-to-mute-delay": 0,
-            "push-to-talk": false,
-            "push-to-talk-delay": 0,
-            "hotkeys": {
-                "ObsBrowser.Refresh": []
-            },
-            "deinterlace_mode": 0,
-            "deinterlace_field_order": 0,
-            "monitoring_type": 1,
-            "private_settings": {}
-        },
-        {
-            "prev_ver": 537001985,
-            "name": "SYSTEM: State [Ending]",
-            "uuid": "0ad58f8a-7602-5d02-9eac-3db0e54262ed",
-            "id": "browser_source",
-            "versioned_id": "browser_source",
-            "settings": {
-                "url": "http://localhost:8787/src/overlays/scene-indicator.html?state=ending&pos=top-left",
-                "width": 1920,
-                "height": 1080,
-                "fps": 60,
+                "url": "http://localhost:8787/src/overlays/scene-indicator.html?state=main&fit=1",
+                "width": 340,
+                "height": 52,
+                "fps": 15,
                 "reroute_audio": false,
                 "restart_when_active": true,
                 "shutdown": false
@@ -332,17 +162,17 @@
         {
             "prev_ver": 537001985,
             "name": "SYSTEM: Chat (Starting Soon)",
-            "uuid": "d050f07b-b553-5567-99f4-8b8f3027e95c",
+            "uuid": "8b01b924-85f3-523e-985b-f1987ca219b5",
             "id": "browser_source",
             "versioned_id": "browser_source",
             "settings": {
-                "url": "http://localhost:8787/src/overlays/chat.html?pos=top-right&layout=half",
-                "width": 1920,
-                "height": 1080,
-                "fps": 60,
+                "url": "http://localhost:8787/src/overlays/chat.html?layout=half&fit=1",
+                "width": 908,
+                "height": 1016,
+                "fps": 30,
                 "reroute_audio": false,
                 "restart_when_active": true,
-                "shutdown": false
+                "shutdown": true
             },
             "mixers": 255,
             "sync": 0,
@@ -366,14 +196,14 @@
         {
             "prev_ver": 537001985,
             "name": "SYSTEM: Chat (Main Sidebar)",
-            "uuid": "22184749-872e-5cac-b0a7-356c082b7eeb",
+            "uuid": "fd0d58a8-af5f-56d0-83be-1658470ec38c",
             "id": "browser_source",
             "versioned_id": "browser_source",
             "settings": {
-                "url": "http://localhost:8787/src/overlays/chat.html?pos=main-right",
-                "width": 1920,
-                "height": 1080,
-                "fps": 60,
+                "url": "http://localhost:8787/src/overlays/chat.html?pos=main-right&fit=1",
+                "width": 416,
+                "height": 720,
+                "fps": 30,
                 "reroute_audio": false,
                 "restart_when_active": true,
                 "shutdown": false
@@ -400,17 +230,17 @@
         {
             "prev_ver": 537001985,
             "name": "SYSTEM: Chat",
-            "uuid": "5ef17f0e-255a-5b7e-bedd-0bfe21799e5d",
+            "uuid": "a069b041-9d45-5cea-86a2-ea4623403226",
             "id": "browser_source",
             "versioned_id": "browser_source",
             "settings": {
-                "url": "http://localhost:8787/src/overlays/chat.html?pos=bottom-right",
-                "width": 1920,
-                "height": 1080,
-                "fps": 60,
+                "url": "http://localhost:8787/src/overlays/chat.html?pos=bottom-right&fit=1",
+                "width": 416,
+                "height": 540,
+                "fps": 30,
                 "reroute_audio": false,
                 "restart_when_active": true,
-                "shutdown": false
+                "shutdown": true
             },
             "mixers": 255,
             "sync": 0,
@@ -434,17 +264,17 @@
         {
             "prev_ver": 537001985,
             "name": "SYSTEM: Activity Feed",
-            "uuid": "e5c65901-af7b-5464-a78f-1a314803f120",
+            "uuid": "15e46502-862a-5860-b637-93e22faec34b",
             "id": "browser_source",
             "versioned_id": "browser_source",
             "settings": {
-                "url": "http://localhost:8787/src/overlays/activity-feed.html?pos=top-right",
-                "width": 1920,
-                "height": 1080,
-                "fps": 60,
+                "url": "http://localhost:8787/src/overlays/activity-feed.html?pos=top-right&fit=1",
+                "width": 360,
+                "height": 260,
+                "fps": 15,
                 "reroute_audio": false,
                 "restart_when_active": true,
-                "shutdown": false
+                "shutdown": true
             },
             "mixers": 255,
             "sync": 0,
@@ -468,17 +298,17 @@
         {
             "prev_ver": 537001985,
             "name": "SYSTEM: Countdown",
-            "uuid": "7bc28853-a32a-55be-88c9-ede7c7fc9645",
+            "uuid": "2d5dc09c-9688-5ae3-b7ef-cd28c851caf4",
             "id": "browser_source",
             "versioned_id": "browser_source",
             "settings": {
-                "url": "http://localhost:8787/src/overlays/countdown.html?minutes=10&pos=center-left",
-                "width": 1920,
-                "height": 1080,
-                "fps": 60,
+                "url": "http://localhost:8787/src/overlays/countdown.html?minutes=10&pos=center&fit=1",
+                "width": 460,
+                "height": 180,
+                "fps": 15,
                 "reroute_audio": false,
                 "restart_when_active": true,
-                "shutdown": false
+                "shutdown": true
             },
             "mixers": 255,
             "sync": 0,
@@ -502,17 +332,17 @@
         {
             "prev_ver": 537001985,
             "name": "SYSTEM: Ending Card",
-            "uuid": "deb1e5a8-7b0a-57e9-beda-28b45d9064b2",
+            "uuid": "326fa692-c710-523e-bdf1-fada6f1d9c81",
             "id": "browser_source",
             "versioned_id": "browser_source",
             "settings": {
-                "url": "http://localhost:8787/src/overlays/ending-card.html?pos=center",
-                "width": 1920,
-                "height": 1080,
-                "fps": 60,
+                "url": "http://localhost:8787/src/overlays/ending-card.html?pos=center&fit=1",
+                "width": 720,
+                "height": 400,
+                "fps": 15,
                 "reroute_audio": false,
                 "restart_when_active": true,
-                "shutdown": false
+                "shutdown": true
             },
             "mixers": 255,
             "sync": 0,
@@ -536,14 +366,14 @@
         {
             "prev_ver": 537001985,
             "name": "SYSTEM: Media Request",
-            "uuid": "95d333e2-3612-500a-9eb5-c54531bc6e76",
+            "uuid": "a5585e0f-d4ab-5caa-a2c7-c4d7681c565e",
             "id": "browser_source",
             "versioned_id": "browser_source",
             "settings": {
-                "url": "http://localhost:8787/src/overlays/media-request.html?pos=bottom-left",
-                "width": 1920,
-                "height": 1080,
-                "fps": 60,
+                "url": "http://localhost:8787/src/overlays/media-request.html?pos=bottom-left&fit=1",
+                "width": 500,
+                "height": 420,
+                "fps": 30,
                 "reroute_audio": false,
                 "restart_when_active": true,
                 "shutdown": false
@@ -570,14 +400,14 @@
         {
             "prev_ver": 537001985,
             "name": "SYSTEM: Goal",
-            "uuid": "c797fd70-05da-51c3-851b-0d13e4d8ae82",
+            "uuid": "c4f59c90-efc0-570e-9bee-3728a3d88938",
             "id": "browser_source",
             "versioned_id": "browser_source",
             "settings": {
-                "url": "http://localhost:8787/src/overlays/goal.html?pos=bottom-center",
-                "width": 1920,
-                "height": 1080,
-                "fps": 60,
+                "url": "http://localhost:8787/src/overlays/goal.html?pos=bottom-center&fit=1",
+                "width": 440,
+                "height": 124,
+                "fps": 20,
                 "reroute_audio": false,
                 "restart_when_active": true,
                 "shutdown": false
@@ -604,14 +434,14 @@
         {
             "prev_ver": 537001985,
             "name": "SYSTEM: TTS",
-            "uuid": "791843c7-810f-5136-b2eb-55b2f8f7374c",
+            "uuid": "d5a6fdde-bf12-56bf-bfb2-be58ce9f71a2",
             "id": "browser_source",
             "versioned_id": "browser_source",
             "settings": {
-                "url": "http://localhost:8787/src/overlays/tts.html",
-                "width": 1920,
-                "height": 1080,
-                "fps": 60,
+                "url": "http://localhost:8787/src/overlays/tts.html?fit=1",
+                "width": 640,
+                "height": 180,
+                "fps": 30,
                 "reroute_audio": false,
                 "restart_when_active": true,
                 "shutdown": false
@@ -638,14 +468,14 @@
         {
             "prev_ver": 537001985,
             "name": "SYSTEM: Now Playing",
-            "uuid": "a4379403-a449-54e6-897c-6255d0ab599b",
+            "uuid": "de4c4f69-d3ff-531c-a9c9-a2e0a8a9d665",
             "id": "browser_source",
             "versioned_id": "browser_source",
             "settings": {
-                "url": "http://localhost:8787/src/overlays/now-playing.html?variant=compact&pos=top-left",
-                "width": 1920,
-                "height": 1080,
-                "fps": 60,
+                "url": "http://localhost:8787/src/overlays/now-playing.html?variant=compact&fit=1",
+                "width": 440,
+                "height": 124,
+                "fps": 30,
                 "reroute_audio": false,
                 "restart_when_active": true,
                 "shutdown": false
@@ -672,17 +502,17 @@
         {
             "prev_ver": 537001985,
             "name": "SYSTEM: Now Playing (Starting Soon)",
-            "uuid": "2880e057-a032-5d89-a5a6-818f9e80c289",
+            "uuid": "2d0d515d-8a19-5628-8ef4-579041fc2f01",
             "id": "browser_source",
             "versioned_id": "browser_source",
             "settings": {
-                "url": "http://localhost:8787/src/overlays/now-playing.html?variant=starting-soon&pos=top-left",
-                "width": 1920,
-                "height": 1080,
-                "fps": 60,
+                "url": "http://localhost:8787/src/overlays/now-playing.html?variant=starting-soon&fit=1",
+                "width": 660,
+                "height": 480,
+                "fps": 30,
                 "reroute_audio": false,
                 "restart_when_active": true,
-                "shutdown": false
+                "shutdown": true
             },
             "mixers": 255,
             "sync": 0,
@@ -706,17 +536,17 @@
         {
             "prev_ver": 537001985,
             "name": "SYSTEM: Now Playing (Center)",
-            "uuid": "a165fa50-6e47-53f4-834f-365e95189e65",
+            "uuid": "79d08f82-78d4-5ac2-bae2-1f6a590d5153",
             "id": "browser_source",
             "versioned_id": "browser_source",
             "settings": {
-                "url": "http://localhost:8787/src/overlays/now-playing.html?variant=full&pos=center",
-                "width": 1920,
-                "height": 1080,
-                "fps": 60,
+                "url": "http://localhost:8787/src/overlays/now-playing.html?variant=full&fit=1",
+                "width": 540,
+                "height": 420,
+                "fps": 30,
                 "reroute_audio": false,
                 "restart_when_active": true,
-                "shutdown": false
+                "shutdown": true
             },
             "mixers": 255,
             "sync": 0,
@@ -757,7 +587,15 @@
                             "x": 0.0,
                             "y": 0.0
                         },
+                        "pos_rel": {
+                            "x": -1.7777777777777777,
+                            "y": -1.0
+                        },
                         "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
                             "x": 1.0,
                             "y": 1.0
                         },
@@ -767,16 +605,24 @@
                         "id": 1
                     },
                     {
-                        "name": "SYSTEM: State [Starting]",
-                        "source_uuid": "f8829f14-f8d4-555d-9f4f-2ca90b4c39f8",
+                        "name": "SYSTEM: State",
+                        "source_uuid": "5cbb1c56-f1fc-5b49-b2cd-772cb31bacbd",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
                         "pos": {
-                            "x": 0.0,
-                            "y": 0.0
+                            "x": 48.0,
+                            "y": 44.0
+                        },
+                        "pos_rel": {
+                            "x": -1.6888888888888889,
+                            "y": -0.9185185185185185
                         },
                         "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
                             "x": 1.0,
                             "y": 1.0
                         },
@@ -787,15 +633,23 @@
                     },
                     {
                         "name": "SYSTEM: Countdown",
-                        "source_uuid": "7bc28853-a32a-55be-88c9-ede7c7fc9645",
+                        "source_uuid": "2d5dc09c-9688-5ae3-b7ef-cd28c851caf4",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
                         "pos": {
-                            "x": 0.0,
-                            "y": 0.0
+                            "x": 48.0,
+                            "y": 112.0
+                        },
+                        "pos_rel": {
+                            "x": -1.6888888888888889,
+                            "y": -0.7925925925925926
                         },
                         "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
                             "x": 1.0,
                             "y": 1.0
                         },
@@ -806,15 +660,23 @@
                     },
                     {
                         "name": "SYSTEM: Now Playing (Starting Soon)",
-                        "source_uuid": "2880e057-a032-5d89-a5a6-818f9e80c289",
+                        "source_uuid": "2d0d515d-8a19-5628-8ef4-579041fc2f01",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
                         "pos": {
-                            "x": 0.0,
-                            "y": 0.0
+                            "x": 48.0,
+                            "y": 316.0
+                        },
+                        "pos_rel": {
+                            "x": -1.6888888888888889,
+                            "y": -0.4148148148148148
                         },
                         "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
                             "x": 1.0,
                             "y": 1.0
                         },
@@ -825,15 +687,23 @@
                     },
                     {
                         "name": "SYSTEM: Chat (Starting Soon)",
-                        "source_uuid": "d050f07b-b553-5567-99f4-8b8f3027e95c",
+                        "source_uuid": "8b01b924-85f3-523e-985b-f1987ca219b5",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
                         "pos": {
-                            "x": 0.0,
-                            "y": 0.0
+                            "x": 980.0,
+                            "y": 32.0
+                        },
+                        "pos_rel": {
+                            "x": 0.037037037037037035,
+                            "y": -0.9407407407407408
                         },
                         "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
                             "x": 1.0,
                             "y": 1.0
                         },
@@ -844,15 +714,23 @@
                     },
                     {
                         "name": "SYSTEM: Alerts",
-                        "source_uuid": "7dbdae1a-510b-5e25-9fc4-c4eace844764",
+                        "source_uuid": "60e0a2ac-b1ea-56d1-82b7-b7c98f7a3b5c",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
                         "pos": {
-                            "x": 0.0,
-                            "y": 0.0
+                            "x": 700.0,
+                            "y": 32.0
+                        },
+                        "pos_rel": {
+                            "x": -0.48148148148148145,
+                            "y": -0.9407407407407408
                         },
                         "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
                             "x": 1.0,
                             "y": 1.0
                         },
@@ -863,15 +741,23 @@
                     },
                     {
                         "name": "SYSTEM: Media Request",
-                        "source_uuid": "95d333e2-3612-500a-9eb5-c54531bc6e76",
+                        "source_uuid": "a5585e0f-d4ab-5caa-a2c7-c4d7681c565e",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
                         "pos": {
-                            "x": 0.0,
-                            "y": 0.0
+                            "x": 48.0,
+                            "y": 628.0
+                        },
+                        "pos_rel": {
+                            "x": -1.6888888888888889,
+                            "y": 0.16296296296296298
                         },
                         "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
                             "x": 1.0,
                             "y": 1.0
                         },
@@ -882,15 +768,23 @@
                     },
                     {
                         "name": "SYSTEM: Goal",
-                        "source_uuid": "c797fd70-05da-51c3-851b-0d13e4d8ae82",
+                        "source_uuid": "c4f59c90-efc0-570e-9bee-3728a3d88938",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
                         "pos": {
-                            "x": 0.0,
-                            "y": 0.0
+                            "x": 740.0,
+                            "y": 924.0
+                        },
+                        "pos_rel": {
+                            "x": -0.4074074074074074,
+                            "y": 0.7111111111111111
                         },
                         "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
                             "x": 1.0,
                             "y": 1.0
                         },
@@ -901,15 +795,23 @@
                     },
                     {
                         "name": "SYSTEM: TTS",
-                        "source_uuid": "791843c7-810f-5136-b2eb-55b2f8f7374c",
+                        "source_uuid": "d5a6fdde-bf12-56bf-bfb2-be58ce9f71a2",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
                         "pos": {
-                            "x": 0.0,
-                            "y": 0.0
+                            "x": 640.0,
+                            "y": 760.0
+                        },
+                        "pos_rel": {
+                            "x": -0.5925925925925926,
+                            "y": 0.4074074074074074
                         },
                         "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
                             "x": 1.0,
                             "y": 1.0
                         },
@@ -950,7 +852,15 @@
                             "x": 0.0,
                             "y": 0.0
                         },
+                        "pos_rel": {
+                            "x": -1.7777777777777777,
+                            "y": -1.0
+                        },
                         "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
                             "x": 1.0,
                             "y": 1.0
                         },
@@ -960,16 +870,24 @@
                         "id": 1
                     },
                     {
-                        "name": "SYSTEM: State [Main]",
-                        "source_uuid": "6b47d452-78aa-5112-8768-a694d0dfd30c",
+                        "name": "SYSTEM: State",
+                        "source_uuid": "5cbb1c56-f1fc-5b49-b2cd-772cb31bacbd",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
                         "pos": {
-                            "x": 0.0,
-                            "y": 0.0
+                            "x": 48.0,
+                            "y": 44.0
+                        },
+                        "pos_rel": {
+                            "x": -1.6888888888888889,
+                            "y": -0.9185185185185185
                         },
                         "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
                             "x": 1.0,
                             "y": 1.0
                         },
@@ -980,15 +898,23 @@
                     },
                     {
                         "name": "SYSTEM: Now Playing",
-                        "source_uuid": "a4379403-a449-54e6-897c-6255d0ab599b",
+                        "source_uuid": "de4c4f69-d3ff-531c-a9c9-a2e0a8a9d665",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
                         "pos": {
-                            "x": 0.0,
-                            "y": 0.0
+                            "x": 32.0,
+                            "y": 96.0
+                        },
+                        "pos_rel": {
+                            "x": -1.7185185185185186,
+                            "y": -0.8222222222222222
                         },
                         "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
                             "x": 1.0,
                             "y": 1.0
                         },
@@ -999,15 +925,23 @@
                     },
                     {
                         "name": "SYSTEM: Chat (Main Sidebar)",
-                        "source_uuid": "22184749-872e-5cac-b0a7-356c082b7eeb",
+                        "source_uuid": "fd0d58a8-af5f-56d0-83be-1658470ec38c",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
                         "pos": {
-                            "x": 0.0,
-                            "y": 0.0
+                            "x": 1472.0,
+                            "y": 118.0
+                        },
+                        "pos_rel": {
+                            "x": 0.9481481481481482,
+                            "y": -0.7814814814814814
                         },
                         "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
                             "x": 1.0,
                             "y": 1.0
                         },
@@ -1018,15 +952,23 @@
                     },
                     {
                         "name": "SYSTEM: Alerts",
-                        "source_uuid": "7dbdae1a-510b-5e25-9fc4-c4eace844764",
+                        "source_uuid": "60e0a2ac-b1ea-56d1-82b7-b7c98f7a3b5c",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
                         "pos": {
-                            "x": 0.0,
-                            "y": 0.0
+                            "x": 700.0,
+                            "y": 32.0
+                        },
+                        "pos_rel": {
+                            "x": -0.48148148148148145,
+                            "y": -0.9407407407407408
                         },
                         "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
                             "x": 1.0,
                             "y": 1.0
                         },
@@ -1037,15 +979,23 @@
                     },
                     {
                         "name": "SYSTEM: Media Request",
-                        "source_uuid": "95d333e2-3612-500a-9eb5-c54531bc6e76",
+                        "source_uuid": "a5585e0f-d4ab-5caa-a2c7-c4d7681c565e",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
                         "pos": {
-                            "x": 0.0,
-                            "y": 0.0
+                            "x": 32.0,
+                            "y": 628.0
+                        },
+                        "pos_rel": {
+                            "x": -1.7185185185185186,
+                            "y": 0.16296296296296298
                         },
                         "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
                             "x": 1.0,
                             "y": 1.0
                         },
@@ -1056,15 +1006,23 @@
                     },
                     {
                         "name": "SYSTEM: Goal",
-                        "source_uuid": "c797fd70-05da-51c3-851b-0d13e4d8ae82",
+                        "source_uuid": "c4f59c90-efc0-570e-9bee-3728a3d88938",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
                         "pos": {
-                            "x": 0.0,
-                            "y": 0.0
+                            "x": 740.0,
+                            "y": 924.0
+                        },
+                        "pos_rel": {
+                            "x": -0.4074074074074074,
+                            "y": 0.7111111111111111
                         },
                         "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
                             "x": 1.0,
                             "y": 1.0
                         },
@@ -1075,15 +1033,23 @@
                     },
                     {
                         "name": "SYSTEM: TTS",
-                        "source_uuid": "791843c7-810f-5136-b2eb-55b2f8f7374c",
+                        "source_uuid": "d5a6fdde-bf12-56bf-bfb2-be58ce9f71a2",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
                         "pos": {
-                            "x": 0.0,
-                            "y": 0.0
+                            "x": 640.0,
+                            "y": 760.0
+                        },
+                        "pos_rel": {
+                            "x": -0.5925925925925926,
+                            "y": 0.4074074074074074
                         },
                         "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
                             "x": 1.0,
                             "y": 1.0
                         },
@@ -1124,7 +1090,15 @@
                             "x": 0.0,
                             "y": 0.0
                         },
+                        "pos_rel": {
+                            "x": -1.7777777777777777,
+                            "y": -1.0
+                        },
                         "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
                             "x": 1.0,
                             "y": 1.0
                         },
@@ -1134,16 +1108,24 @@
                         "id": 1
                     },
                     {
-                        "name": "SYSTEM: State [Chatting]",
-                        "source_uuid": "f462f60a-839f-5153-a063-8f1cf6c54329",
+                        "name": "SYSTEM: State",
+                        "source_uuid": "5cbb1c56-f1fc-5b49-b2cd-772cb31bacbd",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
                         "pos": {
-                            "x": 0.0,
-                            "y": 0.0
+                            "x": 790.0,
+                            "y": 44.0
+                        },
+                        "pos_rel": {
+                            "x": -0.3148148148148148,
+                            "y": -0.9185185185185185
                         },
                         "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
                             "x": 1.0,
                             "y": 1.0
                         },
@@ -1154,15 +1136,23 @@
                     },
                     {
                         "name": "SYSTEM: Now Playing",
-                        "source_uuid": "a4379403-a449-54e6-897c-6255d0ab599b",
+                        "source_uuid": "de4c4f69-d3ff-531c-a9c9-a2e0a8a9d665",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
                         "pos": {
-                            "x": 0.0,
-                            "y": 0.0
+                            "x": 48.0,
+                            "y": 44.0
+                        },
+                        "pos_rel": {
+                            "x": -1.6888888888888889,
+                            "y": -0.9185185185185185
                         },
                         "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
                             "x": 1.0,
                             "y": 1.0
                         },
@@ -1173,15 +1163,23 @@
                     },
                     {
                         "name": "SYSTEM: Chat",
-                        "source_uuid": "5ef17f0e-255a-5b7e-bedd-0bfe21799e5d",
+                        "source_uuid": "a069b041-9d45-5cea-86a2-ea4623403226",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
                         "pos": {
-                            "x": 0.0,
-                            "y": 0.0
+                            "x": 1472.0,
+                            "y": 508.0
+                        },
+                        "pos_rel": {
+                            "x": 0.9481481481481482,
+                            "y": -0.05925925925925926
                         },
                         "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
                             "x": 1.0,
                             "y": 1.0
                         },
@@ -1192,15 +1190,23 @@
                     },
                     {
                         "name": "SYSTEM: Alerts",
-                        "source_uuid": "7dbdae1a-510b-5e25-9fc4-c4eace844764",
+                        "source_uuid": "60e0a2ac-b1ea-56d1-82b7-b7c98f7a3b5c",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
                         "pos": {
-                            "x": 0.0,
-                            "y": 0.0
+                            "x": 700.0,
+                            "y": 32.0
+                        },
+                        "pos_rel": {
+                            "x": -0.48148148148148145,
+                            "y": -0.9407407407407408
                         },
                         "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
                             "x": 1.0,
                             "y": 1.0
                         },
@@ -1211,15 +1217,23 @@
                     },
                     {
                         "name": "SYSTEM: Media Request",
-                        "source_uuid": "95d333e2-3612-500a-9eb5-c54531bc6e76",
+                        "source_uuid": "a5585e0f-d4ab-5caa-a2c7-c4d7681c565e",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
                         "pos": {
-                            "x": 0.0,
-                            "y": 0.0
+                            "x": 48.0,
+                            "y": 628.0
+                        },
+                        "pos_rel": {
+                            "x": -1.6888888888888889,
+                            "y": 0.16296296296296298
                         },
                         "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
                             "x": 1.0,
                             "y": 1.0
                         },
@@ -1230,15 +1244,23 @@
                     },
                     {
                         "name": "SYSTEM: Goal",
-                        "source_uuid": "c797fd70-05da-51c3-851b-0d13e4d8ae82",
+                        "source_uuid": "c4f59c90-efc0-570e-9bee-3728a3d88938",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
                         "pos": {
-                            "x": 0.0,
-                            "y": 0.0
+                            "x": 740.0,
+                            "y": 924.0
+                        },
+                        "pos_rel": {
+                            "x": -0.4074074074074074,
+                            "y": 0.7111111111111111
                         },
                         "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
                             "x": 1.0,
                             "y": 1.0
                         },
@@ -1249,15 +1271,23 @@
                     },
                     {
                         "name": "SYSTEM: TTS",
-                        "source_uuid": "791843c7-810f-5136-b2eb-55b2f8f7374c",
+                        "source_uuid": "d5a6fdde-bf12-56bf-bfb2-be58ce9f71a2",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
                         "pos": {
-                            "x": 0.0,
-                            "y": 0.0
+                            "x": 640.0,
+                            "y": 760.0
+                        },
+                        "pos_rel": {
+                            "x": -0.5925925925925926,
+                            "y": 0.4074074074074074
                         },
                         "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
                             "x": 1.0,
                             "y": 1.0
                         },
@@ -1289,16 +1319,24 @@
                 "custom_size": false,
                 "items": [
                     {
-                        "name": "SYSTEM: State [Focus]",
-                        "source_uuid": "50fc5c0a-5c20-524a-ae1a-8b77e4529a98",
+                        "name": "SYSTEM: State",
+                        "source_uuid": "5cbb1c56-f1fc-5b49-b2cd-772cb31bacbd",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
                         "pos": {
-                            "x": 0.0,
-                            "y": 0.0
+                            "x": 48.0,
+                            "y": 44.0
+                        },
+                        "pos_rel": {
+                            "x": -1.6888888888888889,
+                            "y": -0.9185185185185185
                         },
                         "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
                             "x": 1.0,
                             "y": 1.0
                         },
@@ -1309,15 +1347,23 @@
                     },
                     {
                         "name": "SYSTEM: Alerts",
-                        "source_uuid": "7dbdae1a-510b-5e25-9fc4-c4eace844764",
+                        "source_uuid": "60e0a2ac-b1ea-56d1-82b7-b7c98f7a3b5c",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
                         "pos": {
-                            "x": 0.0,
-                            "y": 0.0
+                            "x": 700.0,
+                            "y": 32.0
+                        },
+                        "pos_rel": {
+                            "x": -0.48148148148148145,
+                            "y": -0.9407407407407408
                         },
                         "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
                             "x": 1.0,
                             "y": 1.0
                         },
@@ -1328,15 +1374,23 @@
                     },
                     {
                         "name": "SYSTEM: TTS",
-                        "source_uuid": "791843c7-810f-5136-b2eb-55b2f8f7374c",
+                        "source_uuid": "d5a6fdde-bf12-56bf-bfb2-be58ce9f71a2",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
                         "pos": {
-                            "x": 0.0,
-                            "y": 0.0
+                            "x": 640.0,
+                            "y": 760.0
+                        },
+                        "pos_rel": {
+                            "x": -0.5925925925925926,
+                            "y": 0.4074074074074074
                         },
                         "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
                             "x": 1.0,
                             "y": 1.0
                         },
@@ -1377,7 +1431,15 @@
                             "x": 0.0,
                             "y": 0.0
                         },
+                        "pos_rel": {
+                            "x": -1.7777777777777777,
+                            "y": -1.0
+                        },
                         "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
                             "x": 1.0,
                             "y": 1.0
                         },
@@ -1387,16 +1449,24 @@
                         "id": 1
                     },
                     {
-                        "name": "SYSTEM: State [BRB]",
-                        "source_uuid": "968fd2e5-9677-5638-9769-8ae9f9a1b728",
+                        "name": "SYSTEM: State",
+                        "source_uuid": "5cbb1c56-f1fc-5b49-b2cd-772cb31bacbd",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
                         "pos": {
-                            "x": 0.0,
-                            "y": 0.0
+                            "x": 48.0,
+                            "y": 44.0
+                        },
+                        "pos_rel": {
+                            "x": -1.6888888888888889,
+                            "y": -0.9185185185185185
                         },
                         "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
                             "x": 1.0,
                             "y": 1.0
                         },
@@ -1407,15 +1477,23 @@
                     },
                     {
                         "name": "SYSTEM: Now Playing (Center)",
-                        "source_uuid": "a165fa50-6e47-53f4-834f-365e95189e65",
+                        "source_uuid": "79d08f82-78d4-5ac2-bae2-1f6a590d5153",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
                         "pos": {
-                            "x": 0.0,
-                            "y": 0.0
+                            "x": 690.0,
+                            "y": 330.0
+                        },
+                        "pos_rel": {
+                            "x": -0.5,
+                            "y": -0.3888888888888889
                         },
                         "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
                             "x": 1.0,
                             "y": 1.0
                         },
@@ -1426,15 +1504,23 @@
                     },
                     {
                         "name": "SYSTEM: Chat",
-                        "source_uuid": "5ef17f0e-255a-5b7e-bedd-0bfe21799e5d",
+                        "source_uuid": "a069b041-9d45-5cea-86a2-ea4623403226",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
                         "pos": {
-                            "x": 0.0,
-                            "y": 0.0
+                            "x": 1472.0,
+                            "y": 508.0
+                        },
+                        "pos_rel": {
+                            "x": 0.9481481481481482,
+                            "y": -0.05925925925925926
                         },
                         "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
                             "x": 1.0,
                             "y": 1.0
                         },
@@ -1445,15 +1531,23 @@
                     },
                     {
                         "name": "SYSTEM: Alerts",
-                        "source_uuid": "7dbdae1a-510b-5e25-9fc4-c4eace844764",
+                        "source_uuid": "60e0a2ac-b1ea-56d1-82b7-b7c98f7a3b5c",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
                         "pos": {
-                            "x": 0.0,
-                            "y": 0.0
+                            "x": 700.0,
+                            "y": 32.0
+                        },
+                        "pos_rel": {
+                            "x": -0.48148148148148145,
+                            "y": -0.9407407407407408
                         },
                         "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
                             "x": 1.0,
                             "y": 1.0
                         },
@@ -1464,15 +1558,23 @@
                     },
                     {
                         "name": "SYSTEM: Media Request",
-                        "source_uuid": "95d333e2-3612-500a-9eb5-c54531bc6e76",
+                        "source_uuid": "a5585e0f-d4ab-5caa-a2c7-c4d7681c565e",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
                         "pos": {
-                            "x": 0.0,
-                            "y": 0.0
+                            "x": 48.0,
+                            "y": 628.0
+                        },
+                        "pos_rel": {
+                            "x": -1.6888888888888889,
+                            "y": 0.16296296296296298
                         },
                         "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
                             "x": 1.0,
                             "y": 1.0
                         },
@@ -1483,15 +1585,23 @@
                     },
                     {
                         "name": "SYSTEM: Goal",
-                        "source_uuid": "c797fd70-05da-51c3-851b-0d13e4d8ae82",
+                        "source_uuid": "c4f59c90-efc0-570e-9bee-3728a3d88938",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
                         "pos": {
-                            "x": 0.0,
-                            "y": 0.0
+                            "x": 740.0,
+                            "y": 924.0
+                        },
+                        "pos_rel": {
+                            "x": -0.4074074074074074,
+                            "y": 0.7111111111111111
                         },
                         "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
                             "x": 1.0,
                             "y": 1.0
                         },
@@ -1502,15 +1612,23 @@
                     },
                     {
                         "name": "SYSTEM: TTS",
-                        "source_uuid": "791843c7-810f-5136-b2eb-55b2f8f7374c",
+                        "source_uuid": "d5a6fdde-bf12-56bf-bfb2-be58ce9f71a2",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
                         "pos": {
-                            "x": 0.0,
-                            "y": 0.0
+                            "x": 640.0,
+                            "y": 760.0
+                        },
+                        "pos_rel": {
+                            "x": -0.5925925925925926,
+                            "y": 0.4074074074074074
                         },
                         "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
                             "x": 1.0,
                             "y": 1.0
                         },
@@ -1551,7 +1669,15 @@
                             "x": 0.0,
                             "y": 0.0
                         },
+                        "pos_rel": {
+                            "x": -1.7777777777777777,
+                            "y": -1.0
+                        },
                         "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
                             "x": 1.0,
                             "y": 1.0
                         },
@@ -1561,16 +1687,24 @@
                         "id": 1
                     },
                     {
-                        "name": "SYSTEM: State [Ending]",
-                        "source_uuid": "0ad58f8a-7602-5d02-9eac-3db0e54262ed",
+                        "name": "SYSTEM: State",
+                        "source_uuid": "5cbb1c56-f1fc-5b49-b2cd-772cb31bacbd",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
                         "pos": {
-                            "x": 0.0,
-                            "y": 0.0
+                            "x": 48.0,
+                            "y": 44.0
+                        },
+                        "pos_rel": {
+                            "x": -1.6888888888888889,
+                            "y": -0.9185185185185185
                         },
                         "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
                             "x": 1.0,
                             "y": 1.0
                         },
@@ -1581,15 +1715,23 @@
                     },
                     {
                         "name": "SYSTEM: Ending Card",
-                        "source_uuid": "deb1e5a8-7b0a-57e9-beda-28b45d9064b2",
+                        "source_uuid": "326fa692-c710-523e-bdf1-fada6f1d9c81",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
                         "pos": {
-                            "x": 0.0,
-                            "y": 0.0
+                            "x": 600.0,
+                            "y": 340.0
+                        },
+                        "pos_rel": {
+                            "x": -0.6666666666666666,
+                            "y": -0.37037037037037035
                         },
                         "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
                             "x": 1.0,
                             "y": 1.0
                         },

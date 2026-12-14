@@ -21,14 +21,23 @@ from obs.generate_collection import build_collection  # noqa: E402
 log = logging.getLogger("sync_scenes")
 
 
-def sync_collection(target_path: Path, dry_run: bool = False, backup: bool = True) -> dict:
+def sync_collection(
+    target_path: Path,
+    dry_run: bool = False,
+    backup: bool = True,
+    compact_layout: bool = False,
+) -> dict:
     """Safely inject missing SYSTEM sources into an existing OBS collection.
 
-    Returns a summary dict with added sources and scenes modified.
+    When compact_layout=True, migrates existing SYSTEM browser sources to their
+    exact bounding-box sizes (?fit=1), optimal FPS/shutdown settings, and
+    coordinates without touching any user-created sources or audio routing.
+
+    Returns a summary dict with added sources, updated scenes, and synced settings.
     """
     if not target_path.exists():
         log.warning("target collection does not exist: %s", target_path)
-        return {"status": "not_found", "added_sources": [], "scenes_updated": []}
+        return {"status": "not_found", "added_sources": [], "scenes_updated": [], "settings_updated": []}
 
     target_data = json.loads(target_path.read_text(encoding="utf-8"))
     template_data = build_collection()
@@ -40,11 +49,10 @@ def sync_collection(target_path: Path, dry_run: bool = False, backup: bool = Tru
     scenes_updated = set()
     settings_updated = []
 
-    # 1. Identify missing SYSTEM browser sources
+    # 1. Identify missing SYSTEM browser sources & sync safe settings
     for name, tmpl_source in template_sources_by_name.items():
         if not name.startswith("SYSTEM: "):
             continue
-        # Skip scenes in this step (scenes are handled in step 2)
         if tmpl_source.get("id") == "scene":
             continue
 
@@ -53,20 +61,28 @@ def sync_collection(target_path: Path, dry_run: bool = False, backup: bool = Tru
             existing_sources_by_name[name] = tmpl_source
             added_sources.append(name)
         else:
-            # Sync critical visual settings (restart_when_active, fps, resolution)
-            # DO NOT overwrite user's audio routing (reroute_audio / monitoring_type)
+            # Sync critical visual/performance settings without touching user audio routing
             curr = existing_sources_by_name[name]
             curr_settings = curr.setdefault("settings", {})
             tmpl_settings = tmpl_source.get("settings", {})
+            curr_url = str(curr_settings.get("url", ""))
+            is_already_fit = "fit=1" in curr_url or "fit=true" in curr_url
+
+            keys_to_sync = ["restart_when_active", "shutdown", "fps"]
+            if compact_layout or is_already_fit:
+                keys_to_sync.extend(["width", "height"])
+            if compact_layout:
+                keys_to_sync.append("url")
+
             changed = False
-            for key in ("restart_when_active", "shutdown", "fps", "width", "height"):
+            for key in keys_to_sync:
                 if key in tmpl_settings and curr_settings.get(key) != tmpl_settings[key]:
                     curr_settings[key] = tmpl_settings[key]
                     changed = True
             if changed:
                 settings_updated.append(name)
 
-    # 2. Inject missing items into existing scenes
+    # 2. Inject missing items into existing scenes (and optionally migrate coordinates/legacy state sources)
     template_scenes = {s.get("name"): s for s in template_data.get("sources", []) if s.get("id") == "scene"}
 
     for target_source in target_data.get("sources", []):
@@ -79,7 +95,43 @@ def sync_collection(target_path: Path, dry_run: bool = False, backup: bool = Tru
 
         scene_settings = target_source.setdefault("settings", {})
         scene_items = scene_settings.setdefault("items", [])
+
+        tmpl_items_by_name = {
+            it.get("name"): it for it in tmpl_scene.get("settings", {}).get("items", [])
+        }
+
+        # When migrating to compact_layout, consolidate legacy "SYSTEM: State [*]" into unified "SYSTEM: State"
+        if compact_layout and "SYSTEM: State" in tmpl_items_by_name:
+            unified_src = existing_sources_by_name.get("SYSTEM: State")
+            tmpl_state_item = tmpl_items_by_name["SYSTEM: State"]
+            for it in scene_items:
+                it_name = str(it.get("name", ""))
+                if it_name.startswith("SYSTEM: State ["):
+                    it["name"] = "SYSTEM: State"
+                    if unified_src:
+                        it["source_uuid"] = unified_src.get("uuid", tmpl_state_item["source_uuid"])
+                    it["pos"] = dict(tmpl_state_item.get("pos", {"x": 32.0, "y": 32.0}))
+                    if "pos_rel" in tmpl_state_item:
+                        it["pos_rel"] = dict(tmpl_state_item["pos_rel"])
+                    scenes_updated.add(scene_name)
+
         existing_item_names = {it.get("name") for it in scene_items}
+        has_legacy_state = any(str(n).startswith("SYSTEM: State [") for n in existing_item_names)
+
+        # In compact_layout mode, also update positions (both pos and OBS 30+ pos_rel) of existing SYSTEM items
+        if compact_layout:
+            for it in scene_items:
+                it_name = it.get("name")
+                if it_name in tmpl_items_by_name and str(it_name).startswith("SYSTEM: "):
+                    tmpl_it = tmpl_items_by_name[it_name]
+                    desired_pos = tmpl_it.get("pos")
+                    desired_pos_rel = tmpl_it.get("pos_rel")
+                    if desired_pos and it.get("pos") != desired_pos:
+                        it["pos"] = dict(desired_pos)
+                        scenes_updated.add(scene_name)
+                    if desired_pos_rel and it.get("pos_rel") != desired_pos_rel:
+                        it["pos_rel"] = dict(desired_pos_rel)
+                        scenes_updated.add(scene_name)
 
         # Find highest ID currently in use
         max_id = max((it.get("id", 0) for it in scene_items), default=0)
@@ -87,12 +139,12 @@ def sync_collection(target_path: Path, dry_run: bool = False, backup: bool = Tru
         # Check which template items are missing in this scene
         for tmpl_item in tmpl_scene.get("settings", {}).get("items", []):
             item_name = tmpl_item.get("name")
+            if item_name == "SYSTEM: State" and has_legacy_state and not compact_layout:
+                continue
             if item_name not in existing_item_names:
-                # Add item to scene with next available ID
                 max_id += 1
                 new_item = dict(tmpl_item)
                 new_item["id"] = max_id
-                # Ensure source_uuid matches the actual source in target_data
                 actual_source = existing_sources_by_name.get(item_name)
                 if actual_source:
                     new_item["source_uuid"] = actual_source.get("uuid", new_item["source_uuid"])
@@ -101,6 +153,23 @@ def sync_collection(target_path: Path, dry_run: bool = False, backup: bool = Tru
                 scenes_updated.add(scene_name)
 
         scene_settings["id_counter"] = max_id + 1
+
+    # Remove orphaned legacy "SYSTEM: State [*]" sources when compact_layout migrated all references
+    if compact_layout:
+        referenced_names = {
+            it.get("name")
+            for s in target_data.get("sources", [])
+            if s.get("id") == "scene"
+            for it in s.get("settings", {}).get("items", [])
+        }
+        before_len = len(target_data.get("sources", []))
+        target_data["sources"] = [
+            s
+            for s in target_data.get("sources", [])
+            if not (str(s.get("name", "")).startswith("SYSTEM: State [") and s.get("name") not in referenced_names)
+        ]
+        if len(target_data["sources"]) != before_len:
+            settings_updated.append("SYSTEM: State (consolidated)")
 
     has_changes = bool(added_sources or scenes_updated or settings_updated)
     if has_changes and not dry_run:
@@ -149,15 +218,22 @@ def main():
     parser = argparse.ArgumentParser(description="Safely sync SYSTEM sources into active OBS collection")
     parser.add_argument("--target", default=str(default_obs_path), help="Path to SYSTEM.json")
     parser.add_argument("--dry-run", action="store_true", help="Inspect changes without writing")
+    parser.add_argument(
+        "--compact-layout",
+        action="store_true",
+        help="Migrate SYSTEM sources to exact bounding-box sizes (?fit=1) and optimal coordinates",
+    )
     args = parser.parse_args()
 
     target = Path(args.target)
-    res = sync_collection(target, dry_run=args.dry_run)
+    res = sync_collection(target, dry_run=args.dry_run, compact_layout=args.compact_layout)
     print(f"Sync result: {res['status']}")
     if res["added_sources"]:
         print(f"Added sources: {', '.join(res['added_sources'])}")
     if res["scenes_updated"]:
         print(f"Updated scenes: {', '.join(res['scenes_updated'])}")
+    if res.get("settings_updated"):
+        print(f"Synced settings: {', '.join(res['settings_updated'])}")
     if res["status"] == "in_sync":
         print("All SYSTEM sources are already up to date!")
 

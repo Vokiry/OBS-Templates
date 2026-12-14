@@ -327,7 +327,10 @@ async def test_media_settings_are_applied_live(aiohttp_client, tmp_path):
     assert tracker.is_running is True
     assert coordinator.auto_pause_enabled is True
     media_config = await (await client.get("/api/media/config")).json()
-    assert media_config == {"youtubeDomain": "youtube.com", "configured": True}
+    assert media_config["youtubeDomain"] == "youtube.com"
+    assert media_config["configured"] is True
+    assert media_config["playbackMode"] == "auto"
+    assert "ytDlpAvailable" in media_config
     await service.stop()
 
 

@@ -9,7 +9,15 @@ def make_uuid(key: str) -> str:
     return str(uuid.uuid5(uuid.NAMESPACE_DNS, f"SYSTEM:{key}"))
 
 
-def make_browser_source(name: str, path: str, query: str = "") -> dict:
+def make_browser_source(
+    name: str,
+    path: str,
+    query: str = "",
+    width: int = 1920,
+    height: int = 1080,
+    fps: int = 60,
+    shutdown: bool = False,
+) -> dict:
     url = f"{BASE_URL}/src/overlays/{path}"
     if query:
         url += f"?{query}"
@@ -21,12 +29,12 @@ def make_browser_source(name: str, path: str, query: str = "") -> dict:
         "versioned_id": "browser_source",
         "settings": {
             "url": url,
-            "width": 1920,
-            "height": 1080,
-            "fps": 60,
+            "width": width,
+            "height": height,
+            "fps": fps,
             "reroute_audio": False,
             "restart_when_active": True,
-            "shutdown": False,
+            "shutdown": shutdown,
         },
         "mixers": 255,
         "sync": 0,
@@ -49,14 +57,34 @@ def make_browser_source(name: str, path: str, query: str = "") -> dict:
     }
 
 
+def pos_to_obs_rel(x: float, y: float, canvas_w: float = 1920.0, canvas_h: float = 1080.0) -> dict[str, float]:
+    """Convert pixel coordinates to OBS 30+ normalized pos_rel coordinates."""
+    half_h = canvas_h / 2.0
+    return {
+        "x": (float(x) - (canvas_w / 2.0)) / half_h,
+        "y": (float(y) - half_h) / half_h,
+    }
+
+
 def make_scene(name: str, scene_sources: list) -> dict:
     scene_uuid = make_uuid(f"scene:{name}")
     items = []
     for idx, item in enumerate(scene_sources):
+        pos = (0.0, 0.0)
+        visible = True
         if isinstance(item, tuple):
-            s, visible = item
+            s = item[0]
+            if len(item) == 2:
+                if isinstance(item[1], tuple):
+                    pos = item[1]
+                else:
+                    visible = bool(item[1])
+            elif len(item) >= 3:
+                pos = item[1]
+                visible = bool(item[2])
         else:
-            s, visible = item, True
+            s = item
+        px, py = float(pos[0]), float(pos[1])
         items.append(
             {
                 "name": s["name"],
@@ -64,8 +92,10 @@ def make_scene(name: str, scene_sources: list) -> dict:
                 "visible": visible,
                 "locked": True,
                 "rot": 0.0,
-                "pos": {"x": 0.0, "y": 0.0},
+                "pos": {"x": px, "y": py},
+                "pos_rel": pos_to_obs_rel(px, py),
                 "scale": {"x": 1.0, "y": 1.0},
+                "scale_rel": {"x": 1.0, "y": 1.0},
                 "scale_filter": "disable",
                 "blend_method": "default",
                 "blend_type": "normal",
@@ -97,59 +127,140 @@ def make_scene(name: str, scene_sources: list) -> dict:
 
 
 def build_collection() -> dict:
-    # 1. Define atomic browser sources
-    bg = make_browser_source("SYSTEM: Background", "background.html")
-    alerts = make_browser_source("SYSTEM: Alerts", "alerts.html", "pos=top-center")
-    pulse = make_browser_source("SYSTEM: Pulse", "activity-pulse.html", "pos=top-right")
-
-    ind_starting = make_browser_source(
-        "SYSTEM: State [Starting]", "scene-indicator.html", "state=starting&pos=top-left"
+    # 1. Define atomic browser sources with compact bounding-box sizes, optimal FPS, and shutdown policies
+    bg = make_browser_source("SYSTEM: Background", "background.html", width=1920, height=1080, fps=15, shutdown=True)
+    alerts = make_browser_source(
+        "SYSTEM: Alerts", "alerts.html", "pos=top-center&fit=1", width=520, height=340, fps=60, shutdown=False
     )
-    ind_main = make_browser_source("SYSTEM: State [Main]", "scene-indicator.html", "state=main&pos=top-left")
-    ind_chatting = make_browser_source(
-        "SYSTEM: State [Chatting]", "scene-indicator.html", "state=chatting&pos=top-center"
-    )
-    ind_focus = make_browser_source(
-        "SYSTEM: State [Focus]", "scene-indicator.html", "state=focus&pos=top-left"
-    )
-    ind_brb = make_browser_source("SYSTEM: State [BRB]", "scene-indicator.html", "state=brb&pos=top-left")
-    ind_ending = make_browser_source(
-        "SYSTEM: State [Ending]", "scene-indicator.html", "state=ending&pos=top-left"
+    pulse = make_browser_source(
+        "SYSTEM: Pulse", "activity-pulse.html", "pos=top-right&fit=1", width=260, height=64, fps=15, shutdown=True
     )
 
-    chat_half = make_browser_source("SYSTEM: Chat (Starting Soon)", "chat.html", "pos=top-right&layout=half")
-    chat_main = make_browser_source("SYSTEM: Chat (Main Sidebar)", "chat.html", "pos=main-right")
-    chat_standard = make_browser_source("SYSTEM: Chat", "chat.html", "pos=bottom-right")
+    # Single unified state indicator (updates dynamically via WebSocket status events)
+    state_ind = make_browser_source(
+        "SYSTEM: State", "scene-indicator.html", "state=main&fit=1", width=340, height=52, fps=15, shutdown=False
+    )
 
-    feed_right = make_browser_source("SYSTEM: Activity Feed", "activity-feed.html", "pos=top-right")
+    chat_half = make_browser_source(
+        "SYSTEM: Chat (Starting Soon)",
+        "chat.html",
+        "layout=half&fit=1",
+        width=908,
+        height=1016,
+        fps=30,
+        shutdown=True,
+    )
+    chat_main = make_browser_source(
+        "SYSTEM: Chat (Main Sidebar)",
+        "chat.html",
+        "pos=main-right&fit=1",
+        width=416,
+        height=720,
+        fps=30,
+        shutdown=False,
+    )
+    chat_standard = make_browser_source(
+        "SYSTEM: Chat",
+        "chat.html",
+        "pos=bottom-right&fit=1",
+        width=416,
+        height=540,
+        fps=30,
+        shutdown=True,
+    )
 
-    countdown = make_browser_source("SYSTEM: Countdown", "countdown.html", "minutes=10&pos=center-left")
-    ending_card = make_browser_source("SYSTEM: Ending Card", "ending-card.html", "pos=center")
-    media_request = make_browser_source("SYSTEM: Media Request", "media-request.html", "pos=bottom-left")
-    goal = make_browser_source("SYSTEM: Goal", "goal.html", "pos=bottom-center")
-    tts = make_browser_source("SYSTEM: TTS", "tts.html")
-    now_playing = make_browser_source("SYSTEM: Now Playing", "now-playing.html", "variant=compact&pos=top-left")
+    feed_right = make_browser_source(
+        "SYSTEM: Activity Feed",
+        "activity-feed.html",
+        "pos=top-right&fit=1",
+        width=360,
+        height=260,
+        fps=15,
+        shutdown=True,
+    )
+
+    countdown = make_browser_source(
+        "SYSTEM: Countdown",
+        "countdown.html",
+        "minutes=10&pos=center&fit=1",
+        width=460,
+        height=180,
+        fps=15,
+        shutdown=True,
+    )
+    ending_card = make_browser_source(
+        "SYSTEM: Ending Card",
+        "ending-card.html",
+        "pos=center&fit=1",
+        width=720,
+        height=400,
+        fps=15,
+        shutdown=True,
+    )
+    media_request = make_browser_source(
+        "SYSTEM: Media Request",
+        "media-request.html",
+        "pos=bottom-left&fit=1",
+        width=500,
+        height=420,
+        fps=30,
+        shutdown=False,
+    )
+    goal = make_browser_source(
+        "SYSTEM: Goal",
+        "goal.html",
+        "pos=bottom-center&fit=1",
+        width=440,
+        height=124,
+        fps=20,
+        shutdown=False,
+    )
+    tts = make_browser_source(
+        "SYSTEM: TTS",
+        "tts.html",
+        "fit=1",
+        width=640,
+        height=180,
+        fps=30,
+        shutdown=False,
+    )
+    now_playing = make_browser_source(
+        "SYSTEM: Now Playing",
+        "now-playing.html",
+        "variant=compact&fit=1",
+        width=440,
+        height=124,
+        fps=30,
+        shutdown=False,
+    )
     now_playing_starting = make_browser_source(
-        "SYSTEM: Now Playing (Starting Soon)", "now-playing.html", "variant=starting-soon&pos=top-left"
+        "SYSTEM: Now Playing (Starting Soon)",
+        "now-playing.html",
+        "variant=starting-soon&fit=1",
+        width=660,
+        height=480,
+        fps=30,
+        shutdown=True,
     )
     now_playing_brb = make_browser_source(
-        "SYSTEM: Now Playing (Center)", "now-playing.html", "variant=full&pos=center"
+        "SYSTEM: Now Playing (Center)",
+        "now-playing.html",
+        "variant=full&fit=1",
+        width=540,
+        height=420,
+        fps=30,
+        shutdown=True,
     )
 
     all_browser_sources = [
         bg,
         alerts,
         pulse,
-        ind_starting,
-        ind_main,
-        ind_chatting,
-        ind_focus,
-        ind_brb,
-        ind_ending,
+        state_ind,
         chat_half,
         chat_main,
         chat_standard,
-        (feed_right),
+        feed_right,
         countdown,
         ending_card,
         media_request,
@@ -160,22 +271,76 @@ def build_collection() -> dict:
         now_playing_brb,
     ]
 
-    # 2. Build Scenes (ordered layers from bottom to top)
+    # 2. Build Scenes (ordered layers from bottom to top, with exact (x, y) coordinates on 1920x1080)
     scene_starting = make_scene(
         "SYSTEM: Starting Soon",
-        [bg, ind_starting, countdown, now_playing_starting, chat_half, alerts, media_request, goal, tts],
+        [
+            (bg, (0, 0)),
+            (state_ind, (48, 44)),
+            (countdown, (48, 112)),
+            (now_playing_starting, (48, 316)),
+            (chat_half, (980, 32)),
+            (alerts, (700, 32)),
+            (media_request, (48, 628)),
+            (goal, (740, 924)),
+            (tts, (640, 760)),
+        ],
     )
     scene_main = make_scene(
-        "SYSTEM: Main (Gameplay)", [bg, ind_main, now_playing, chat_main, alerts, media_request, goal, tts]
+        "SYSTEM: Main (Gameplay)",
+        [
+            (bg, (0, 0)),
+            (state_ind, (48, 44)),
+            (now_playing, (32, 96)),
+            (chat_main, (1472, 118)),
+            (alerts, (700, 32)),
+            (media_request, (32, 628)),
+            (goal, (740, 924)),
+            (tts, (640, 760)),
+        ],
     )
     scene_chatting = make_scene(
-        "SYSTEM: Chatting", [bg, ind_chatting, now_playing, chat_standard, alerts, media_request, goal, tts]
+        "SYSTEM: Chatting",
+        [
+            (bg, (0, 0)),
+            (state_ind, (790, 44)),
+            (now_playing, (48, 44)),
+            (chat_standard, (1472, 508)),
+            (alerts, (700, 32)),
+            (media_request, (48, 628)),
+            (goal, (740, 924)),
+            (tts, (640, 760)),
+        ],
     )
-    scene_focus = make_scene("SYSTEM: Focus", [ind_focus, alerts, tts])
+    scene_focus = make_scene(
+        "SYSTEM: Focus",
+        [
+            (state_ind, (48, 44)),
+            (alerts, (700, 32)),
+            (tts, (640, 760)),
+        ],
+    )
     scene_break = make_scene(
-        "SYSTEM: Break (BRB)", [bg, ind_brb, now_playing_brb, chat_standard, alerts, media_request, goal, tts]
+        "SYSTEM: Break (BRB)",
+        [
+            (bg, (0, 0)),
+            (state_ind, (48, 44)),
+            (now_playing_brb, (690, 330)),
+            (chat_standard, (1472, 508)),
+            (alerts, (700, 32)),
+            (media_request, (48, 628)),
+            (goal, (740, 924)),
+            (tts, (640, 760)),
+        ],
     )
-    scene_ending = make_scene("SYSTEM: Ending", [bg, ind_ending, ending_card])
+    scene_ending = make_scene(
+        "SYSTEM: Ending",
+        [
+            (bg, (0, 0)),
+            (state_ind, (48, 44)),
+            (ending_card, (600, 340)),
+        ],
+    )
 
     all_scenes = [
         scene_starting,

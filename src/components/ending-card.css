@@ -6,10 +6,18 @@
   padding: var(--space-8) var(--space-10);
   background: var(--color-surface);
   border: var(--border-width) solid var(--color-border);
+  border-top: 2px solid var(--color-accent);
   border-radius: var(--radius-panel);
   min-width: 560px;
   text-align: center;
   font-family: var(--font-interface);
+  box-sizing: border-box;
+}
+
+.overlay--fit .ending-card {
+  min-width: 0;
+  width: 100%;
+  padding: var(--space-6) var(--space-8);
 }
 
 .ending-card__status {
@@ -43,8 +51,9 @@
   align-items: center;
   padding: var(--space-3) var(--space-4);
   border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-none, 0);
+  border-radius: var(--radius-panel);
   font-family: var(--font-interface);
+  background: var(--color-surface-inset);
 }
 
 .ending-card__label {

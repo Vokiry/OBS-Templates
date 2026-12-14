@@ -85,6 +85,13 @@ blacklist = []
 [appearance]
 theme = "mocha-teal"
 
+# 7b. ЭКРАН ЗАВЕРШЕНИЯ ЭФИРА (ENDING CARD)
+[ending]
+message = "thanks for watching"
+next_stream = "fri 20:00"
+twitch = ""
+discord = ""
+
 # 8. ПЕРЕХОДЫ СЦЕН (SCENE TRANSITIONS)
 [transitions]
 enabled = true
@@ -102,6 +109,26 @@ auto_pause = true
 show_lyrics = true
 # Список игнорируемых плееров в auto-режиме:
 ignore = ["firefox"]
-# YouTube domain for media requests: "youtube-nocookie.com" (privacy, fewer Error 153) | "youtube.com" (Zapret/DPI bypass support)
+# YouTube domain for media requests (fallback iframe mode):
+# "youtube-nocookie.com" (privacy, fewer Error 153) | "youtube.com" (Zapret/DPI bypass support)
 youtube_domain = "youtube-nocookie.com"
+
+# 10. СЕТЬ И ОБХОД РЕГИОНАЛЬНЫХ БЛОКИРОВОК YOUTUBE (USERSPACE, БЕЗ ROOT)
+[network]
+# Режим транспорта для YouTube/7TV:
+# "auto"        — автовыбор (учитывает системный gnupret/zapret, встроенный TLS-Split и локальный прокси)
+# "direct"      — напрямую без прокси
+# "tls_split"   — встроенный userspace TLS ClientHello SNI-Split прокси (без прав администратора)
+# "local_proxy" — через локальный прокси (v2rayN, Hiddify, Nekoray, Clash, ByeDPI)
+transport = "auto"
+# URL локального прокси (опционально; в auto/local_proxy пустое значение включает автопоиск портов)
+# Пример: "socks5h://127.0.0.1:10808" или "http://127.0.0.1:10809"
+proxy_url = ""
+# Принудительно использовать IPv4 (устраняет таймауты YouTube/GoogleVideo на сломанном IPv6)
+force_ipv4 = true
+# Режим воспроизведения заказов YouTube в OBS:
+# "auto"   — нативный HTML5 <video> через мост (если доступен yt-dlp) с автофоллбеком на iframe
+# "relay"  — всегда нативный <video> через мост (/api/media/stream/{id})
+# "iframe" — стандартный YouTube iframe embed
+playback_mode = "auto"
 

@@ -291,3 +291,140 @@ async def test_backup_import_broadcasts_valid_sounds_schema_and_goal(aiohttp_cli
     for entry in sound_msgs[-1]["sounds"].values():
         assert isinstance(entry, dict)
         assert "file" in entry
+
+
+@pytest.mark.asyncio
+async def test_ending_card_config_broadcast_and_toml(aiohttp_client, tmp_path):
+    cfg_path = tmp_path / "config.toml"
+    cfg_path.write_text('[server]\nhost = "127.0.0.1"\nport = 8787\n', encoding="utf-8")
+
+    b = Broadcaster()
+    live_cfg = {
+        "server": {"host": "127.0.0.1", "port": 8787},
+        "twitch_chat": {"enabled": True, "channel": "my_stream"},
+    }
+    app = build_app(b, live_cfg, enable_settings=True, config_path=cfg_path)
+    # Default twitch link auto-derived from twitch_chat.channel
+    assert b.last_ending_config is not None
+    assert b.last_ending_config["twitch"] == "twitch.tv/my_stream"
+
+    client = await aiohttp_client(app)
+    res = await client.post(
+        "/api/config",
+        json={
+            "ending": {
+                "message": "see you soon",
+                "next_stream": "sat 19:00",
+                "twitch": "twitch.tv/vokiry",
+                "discord": "discord.gg/vokiry",
+            }
+        },
+        headers=_referer(client),
+    )
+    assert res.status == 200
+    assert b.last_ending_config["message"] == "see you soon"
+    assert b.last_ending_config["next_stream"] == "sat 19:00"
+    assert b.last_ending_config["discord"] == "discord.gg/vokiry"
+
+    parsed = toml_loads(cfg_path.read_text(encoding="utf-8"))
+    assert parsed["ending"]["message"] == "see you soon"
+    assert parsed["ending"]["discord"] == "discord.gg/vokiry"
+
+
+@pytest.mark.asyncio
+async def test_preview_route_only_in_settings_mode(aiohttp_client):
+    app_stream = build_app(Broadcaster(), {"server": {"host": "127.0.0.1", "port": 8787}}, enable_settings=False)
+    client_stream = await aiohttp_client(app_stream)
+    res_off = await client_stream.get("/preview", allow_redirects=False)
+    assert res_off.status == 404
+
+    app_cfg = build_app(Broadcaster(), {"server": {"host": "127.0.0.1", "port": 8787}}, enable_settings=True)
+    client_cfg = await aiohttp_client(app_cfg)
+    res_on = await client_cfg.get("/preview", allow_redirects=False)
+    assert res_on.status == 302
+    assert res_on.headers["Location"] == "/src/preview/index.html"
+
+
+def test_sync_scenes_compact_layout_migration_preserves_user_sources(tmp_path):
+    legacy = {
+        "name": "SYSTEM Broadcast Templates",
+        "sources": [
+            {
+                "name": "SYSTEM: State [Main]",
+                "id": "browser_source",
+                "uuid": "legacy-state-main",
+                "settings": {
+                    "url": "http://localhost:8787/src/overlays/scene-indicator.html?state=main&pos=top-left",
+                    "width": 1920,
+                    "height": 1080,
+                    "fps": 60,
+                    "shutdown": False,
+                },
+            },
+            {
+                "name": "SYSTEM: Goal",
+                "id": "browser_source",
+                "uuid": "legacy-goal",
+                "settings": {
+                    "url": "http://localhost:8787/src/overlays/goal.html?pos=bottom-left",
+                    "width": 1920,
+                    "height": 1080,
+                    "fps": 60,
+                    "shutdown": False,
+                },
+            },
+            {
+                "name": "DroidCam OBS",
+                "id": "droidcam_obs",
+                "uuid": "user-cam",
+                "settings": {},
+            },
+            {
+                "name": "SYSTEM: Main (Gameplay)",
+                "id": "scene",
+                "uuid": "scene-main",
+                "settings": {
+                    "id_counter": 5,
+                    "items": [
+                        {"name": "DroidCam OBS", "id": 1, "visible": True, "pos": {"x": 10.0, "y": 20.0}},
+                        {"name": "SYSTEM: State [Main]", "id": 2, "visible": False, "pos": {"x": 0.0, "y": 0.0}},
+                        {"name": "SYSTEM: Goal", "id": 3, "visible": True, "pos": {"x": 0.0, "y": 0.0}},
+                    ],
+                },
+            },
+        ],
+    }
+    target = tmp_path / "SYSTEM.json"
+    target.write_text(json.dumps(legacy), encoding="utf-8")
+
+    # 1. Default sync (compact_layout=False) MUST NOT shrink legacy 1080p Goal without ?fit=1
+    sync_scenes.sync_collection(target, dry_run=False, backup=False, compact_layout=False)
+    after_default = json.loads(target.read_text(encoding="utf-8"))
+    goal_default = next(s for s in after_default["sources"] if s["name"] == "SYSTEM: Goal")
+    assert goal_default["settings"]["width"] == 1920
+    assert goal_default["settings"]["height"] == 1080
+
+    # 2. Compact migration upgrades Goal + consolidates State [Main] -> State, preserving visibility & DroidCam
+    res = sync_scenes.sync_collection(target, dry_run=False, backup=False, compact_layout=True)
+    assert res["status"] == "updated"
+    migrated = json.loads(target.read_text(encoding="utf-8"))
+
+    names = [s["name"] for s in migrated["sources"]]
+    assert "DroidCam OBS" in names
+    assert "SYSTEM: State" in names
+    assert "SYSTEM: State [Main]" not in names
+
+    goal_compact = next(s for s in migrated["sources"] if s["name"] == "SYSTEM: Goal")
+    assert goal_compact["settings"]["width"] == 440
+    assert goal_compact["settings"]["height"] == 124
+    assert "fit=1" in goal_compact["settings"]["url"]
+
+    main_scene = next(s for s in migrated["sources"] if s["name"] == "SYSTEM: Main (Gameplay)")
+    cam_item = next(it for it in main_scene["settings"]["items"] if it["name"] == "DroidCam OBS")
+    assert cam_item["pos"] == {"x": 10.0, "y": 20.0}
+    state_item = next(it for it in main_scene["settings"]["items"] if it["name"] == "SYSTEM: State")
+    assert state_item["visible"] is False  # preserved user visibility
+    assert state_item["pos"] == {"x": 48.0, "y": 44.0}
+    assert state_item["pos_rel"]["x"] == pytest.approx((48.0 - 960.0) / 540.0)
+    assert state_item["pos_rel"]["y"] == pytest.approx((44.0 - 540.0) / 540.0)
+

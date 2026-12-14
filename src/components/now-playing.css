@@ -6,13 +6,13 @@
 .now-playing {
   display: flex;
   flex-direction: column;
-  background: var(--color-surface);
+  background: var(--color-overlay);
   border: 1px solid var(--color-border);
+  border-top: 2px solid var(--color-accent);
   color: var(--color-text);
   font-family: var(--font-interface);
   font-size: var(--text-sm);
-  padding: 14px 18px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+  padding: 12px 16px;
   box-sizing: border-box;
   width: 480px;
   min-width: 480px;
@@ -232,7 +232,8 @@
   color: var(--color-accent);
   font-weight: var(--text-weight-bold);
   opacity: 1;
-  background: rgba(148, 226, 213, 0.12);
+  background: var(--color-accent-tint);
+  border-left: 2px solid var(--color-accent);
 }
 
 .np-lyric-line.is-future {
@@ -262,8 +263,8 @@
   padding: 8px 12px;
 }
 
-.overlay--top-left .now-playing.np--compact {
-  margin-top: 44px; /* Sits cleanly beneath SYSTEM: State [Main] indicator */
+.overlay--top-left:not(.overlay--fit) .now-playing.np--compact {
+  margin-top: 44px; /* Sits cleanly beneath SYSTEM: State [Main] indicator in 1080p mode */
 }
 
 .now-playing.np--compact.np--no-cover {
@@ -307,13 +308,26 @@
   width: 640px;
   min-width: 640px;
   max-width: 640px;
-  margin-top: 175px; /* Sits cleanly beneath the Countdown timer */
+  margin-top: 175px; /* Sits cleanly beneath the Countdown timer in 1080p mode */
   margin-left: 24px;
-  padding: 18px 24px;
+  padding: 16px 22px;
   background: var(--color-overlay);
-  backdrop-filter: blur(10px);
   border: 1px solid var(--color-border);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.65);
+  border-top: 2px solid var(--color-accent);
+}
+
+.overlay--fit .now-playing.np--starting-soon {
+  margin-top: 0;
+  margin-left: 0;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.overlay--fit .now-playing {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .now-playing.np--starting-soon .np-cover-wrap {
@@ -362,5 +376,5 @@
 
 .now-playing.np--starting-soon .np-lyric-line.is-active {
   font-size: 16px;
-  background: rgba(148, 226, 213, 0.14);
+  background: var(--color-accent-tint);
 }

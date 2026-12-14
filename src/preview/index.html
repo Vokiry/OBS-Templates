@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SYSTEM // Visual Showcase & Theme Lab</title>
+  <link rel="stylesheet" href="../base/fonts.css">
+  <link rel="stylesheet" href="../tokens/tokens.css">
+  <link rel="stylesheet" href="../base/reset.css">
+  <style>
+    body {
+      background:
+        linear-gradient(rgba(var(--text-rgb), 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(var(--text-rgb), 0.03) 1px, transparent 1px),
+        var(--color-base);
+      background-size: 48px 48px;
+      color: var(--color-text);
+      font-family: var(--font-interface);
+      min-height: 100vh;
+      padding: 20px 28px 40px;
+      box-sizing: border-box;
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      margin-bottom: 20px;
+      background: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-top: 2px solid var(--color-accent);
+    }
+
+    .topbar__title {
+      font-size: var(--text-sm);
+      font-weight: var(--text-weight-bold);
+      letter-spacing: var(--letter-spacing-mono);
+      color: var(--color-accent);
+      text-transform: uppercase;
+    }
+
+    .topbar__group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .topbar__label {
+      font-size: 11px;
+      color: var(--color-muted);
+      letter-spacing: var(--letter-spacing-mono);
+      margin-right: 4px;
+    }
+
+    .btn {
+      background: var(--color-base);
+      color: var(--color-text);
+      border: 1px solid var(--color-border);
+      padding: 5px 10px;
+      font-family: var(--font-interface);
+      font-size: 11px;
+      letter-spacing: var(--letter-spacing-mono);
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+    }
+
+    .btn:hover {
+      border-color: var(--color-accent);
+      color: var(--color-accent);
+    }
+
+    .btn.is-active {
+      border-color: var(--color-accent);
+      background: var(--color-accent-tint);
+      color: var(--color-accent);
+      font-weight: 700;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
+      gap: 18px;
+      align-items: start;
+    }
+
+    .tile {
+      display: flex;
+      flex-direction: column;
+      background: var(--color-surface);
+      border: 1px solid var(--color-border);
+      padding: 10px 12px 12px;
+    }
+
+    .tile__head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      letter-spacing: var(--letter-spacing-mono);
+      color: var(--color-muted);
+      margin-bottom: 8px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--color-border-faint);
+    }
+
+    .tile__tag {
+      color: var(--color-accent);
+      font-weight: 600;
+    }
+
+    .tile__frame {
+      border: 1px dashed var(--color-border-faint);
+      background: var(--color-base);
+      width: 100%;
+      display: block;
+    }
+
+    .status-toast {
+      font-size: 11px;
+      color: var(--color-accent);
+      letter-spacing: var(--letter-spacing-mono);
+      min-height: 16px;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <div class="topbar__title">[ SYSTEM // VISUAL SHOWCASE &amp; THEME LAB ]</div>
+      <div class="status-toast" id="toast">Compact ?fit=1 live preview — zero OBS required</div>
+    </div>
+
+    <div class="topbar__group" id="theme-bar">
+      <span class="topbar__label">THEME:</span>
+      <button class="btn" data-theme="mocha-teal">mocha-teal</button>
+      <button class="btn" data-theme="mocha-harmony">mocha-harmony</button>
+      <button class="btn" data-theme="mocha-mauve">mocha-mauve</button>
+      <button class="btn" data-theme="mocha-sky">mocha-sky</button>
+      <button class="btn" data-theme="classic">classic</button>
+    </div>
+
+    <div class="topbar__group">
+      <span class="topbar__label">EVENTS:</span>
+      <button class="btn" onclick="fireEvent('donate')">donate</button>
+      <button class="btn" onclick="fireEvent('sub')">sub</button>
+      <button class="btn" onclick="fireEvent('raid')">raid</button>
+      <button class="btn" onclick="fireEvent('cheer')">cheer</button>
+      <button class="btn" onclick="fireEvent('chat')">chat roles</button>
+      <button class="btn" onclick="fireEvent('poll')">poll</button>
+      <button class="btn" onclick="fireEvent('reward')">reward</button>
+    </div>
+  </header>
+
+  <main class="grid">
+    <section class="tile">
+      <div class="tile__head"><span class="tile__tag">[ STATE + GOAL ]</span><span>340×52 &amp; 440×124 @ 15–20fps</span></div>
+      <iframe class="tile__frame" src="../overlays/scene-indicator.html?state=main&fit=1" style="height: 60px; margin-bottom: 10px;"></iframe>
+      <iframe class="tile__frame" src="../overlays/goal.html?pos=bottom-center&fit=1" style="height: 128px;"></iframe>
+    </section>
+
+    <section class="tile">
+      <div class="tile__head"><span class="tile__tag">[ ALERTS ]</span><span>520×340 @ 60fps</span></div>
+      <iframe class="tile__frame" src="../overlays/alerts.html?pos=top-center&fit=1&sfx=off" style="height: 300px;"></iframe>
+    </section>
+
+    <section class="tile">
+      <div class="tile__head"><span class="tile__tag">[ CHAT ]</span><span>416×540 @ 30fps</span></div>
+      <iframe class="tile__frame" src="../overlays/chat.html?pos=bottom-right&fit=1" style="height: 460px;"></iframe>
+    </section>
+
+    <section class="tile">
+      <div class="tile__head"><span class="tile__tag">[ NOW PLAYING ]</span><span>440×124 (compact) &amp; 540×420 (full)</span></div>
+      <iframe class="tile__frame" src="../overlays/now-playing.html?variant=compact&fit=1&ws=off" style="height: 128px; margin-bottom: 10px;"></iframe>
+      <iframe class="tile__frame" src="../overlays/now-playing.html?variant=full&fit=1&ws=off" style="height: 330px;"></iframe>
+    </section>
+
+    <section class="tile">
+      <div class="tile__head"><span class="tile__tag">[ COUNTDOWN ]</span><span>460×180 @ 15fps</span></div>
+      <iframe class="tile__frame" src="../overlays/countdown.html?minutes=10&pos=center&fit=1" style="height: 184px;"></iframe>
+    </section>
+
+    <section class="tile">
+      <div class="tile__head"><span class="tile__tag">[ ENDING CARD ]</span><span>720×400 @ 15fps</span></div>
+      <iframe class="tile__frame" src="../overlays/ending-card.html?pos=center&fit=1" style="height: 340px;"></iframe>
+    </section>
+  </main>
+
+  <script src="../components/api-client.js"></script>
+  <script>
+    (() => {
+      const toast = document.getElementById('toast');
+      const frames = () => Array.from(document.querySelectorAll('iframe'));
+
+      function setStatus(msg) {
+        if (toast) toast.textContent = msg;
+      }
+
+      function applyThemeLocal(theme) {
+        document.documentElement.dataset.theme = theme;
+        document.querySelectorAll('#theme-bar .btn').forEach(b => {
+          b.classList.toggle('is-active', b.dataset.theme === theme);
+        });
+        frames().forEach(f => {
+          try {
+            if (f.contentWindow && typeof f.contentWindow.systemApplyTheme === 'function') {
+              f.contentWindow.systemApplyTheme(theme);
+            }
+          } catch (e) {}
+        });
+      }
+
+      async function postNotify(payload) {
+        const res = await SystemAPI.fetch('/notify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+      }
+
+      document.querySelectorAll('#theme-bar .btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const theme = btn.dataset.theme;
+          applyThemeLocal(theme);
+          try {
+            await postNotify({ type: 'theme_update', theme });
+            setStatus(`[ THEME BROADCAST -> ${theme} ]`);
+          } catch (e) {
+            setStatus(`[ LOCAL PREVIEW -> ${theme} ]`);
+          }
+        });
+      });
+
+      window.fireEvent = async function(kind) {
+        const payloads = {
+          donate: { type: 'alert', kind: 'donate', title: 'NEW DONATION', user: 'Alex', amount: '500 ₽', body: 'Alex · 500 ₽', message: 'Чистейший TUI дизайн!', isTest: true },
+          sub: { type: 'alert', kind: 'sub', title: 'NEW SUB', body: 'alice · tier 1', isTest: true },
+          raid: { type: 'alert', kind: 'raid', title: 'RAID', body: 'carol · 42 viewers', isTest: true },
+          cheer: { type: 'alert', kind: 'cheer', title: 'CHEER', body: 'erin · 500 bits', isTest: true },
+          poll: { type: 'poll', action: 'begin', id: 'preview-poll', title: 'Какая тема лучше?', choices: [{ id: '1', title: 'Mocha Harmony', votes: 18, percent: 60 }, { id: '2', title: 'Mocha Teal', votes: 12, percent: 40 }], totalVotes: 30, status: 'active' },
+          reward: { type: 'chat', subtype: 'reward', user: 'Viewer', rewardTitle: 'Hydrate', rewardCost: 500, text: 'Не забудь попить воды!' },
+        };
+        try {
+          if (kind === 'chat') {
+            await postNotify({ type: 'chat', subtype: 'message', user: 'Streamer', text: 'Всем привет в чате! RainTime', color: '#f38ba8', badges: [{ set: 'broadcaster', version: '1' }] });
+            await postNotify({ type: 'chat', subtype: 'message', user: 'ModGuy', text: 'Проверяем ролевые маркеры', color: '#94e2d5', badges: [{ set: 'moderator', version: '1' }] });
+            await postNotify({ type: 'chat', subtype: 'message', user: 'VipStar', text: 'Выглядит мега-чисто', color: '#cba6f7', badges: [{ set: 'vip', version: '1' }] });
+            await postNotify({ type: 'chat', subtype: 'message', user: 'SubViewer', text: 'Ноль нагрузки на CPU!', color: '#89dceb', badges: [{ set: 'subscriber', version: '6' }] });
+          } else if (payloads[kind]) {
+            await postNotify(payloads[kind]);
+          }
+          setStatus(`[ SENT TEST: ${kind.toUpperCase()} ]`);
+        } catch (e) {
+          setStatus(`[ ERROR: ${e.message} ]`);
+        }
+      };
+
+      // Sync initial active theme from /health
+      SystemAPI.fetch('/health')
+        .then(r => r.ok ? r.json() : null)
+        .then(data => {
+          const initial = (data && data.theme) || localStorage.getItem('system_theme') || 'mocha-teal';
+          applyThemeLocal(initial);
+        })
+        .catch(() => {
+          applyThemeLocal(localStorage.getItem('system_theme') || 'mocha-teal');
+        });
+    })();
+  </script>
+</body>
+</html>

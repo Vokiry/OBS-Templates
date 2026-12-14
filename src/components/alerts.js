@@ -104,7 +104,7 @@ class AlertQueue {
     const audios = [];
 
     const el = document.createElement('div');
-    el.className = 'alert';
+    el.className = `alert alert--${kind}`;
     if (kind === 'donate') {
       el.classList.add('alert--donation');
     }

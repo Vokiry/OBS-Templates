@@ -7,6 +7,7 @@ $ShowSettings = ($args -contains "--settings") -or ($args -contains "-settings")
 $ResetScenes = ($args -contains "--reset-scenes") -or ($args -contains "-reset-scenes")
 $LaunchObs = ($args -contains "--obs") -or ($args -contains "-obs")
 $OpenBrowser = ($args -contains "--open-browser") -or ($args -contains "-open-browser")
+$UpdateDeps = ($args -contains "--update-deps") -or ($args -contains "-update-deps")
 
 Write-Host "==================================================" -ForegroundColor Cyan
 Write-Host "    SYSTEM — OBS Broadcast Templates Launcher     " -ForegroundColor Cyan
@@ -27,13 +28,29 @@ if (Test-Path $PortablePython) {
                      exit 1
                  }
 
-    # 2. Check virtualenv
+    # 2. Check virtualenv and auto-sync dependencies
     $VenvPython = Join-Path $ScriptDir "bridge\.venv\Scripts\python.exe"
+    $VenvPip = Join-Path $ScriptDir "bridge\.venv\Scripts\pip.exe"
+    $VenvNew = $false
     if (-not (Test-Path $VenvPython)) {
         Write-Host "[*] Initializing virtual environment in bridge\.venv..." -ForegroundColor Yellow
         & $PythonCmd -m venv "bridge\.venv"
-        & (Join-Path $ScriptDir "bridge\.venv\Scripts\pip.exe") install --upgrade pip
-        & (Join-Path $ScriptDir "bridge\.venv\Scripts\pip.exe") install -r "bridge\requirements.txt"
+        & $VenvPip install --upgrade pip
+        $VenvNew = $true
+    }
+    $ReqFile = Join-Path $ScriptDir "bridge\requirements.txt"
+    $StampFile = Join-Path $ScriptDir "bridge\.venv\.requirements.sha256"
+    $ReqHash = (Get-FileHash $ReqFile -Algorithm SHA256).Hash.ToLower()
+    $InstalledHash = if (Test-Path $StampFile) { (Get-Content $StampFile -Raw).Trim().ToLower() } else { "" }
+    if ($VenvNew -or $UpdateDeps -or ($ReqHash -ne $InstalledHash)) {
+        Write-Host "[*] Syncing Python dependencies from bridge\requirements.txt..." -ForegroundColor Yellow
+        if ($UpdateDeps) {
+            & $VenvPip install --upgrade -r $ReqFile
+        } else {
+            & $VenvPip install -r $ReqFile
+        }
+        Set-Content -Path $StampFile -Value $ReqHash -NoNewline
+        Write-Host "    [✓] Dependencies are up to date." -ForegroundColor Green
     }
 }
 

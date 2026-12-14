@@ -23,8 +23,16 @@
 - [x] Кросс-платформенный трекер локального плеера (`now-playing.html`, MPRIS / SMTC), синхронизированная караоке-лирика (`LRCLIB` + `.lrc`) и `MediaCoordinator`
 - [x] Переходы между сценами: генератор масок OBS Stinger Track Matte (`tools/generate_mattes.py` → `doom-melt.mp4`, `datamosh.mp4`, `scanline.mp4`)
 - [x] Бэкап/восстановление конфигурации и System Doctor (`/api/doctor`, `/api/backup/*`)
-- [ ] Визуальный тест и полировка на реальном эфире
-- [ ] Чат-бот и расширяемая система наград за баллы канала (следующий этап)
+- [x] Полировка TUI-визуала (`system24` v2): 100% RGB-токенизация тем, ролевые маркеры чата, цветовые роли алертов, динамическая `Ending Card` (`[ending]`), витрина `/preview`
+- [x] Оптимизация CPU/RAM для OBS: компактные bounding-box размеры (`?fit=1`), единый `SYSTEM: State`, дифференцированный FPS (`15–60`), `shutdown: true` на эксклюзивных сценах, остановка холостого `rAF`, отказ от CPU-блюра, флаг `sync_scenes.py --compact-layout`
+- [ ] Визуальный тест на реальном эфире
+- [ ] Чат-бот и расширяемая система наград за баллы канала (следующий этап: Event Bus, `TwitchService` + Helix `send_chat_message`, `RewardRouter`, `bridge/data/`)
+
+## На полях (пост-релизный личный тюнинг OBS — вне обязательных зависимостей репо)
+
+- **`obs-move-transition`** (AUR) — плавные GPU-перелёты камеры и чата между `Main`, `Chatting` и `Focus`.
+- **`obs-composite-blur`** (AUR) — аппаратный Dual Kawase blur на GPU (RTX 5070, ~0.1% GPU) как опциональный фильтр под чат/вебку.
+- **Пререндеренные бесшовные MP4-фоны (NVDEC, 0% CPU)** для `Starting Soon / BRB / Ending` под основную тему.
 
 ## Отмененные / скорректированные решения
 

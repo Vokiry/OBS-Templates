@@ -32,6 +32,49 @@ def extract_youtube_id(text: str) -> str | None:
     return match.group(1) if match else None
 
 
+_PLACEHOLDER_DONORS = {
+    "",
+    "viewer",
+    "anonymous",
+    "заказ трека",
+    "добавление трека в очередь",
+}
+
+
+def is_placeholder_donor(name: str | None) -> bool:
+    return str(name or "").strip().lower() in _PLACEHOLDER_DONORS
+
+
+def extract_real_donor(data: dict) -> str:
+    """Extract a real donor nickname from DonateX payloads, ignoring service placeholders."""
+    if not isinstance(data, dict):
+        return ""
+    candidates = [
+        data.get("donor"),
+        data.get("username"),
+        data.get("userName"),
+        data.get("senderName"),
+        data.get("donorName"),
+        data.get("author"),
+        data.get("name"),
+    ]
+    nested = data.get("donation")
+    if isinstance(nested, dict):
+        candidates.extend(
+            [
+                nested.get("username"),
+                nested.get("userName"),
+                nested.get("donor"),
+                nested.get("name"),
+            ]
+        )
+    for raw in candidates:
+        cleaned = str(raw or "").strip()
+        if cleaned and not is_placeholder_donor(cleaned):
+            return cleaned
+    return ""
+
+
 class DonateXAdapter:
     def __init__(self, token: str, broadcast):
         self.token = token.strip()
@@ -39,10 +82,41 @@ class DonateXAdapter:
         self.widget_id = None
         self.music_ws = None
         self.current_donation_id = None
+        self._recent_music_donations: dict[str, dict] = {}
+        self._active_music_by_yt: dict[str, str] = {}
         self.headers = {
             "Authorization": f"Bearer {self.token}",
             "X-External-Token": self.token,
         }
+
+    def _prune_recent_donations(self) -> None:
+        cutoff = time.monotonic() - 900.0
+        for k, entry in list(self._recent_music_donations.items()):
+            if entry.get("ts", 0.0) < cutoff:
+                self._recent_music_donations.pop(k, None)
+
+    def _remember_music_donation(
+        self, youtube_id: str, user: str, amount: str, message: str, donation_id: str | None = None
+    ) -> None:
+        self._prune_recent_donations()
+        if is_placeholder_donor(user):
+            return
+        entry = {
+            "user": user,
+            "amount": amount,
+            "message": message,
+            "donationId": donation_id or "",
+            "ts": time.monotonic(),
+        }
+        self._recent_music_donations[f"yt:{youtube_id}"] = entry
+        if donation_id:
+            self._recent_music_donations[f"id:{donation_id}"] = entry
+
+    def _lookup_music_donation(self, youtube_id: str, donation_id: str | None = None) -> dict | None:
+        self._prune_recent_donations()
+        if donation_id and f"id:{donation_id}" in self._recent_music_donations:
+            return self._recent_music_donations[f"id:{donation_id}"]
+        return self._recent_music_donations.get(f"yt:{youtube_id}")
 
     async def fetch_music_widget_id(self) -> str | None:
         try:
@@ -55,15 +129,19 @@ class DonateXAdapter:
                         if data.get("hasTrack") and data.get("musicLink"):
                             yt_id = extract_youtube_id(data["musicLink"])
                             if yt_id:
+                                donor = extract_real_donor(data)
+                                cached = self._lookup_music_donation(yt_id, self.current_donation_id)
+                                if not donor and cached:
+                                    donor = cached.get("user", "")
                                 log.info("donatex: queue has active track on startup: %s", data["musicLink"])
                                 await self.broadcast(
                                     {
                                         "type": "media_request",
-                                        "user": "",
-                                        "amount": "",
-                                        "message": "",
+                                        "user": donor or "viewer",
+                                        "amount": (cached or {}).get("amount", ""),
+                                        "message": (cached or {}).get("message", ""),
                                         "youtubeId": yt_id,
-                                        "title": "YouTube Track",
+                                        "title": data.get("title") or "YouTube Track",
                                         "source": "donatex",
                                         "donationId": self.current_donation_id,
                                     }
@@ -356,6 +434,26 @@ class DonateXAdapter:
             log.info("donatex: %s from %s (%s)", target, user, amount_str)
             await self.broadcast(payload)
 
+            donation_id = str(data.get("donationId") or data.get("id") or "").strip() or None
+            if youtube_id:
+                self._remember_music_donation(youtube_id, user, amount_str, message, donation_id=donation_id)
+                # If ReceiveNewSong already arrived for this video before DonationCreated, enrich it now
+                existing_did = self._active_music_by_yt.get(youtube_id)
+                if music_link and existing_did and not is_placeholder_donor(user):
+                    await self.broadcast(
+                        {
+                            "type": "media_request",
+                            "user": user,
+                            "amount": amount_str,
+                            "message": message,
+                            "youtubeId": youtube_id,
+                            "source": "donatex",
+                            "donationId": existing_did,
+                            "requestId": existing_did,
+                            "isEnrichment": True,
+                        }
+                    )
+
             if not music_link and youtube_id:
                 log.info("donatex: ad-hoc YouTube link in donation message: %s", youtube_id)
                 await self.broadcast(
@@ -379,30 +477,59 @@ class DonateXAdapter:
         data = args[0] if (args and isinstance(args[0], dict)) else {}
 
         if target == "ReceiveNewSong":
-            donor = data.get("donor") or data.get("username") or "viewer"
             link = data.get("link") or data.get("musicLink") or ""
             title = data.get("title") or "YouTube Track"
             yt_id = data.get("videoId") or extract_youtube_id(link)
             self.current_donation_id = data.get("donationId") or data.get("id")
 
+            donor = extract_real_donor(data)
+            amount_str = str(data.get("amount") or "").strip()
+            message_str = str(data.get("message") or "").strip()
+
             if yt_id:
+                cached = self._lookup_music_donation(yt_id, self.current_donation_id)
+                if cached:
+                    if not donor:
+                        donor = cached.get("user", "")
+                    if not amount_str:
+                        amount_str = cached.get("amount", "")
+                    if not message_str:
+                        message_str = cached.get("message", "")
+
+                if not donor:
+                    try:
+                        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=2)) as session:
+                            async with session.get(MUSIC_CURRENT_API, headers=self.headers) as resp:
+                                if resp.status == 200:
+                                    cur = await resp.json()
+                                    donor = extract_real_donor(cur)
+                    except Exception:
+                        pass
+
+                if self.current_donation_id:
+                    self._active_music_by_yt[yt_id] = str(self.current_donation_id)
+
                 log.info(
-                    "donatex: ReceiveNewSong: %s (%s) [donationId: %s]",
+                    "donatex: ReceiveNewSong: %s (%s) by %s [donationId: %s]",
                     title,
                     yt_id,
+                    donor or "viewer",
                     self.current_donation_id,
                 )
-                await self.broadcast(
-                    {
-                        "type": "media_request",
-                        "user": donor,
-                        "title": title,
-                        "youtubeId": yt_id,
-                        "link": link,
-                        "source": "donatex",
-                        "donationId": self.current_donation_id,
-                    }
-                )
+                req_payload = {
+                    "type": "media_request",
+                    "user": donor or "viewer",
+                    "title": title,
+                    "youtubeId": yt_id,
+                    "link": link,
+                    "source": "donatex",
+                    "donationId": self.current_donation_id,
+                }
+                if amount_str:
+                    req_payload["amount"] = amount_str
+                if message_str:
+                    req_payload["message"] = message_str
+                await self.broadcast(req_payload)
 
         elif target in ("SongSkipped", "SkipSong", "PlayNextSong"):
             log.info("donatex: music skipped by server dashboard (%s)", target)

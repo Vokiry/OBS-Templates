@@ -1,7 +1,8 @@
 (() => {
-  // 1. Positioning logic based on ?pos= URL parameter
+  // 1. Positioning logic based on ?pos= and compact ?fit=1 URL parameters
   const params = new URLSearchParams(location.search);
   const pos = params.get('pos');
+  const fit = params.get('fit') === '1' || params.get('fit') === 'true';
   const cleanPos = pos ? pos.trim().replace(/[^a-z0-9_-]/gi, '') : '';
   const overlay = document.querySelector('.overlay');
   if (overlay) {
@@ -10,6 +11,11 @@
       overlay.classList.add('overlay--' + cleanPos);
     } else if (!overlay.className.includes('overlay--')) {
       overlay.classList.add('overlay--top-left');
+    }
+    if (fit) {
+      overlay.classList.add('overlay--fit');
+      document.documentElement.classList.add('is-fit');
+      if (document.body) document.body.classList.add('is-fit');
     }
   }
 
@@ -115,8 +121,10 @@
   window.addEventListener('pageshow', triggerWakeup);
   window.addEventListener('focus', triggerWakeup);
 
-  // Keep-alive pulse (1 tick every 1.5s) prevents Chromium OSR from deep-sleeping
-  setInterval(touchCompositor, 1500);
+  // Keep-alive pulse (1 tick every 2.5s when visible) prevents Chromium OSR from deep-sleeping
+  setInterval(() => {
+    if (!document.hidden) touchCompositor();
+  }, 2500);
 
   // Initial wake-up on load
   if (document.readyState === 'loading') {

@@ -76,6 +76,7 @@
         <div class="doctor-badge" id="doc-sounds">● Звуковой тракт: 8 файлов</div>
         <div class="doctor-badge" id="doc-tts">● Озвучка TTS: Проверка...</div>
         <div class="doctor-badge" id="doc-media">● Медиаплеер: Проверка...</div>
+        <div class="doctor-badge" id="doc-network">● YouTube Relay: Проверка...</div>
       </div>
     </section>
 
@@ -125,6 +126,27 @@
             </div>
           </div>
         </div>
+      </div>
+      <div class="form-grid" style="margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--color-border-faint);">
+        <div class="form-group">
+          <label class="form-label" for="ending-message">Ending Card — Заголовок</label>
+          <input type="text" id="ending-message" class="form-input" placeholder="thanks for watching">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="ending-next">Следующий стрим</label>
+          <input type="text" id="ending-next" class="form-input" placeholder="fri 20:00 (пусто — скрыть)">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="ending-twitch">Ссылка Twitch</label>
+          <input type="text" id="ending-twitch" class="form-input" placeholder="twitch.tv/your_channel">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="ending-discord">Ссылка Discord / Telegram</label>
+          <input type="text" id="ending-discord" class="form-input" placeholder="discord.gg/your_server">
+        </div>
+      </div>
+      <div style="margin-top: 10px; display: flex; justify-content: flex-end;">
+        <a href="/preview" target="_blank" class="btn-secondary" style="text-decoration: none;">[ ВИТРИНА ОВЕРЛЕЕВ (/preview) ]</a>
       </div>
     </section>
 
@@ -598,6 +620,63 @@
           <button type="button" class="btn-action" style="flex: 1; min-width: 160px; font-size: 11px;" onclick="copyMediaOverlayUrl('starting-soon')">[ ⎘ STARTING SOON: ТРЕК + КАРАОКЕ ]</button>
         </div>
         <span class="form-hint">Нажмите кнопку, чтобы скопировать готовый URL источника браузера для вашей сцены OBS</span>
+      </div>
+    </section>
+
+    <!-- Module 11: YouTube DPI Bypass & Stream Relay -->
+    <section class="settings-card">
+      <div class="settings-card__header">
+        <span class="settings-card__label">[ 11 // YOUTUBE И ОБХОД БЛОКИРОВОК (USERSPACE) ]</span>
+        <span id="network-dpi-tag" style="font-size: 10px; color: var(--color-muted); letter-spacing: var(--letter-spacing-mono);">● READY</span>
+      </div>
+      <span class="form-hint">Воспроизведение заказов YouTube в OBS через встроенный HTML5-релей моста (<code>yt-dlp</code>) с userspace TLS-Split и поддержкой локальных прокси — без прав администратора.</span>
+
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label" for="network-playback-mode">Режим плеера YouTube</label>
+          <select id="network-playback-mode" class="form-select">
+            <option value="auto">Auto — нативный HTML5 &lt;video&gt; через мост + фоллбек на iframe ★</option>
+            <option value="relay">Relay — всегда нативный HTML5 &lt;video&gt; (обход Error 101/150/153)</option>
+            <option value="iframe">Iframe — классический YouTube embed без релея</option>
+          </select>
+          <span class="form-hint">В режиме Auto/Relay видеопоток идёт через выбранный транспорт моста</span>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="network-transport">Сетевой транспорт</label>
+          <select id="network-transport" class="form-select">
+            <option value="auto">Auto — автовыбор (gnupret → TLS-Split → локальный прокси) ★</option>
+            <option value="tls_split">TLS-Split — встроенный userspace SNI-Split прокси</option>
+            <option value="local_proxy">Local Proxy — локальный прокси (Hiddify / Nekoray / ByeDPI)</option>
+            <option value="direct">Direct — прямое соединение без прокси</option>
+          </select>
+          <span class="form-hint">Применяется к YouTube и 7TV; Twitch и локальные сервисы идут напрямую</span>
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label" for="network-proxy-url">URL локального прокси (опционально)</label>
+          <input type="text" id="network-proxy-url" class="form-input" placeholder="socks5h://127.0.0.1:10808 или http://127.0.0.1:10809">
+          <span class="form-hint" id="network-proxy-hint">Оставьте пустым для автопоиска портов v2rayN / Hiddify / Nekoray / Clash / ByeDPI</span>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Принудительный IPv4</label>
+          <div style="margin-top: 6px;">
+            <label style="display: flex; gap: 8px; align-items: center; cursor: pointer; font-size: 13px;">
+              <input type="checkbox" id="network-force-ipv4" checked>
+              <span>Использовать только IPv4 для YouTube / GoogleVideo</span>
+            </label>
+          </div>
+          <span class="form-hint">Устраняет зависания на провайдерах со сломанным IPv6</span>
+        </div>
+      </div>
+
+      <div class="form-grid form-grid--full" style="margin-top: 8px;">
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button type="button" class="btn-action" id="btn-yt-diagnose" style="flex: 1; min-width: 180px;" onclick="runYouTubeDiagnostic()">[ ПРОВЕРИТЬ YOUTUBE (3-TIER) ]</button>
+          <button type="button" class="btn-action" style="flex: 1; min-width: 180px;" onclick="detectLocalProxiesUI()">[ НАЙТИ ЛОКАЛЬНЫЕ ПРОКСИ ]</button>
+        </div>
+        <div id="network-diag-output" style="margin-top: 8px; font-size: 12px; color: var(--color-muted); display: none; padding: 10px; border: 1px dashed var(--color-border); background: var(--color-surface);"></div>
       </div>
     </section>
 

@@ -26,6 +26,10 @@ async def panels_redirect(request: web.Request):
     redirect_with_query(request, "/src/panels/index.html")
 
 
+async def preview_redirect(request: web.Request):
+    redirect_with_query(request, "/src/preview/index.html")
+
+
 def register_static_routes(app: web.Application, src_dir: Path, enable_settings: bool) -> None:
     """Register top-level browser redirects and static directory mount."""
     app.router.add_get("/", root_redirect)
@@ -33,6 +37,7 @@ def register_static_routes(app: web.Application, src_dir: Path, enable_settings:
     app.router.add_get("/panels", panels_redirect)
     if enable_settings:
         app.router.add_get("/settings", settings_redirect)
+        app.router.add_get("/preview", preview_redirect)
 
     if src_dir.exists():
         app.router.add_static("/src", path=str(src_dir))

@@ -16,12 +16,14 @@ from server.routes.media_routes import register_media_routes
 from server.routes.static_routes import register_static_routes
 from server.routes.system_routes import register_system_routes
 from services.media_service import MediaService
+from services.network_service import NetworkService
 
 log = logging.getLogger("bridge.server.app")
 
 
 MEDIA_SERVICE_KEY = web.AppKey("media_service", object)
 MEDIA_COORDINATOR_KEY = web.AppKey("media_coordinator", object)
+NETWORK_SERVICE_KEY = web.AppKey("network_service", object)
 
 
 def build_app(
@@ -32,6 +34,7 @@ def build_app(
     config_path: Path | None = None,
     media_service: MediaService | None = None,
     media_coordinator: MediaCoordinator | None = None,
+    network_service: NetworkService | None = None,
 ) -> web.Application:
     """Build and configure the aiohttp web application."""
     project_root = Path(__file__).parent.parent.parent
@@ -39,11 +42,12 @@ def build_app(
     target_config_path = config_path or (project_root / "bridge" / "config.toml")
     target_backup_path = target_config_path.with_name(f"{target_config_path.name}.bak")
 
-    # Initialize Media Service & Media Coordinator
+    # Initialize Media Service, Media Coordinator & Network Service
     media_srv = media_service or MediaService(broadcaster, config)
     media_coord = media_coordinator or MediaCoordinator(
         media_srv, broadcaster, auto_pause=bool(config.get("media", {}).get("auto_pause", True))
     )
+    net_srv = network_service or NetworkService(config)
     broadcaster.media_coordinator = media_coord
 
     # 1. Pre-cache sound catalog
@@ -74,9 +78,10 @@ def build_app(
     tts_cfg = dict(config.get("tts", {}))
     broadcaster.init_tts(tts_cfg)
 
-    # 5. Initialize Appearance & Theme
+    # 5. Initialize Appearance, Theme & Ending Card
     if "appearance" in config:
         broadcaster.init_appearance(config["appearance"])
+    broadcaster.init_ending(config.get("ending"), tc_cfg_init.get("channel", ""))
 
     adapter_states = {
         name: bool(config.get(name, {}).get("enabled"))
@@ -105,6 +110,7 @@ def build_app(
         enable_settings=enable_settings,
         media_service=media_srv,
         media_coordinator=media_coord,
+        network_service=net_srv,
     )
     register_config_routes(
         app=app,
@@ -118,6 +124,7 @@ def build_app(
         enable_settings=enable_settings,
         media_service=media_srv,
         media_coordinator=media_coord,
+        network_service=net_srv,
     )
     register_media_routes(
         app=app,
@@ -125,10 +132,17 @@ def build_app(
         config=config,
         media_service=media_srv,
         media_coordinator=media_coord,
+        network_service=net_srv,
     )
     register_auth_routes(app, config, enable_settings)
 
     app[MEDIA_SERVICE_KEY] = media_srv
     app[MEDIA_COORDINATOR_KEY] = media_coord
+    app[NETWORK_SERVICE_KEY] = net_srv
+
+    async def _cleanup_network(_app: web.Application) -> None:
+        await net_srv.stop()
+
+    app.on_cleanup.append(_cleanup_network)
 
     return app

@@ -22,6 +22,7 @@ PROTECTED_PATHS = {
     "/api/donations/skip",
     "/api/tts/stop",
     "/api/backup/import",
+    "/api/network/diagnose",
 }
 
 SENSITIVE_GET_PATHS = {
@@ -30,6 +31,7 @@ SENSITIVE_GET_PATHS = {
     "/api/doctor",
     "/api/system/doctor",
     "/api/da/auth-url",
+    "/api/network/proxies",
 }
 
 
@@ -118,7 +120,8 @@ async def auth_middleware(request, handler):
 async def no_cache_middleware(request, handler):
     """Ensure dynamic responses are never cached by browser or proxies."""
     response = await handler(request)
-    response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
-    response.headers["Pragma"] = "no-cache"
-    response.headers["Expires"] = "0"
+    if not getattr(response, "prepared", False):
+        response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
     return response

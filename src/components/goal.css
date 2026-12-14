@@ -1,19 +1,25 @@
 /* SYSTEM Broadcast Templates — Donation Goal Widget (system24 TUI style) */
 
 .goal {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 6px;
   width: 420px;
   max-width: 100%;
-  padding: 10px 14px;
+  padding: 12px 14px 10px;
   background: var(--color-overlay);
   border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-none, 0);
+  border-top: 2px solid var(--color-accent);
+  border-radius: var(--radius-panel);
   font-family: var(--font-interface);
   color: var(--color-text);
   box-sizing: border-box;
   transition: border-color var(--border-hover-transition);
+}
+
+.overlay--fit .goal {
+  width: 100%;
 }
 
 .goal:hover {

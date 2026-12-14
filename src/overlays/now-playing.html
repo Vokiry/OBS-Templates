@@ -256,33 +256,58 @@
         }
       }
 
-      // Smooth 60fps ticker loop using performance.now() (skips redundant DOM mutations)
+      // Demand-driven ticker loop: runs ONLY while actively playing (0% CPU when paused/stopped)
       let lastBarText = '';
       let lastTimeText = '';
-      function animationTick() {
-        if (state.available && state.status !== 'Stopped') {
-          const now = performance.now();
-          const elapsed = (state.status === 'Playing') ? (now - lastPacketTime) : 0;
-          const currentPosMs = Math.max(0, state.position_ms + elapsed);
+      let rafId = null;
 
-          const nextBar = renderAsciiBar(currentPosMs, state.duration_ms);
-          if (nextBar !== lastBarText) {
-            lastBarText = nextBar;
-            barEl.textContent = nextBar;
-          }
-          const nextTime = state.duration_ms
-            ? `${formatTime(currentPosMs)} / ${formatTime(state.duration_ms)}`
-            : `${formatTime(currentPosMs)} / [LIVE]`;
-          if (nextTime !== lastTimeText) {
-            lastTimeText = nextTime;
-            timeEl.textContent = nextTime;
-          }
+      function renderPlaybackFrame() {
+        if (!state.available || state.status === 'Stopped') return;
+        const now = performance.now();
+        const elapsed = (state.status === 'Playing') ? (now - lastPacketTime) : 0;
+        const currentPosMs = Math.max(0, state.position_ms + elapsed);
 
-          updateLyricsScroll(currentPosMs);
+        const nextBar = renderAsciiBar(currentPosMs, state.duration_ms);
+        if (nextBar !== lastBarText) {
+          lastBarText = nextBar;
+          barEl.textContent = nextBar;
         }
-        requestAnimationFrame(animationTick);
+        const nextTime = state.duration_ms
+          ? `${formatTime(currentPosMs)} / ${formatTime(state.duration_ms)}`
+          : `${formatTime(currentPosMs)} / [LIVE]`;
+        if (nextTime !== lastTimeText) {
+          lastTimeText = nextTime;
+          timeEl.textContent = nextTime;
+        }
+
+        updateLyricsScroll(currentPosMs);
       }
-      requestAnimationFrame(animationTick);
+
+      function stopTicker() {
+        if (rafId !== null) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+      }
+
+      function animationTick() {
+        rafId = null;
+        if (state.available && state.status === 'Playing') {
+          renderPlaybackFrame();
+          rafId = requestAnimationFrame(animationTick);
+        }
+      }
+
+      function syncTicker() {
+        renderPlaybackFrame();
+        if (state.available && state.status === 'Playing') {
+          if (rafId === null) {
+            rafId = requestAnimationFrame(animationTick);
+          }
+        } else {
+          stopTicker();
+        }
+      }
 
       // Handle server updates
       function applyNowPlaying(payload) {
@@ -309,6 +334,7 @@
 
         updateCover(state.cover_url, state.has_cover);
         updateCardVisibility();
+        syncTicker();
       }
 
       function applyLyrics(payload) {
@@ -318,6 +344,7 @@
           lines: payload.lines || []
         };
         buildLyricsStreamDOM();
+        renderPlaybackFrame();
       }
 
       // Mock preview mode (?ws=off)
@@ -392,6 +419,7 @@
                   state.available = false;
                   state.status = 'Stopped';
                   updateCardVisibility();
+                  syncTicker();
                 }
               }
             }

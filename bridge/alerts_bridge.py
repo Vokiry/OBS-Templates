@@ -19,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from core.adapter_manager import AdapterManager, watch
 from core.broadcaster import Broadcaster
 from core.security import API_KEY, configure_allowed_host, set_api_key
-from server.app import MEDIA_SERVICE_KEY, build_app
+from server.app import MEDIA_SERVICE_KEY, NETWORK_SERVICE_KEY, build_app
 from services import yandex_tts
 from services.goal_service import parse_amount
 from services.sound_service import get_sounds_catalog, save_sounds_catalog
@@ -99,6 +99,11 @@ async def main() -> None:
     await site.start()
     log.info("unified server ready at ws://%s:%d/events", host, port)
 
+    # Start userspace YouTube DPI-bypass proxy if configured
+    network_service = app.get(NETWORK_SERVICE_KEY)
+    if network_service:
+        await network_service.start()
+
     # Start cross-platform media tracker if enabled
     media_service = app.get(MEDIA_SERVICE_KEY)
     if media_service and media_service.enabled:
@@ -133,6 +138,8 @@ async def main() -> None:
         log.info("shutting down...")
         if media_service:
             await media_service.stop()
+        if network_service:
+            await network_service.stop()
         await adapter_mgr.stop_all()
         # Cancel any pending broadcaster background tasks (TTS worker, delay clears, etc.)
         for t in list(broadcaster._background_tasks):

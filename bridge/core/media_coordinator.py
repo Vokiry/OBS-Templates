@@ -64,19 +64,50 @@ class MediaCoordinator:
             "track": self.media_service.last_track_state if self.media_service else None,
         })
 
+    _PLACEHOLDER_USERS = {
+        "",
+        "viewer",
+        "anonymous",
+        "заказ трека",
+        "добавление трека в очередь",
+    }
+
+    @classmethod
+    def _is_placeholder_user(cls, value: Any) -> bool:
+        return str(value or "").strip().lower() in cls._PLACEHOLDER_USERS
+
     async def handle_media_request_started(self, payload: dict) -> None:
         """Add or enrich a uniquely identified request without duplicating the FIFO."""
         request = self._with_identity(payload)
+        is_enrichment = bool(request.pop("isEnrichment", False))
         async with self._lock:
             for index, existing in enumerate(self._request_queue):
-                if existing["requestId"] == request["requestId"]:
-                    merged = {**existing, **{key: value for key, value in request.items() if value not in (None, "")}}
+                same_id = existing["requestId"] == request["requestId"]
+                same_donation = bool(
+                    request.get("donationId") and existing.get("donationId") == request.get("donationId")
+                )
+                same_yt_enrichment = is_enrichment and bool(
+                    request.get("youtubeId") and existing.get("youtubeId") == request.get("youtubeId")
+                )
+                if same_id or same_donation or same_yt_enrichment:
+                    merged = dict(existing)
+                    for key, value in request.items():
+                        if value in (None, ""):
+                            continue
+                        if key == "user" and self._is_placeholder_user(value) and not self._is_placeholder_user(existing.get("user")):
+                            continue
+                        if key == "title" and value == "YouTube Track" and existing.get("title") and existing.get("title") != "YouTube Track":
+                            continue
+                        merged[key] = value
                     merged["requestId"] = existing["requestId"]
                     if existing.get("donationId"):
                         merged["donationId"] = existing["donationId"]
                     self._request_queue[index] = merged
                     await self._broadcast_request_locked()
                     return
+
+            if is_enrichment:
+                return
 
             self._request_queue.append(request)
             self.request_queue_len = len(self._request_queue)

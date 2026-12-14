@@ -31,6 +31,7 @@ def register_config_routes(
     enable_settings: bool,
     media_service=None,
     media_coordinator=None,
+    network_service=None,
 ) -> None:
     """Register /api/config (GET/POST) and /api/sounds/upload endpoints."""
 
@@ -76,7 +77,7 @@ def register_config_routes(
             return web.json_response({"error": "object expected"}, status=400)
         section_names = (
             "server", "twitch", "twitch_chat", "donationalerts", "donatex", "goal",
-            "tts", "appearance", "transitions", "media",
+            "tts", "appearance", "ending", "transitions", "media", "network",
         )
         if any(name in payload and not isinstance(payload[name], dict) for name in section_names):
             return web.json_response({"error": "configuration sections must be objects"}, status=400)
@@ -127,6 +128,12 @@ def register_config_routes(
             broadcaster.init_appearance(config["appearance"])
             if broadcaster.last_theme:
                 await broadcaster.broadcast(broadcaster.last_theme)
+        if "ending" in payload or "twitch_chat" in payload:
+            broadcaster.init_ending(
+                config.get("ending"), config.get("twitch_chat", {}).get("channel", "")
+            )
+            if broadcaster.last_ending_config:
+                await broadcaster.broadcast(broadcaster.last_ending_config)
 
         # 4. Save sound mappings if provided
         if "sounds" in payload and "mapping" in payload["sounds"]:
@@ -143,13 +150,20 @@ def register_config_routes(
         # 5. Hot-reload adapters and media without restarting the server.
         if adapter_mgr:
             await adapter_mgr.reload_if_changed(config)
-        if "media" in payload and media_service:
-            await media_service.reconfigure(config["media"])
-            if media_coordinator:
-                media_coordinator.auto_pause_enabled = bool(config["media"].get("auto_pause", True))
+        if "network" in payload and network_service:
+            await network_service.reconfigure(config.get("network", {}))
+        if ("media" in payload or "network" in payload):
+            if "media" in payload and media_service:
+                await media_service.reconfigure(config["media"])
+                if media_coordinator:
+                    media_coordinator.auto_pause_enabled = bool(config["media"].get("auto_pause", True))
+            net_status = network_service.get_public_status() if network_service else {}
             await broadcaster.broadcast({
                 "type": "media_config",
-                "youtubeDomain": config["media"].get("youtube_domain", "youtube-nocookie.com"),
+                "youtubeDomain": config.get("media", {}).get("youtube_domain", "youtube-nocookie.com"),
+                "playbackMode": net_status.get("playbackMode", config.get("network", {}).get("playback_mode", "auto")),
+                "ytDlpAvailable": bool(net_status.get("ytDlpAvailable", False)),
+                "transport": net_status.get("transport", config.get("network", {}).get("transport", "auto")),
             })
 
         log.info("configuration saved via web settings panel (applied live)")

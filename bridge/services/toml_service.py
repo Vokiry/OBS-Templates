@@ -3,6 +3,11 @@
 import math
 
 from services import yandex_tts
+from services.network_service import (
+    VALID_PLAYBACK_MODES,
+    VALID_TRANSPORTS,
+    is_valid_proxy_url,
+)
 
 
 def toml_escape(val) -> str:
@@ -28,7 +33,7 @@ def validate_config(cfg: dict) -> None:
         raise ValueError("configuration must be an object")
     section_names = (
         "server", "twitch", "twitch_chat", "donationalerts", "donatex", "goal",
-        "tts", "appearance", "transitions", "media",
+        "tts", "appearance", "ending", "transitions", "media", "network",
     )
     for name in section_names:
         if name in cfg and not isinstance(cfg[name], dict):
@@ -82,6 +87,19 @@ def validate_config(cfg: dict) -> None:
     duration = transitions.get("duration_ms", 600)
     if isinstance(duration, bool) or not isinstance(duration, int) or duration < 1:
         raise ValueError("transitions.duration_ms must be a positive integer")
+
+    network = cfg.get("network", {})
+    transport = str(network.get("transport", "auto")).strip().lower()
+    if transport not in VALID_TRANSPORTS:
+        raise ValueError("network.transport must be one of: auto, direct, tls_split, local_proxy")
+    playback_mode = str(network.get("playback_mode", "auto")).strip().lower()
+    if playback_mode not in VALID_PLAYBACK_MODES:
+        raise ValueError("network.playback_mode must be one of: auto, relay, iframe")
+    proxy_url = network.get("proxy_url", "")
+    if not isinstance(proxy_url, str) or not is_valid_proxy_url(proxy_url):
+        raise ValueError("network.proxy_url must be empty or a valid http/https/socks5/socks5h URL")
+    if "force_ipv4" in network and not isinstance(network["force_ipv4"], bool):
+        raise ValueError("network.force_ipv4 must be a boolean")
 
 
 def serialize_toml(cfg: dict) -> str:
@@ -170,6 +188,16 @@ def serialize_toml(cfg: dict) -> str:
     lines.append(f'theme = "{toml_escape(cfg.get("appearance", {}).get("theme", "mocha-teal"))}"')
     lines.append("")
 
+    # 7b. ENDING CARD
+    if "ending" in cfg:
+        end = cfg["ending"]
+        lines.append("[ending]")
+        lines.append(f'message = "{toml_escape(end.get("message", "thanks for watching"))}"')
+        lines.append(f'next_stream = "{toml_escape(end.get("next_stream", ""))}"')
+        lines.append(f'twitch = "{toml_escape(end.get("twitch", ""))}"')
+        lines.append(f'discord = "{toml_escape(end.get("discord", ""))}"')
+        lines.append("")
+
     # 8. SCENE TRANSITIONS
     if "transitions" in cfg:
         tr = cfg["transitions"]
@@ -191,6 +219,16 @@ def serialize_toml(cfg: dict) -> str:
         ign_str = ", ".join(f'"{toml_escape(x)}"' for x in ign)
         lines.append(f'ignore = [{ign_str}]')
         lines.append(f'youtube_domain = "{toml_escape(med.get("youtube_domain", "youtube-nocookie.com"))}"')
+        lines.append("")
+
+    # 10. NETWORK / YOUTUBE DPI BYPASS & RELAY
+    if "network" in cfg:
+        net = cfg["network"]
+        lines.append("[network]")
+        lines.append(f'transport = "{toml_escape(str(net.get("transport", "auto")).strip().lower())}"')
+        lines.append(f'proxy_url = "{toml_escape(str(net.get("proxy_url", "")).strip())}"')
+        lines.append(f'force_ipv4 = {str(bool(net.get("force_ipv4", True))).lower()}')
+        lines.append(f'playback_mode = "{toml_escape(str(net.get("playback_mode", "auto")).strip().lower())}"')
         lines.append("")
 
     return "\n".join(lines)

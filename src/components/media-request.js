@@ -14,7 +14,10 @@
   const container = document.getElementById('yt-player-container');
 
   const allowedDomains = ['youtube.com', 'youtube-nocookie.com'];
+  const allowedPlaybackModes = ['auto', 'relay', 'iframe'];
   let youtubeDomain = allowedDomains.includes(params.get('domain')) ? params.get('domain') : 'youtube-nocookie.com';
+  let playbackMode = allowedPlaybackModes.includes(params.get('mode')) ? params.get('mode') : 'auto';
+  let ytDlpAvailable = false;
   const mediaConfigReady = (async () => {
     if (params.get('ws') === 'off') return;
     try {
@@ -25,11 +28,16 @@
       if (config.configured && allowedDomains.includes(config.youtubeDomain)) {
         youtubeDomain = config.youtubeDomain;
       }
+      if (!params.has('mode') && allowedPlaybackModes.includes(config.playbackMode)) {
+        playbackMode = config.playbackMode;
+      }
+      ytDlpAvailable = Boolean(config.ytDlpAvailable);
     } catch (e) {}
   })();
 
   let socketRef = null;
   let ytPlayer = null;
+  let relayVideo = null;
   let ytApiReady = Boolean(window.YT && window.YT.Player);
   let trackQueue = [];
   let currentTrack = null;
@@ -79,11 +87,15 @@
     queueBadgeEl.style.display = trackQueue.length > 0 ? 'inline-block' : 'none';
   }
 
+  function isPlaceholderUser(val) {
+    const clean = String(val || '').trim().toLowerCase();
+    return !clean || clean === 'viewer' || clean === 'anonymous'
+      || clean === 'заказ трека' || clean === 'добавление трека в очередь';
+  }
+
   function updateTrackDisplay(track) {
     const rawUser = track.user || track.donor || '';
-    const cleanUser = rawUser && rawUser !== 'Заказ трека' && rawUser !== 'Добавление трека в очередь'
-      ? rawUser
-      : 'viewer';
+    const cleanUser = !isPlaceholderUser(rawUser) ? String(rawUser).trim() : 'viewer';
     donorEl.textContent = `${cleanUser}${track.amount ? ` · ${track.amount}` : ''}`;
     titleEl.textContent = track.title || 'YouTube Track';
     statusEl.textContent = 'PLAYING';
@@ -94,6 +106,10 @@
   }
 
   function enrichTrack(target, item) {
+    const incomingUser = item.user || item.donor || '';
+    if (!isPlaceholderUser(incomingUser)) {
+      target.user = String(incomingUser).trim();
+    }
     if (item.title && item.title !== 'YouTube Track') target.title = item.title;
     if (item.amount) target.amount = item.amount;
     if (item.message) target.message = item.message;
@@ -102,17 +118,24 @@
 
   function enqueueTrack(item) {
     if (!item || !/^[A-Za-z0-9_-]{11}$/.test(item.youtubeId || '')) return;
+    const isEnrichment = Boolean(item.isEnrichment);
     item = { ...item, requestId: String(item.requestId || item.donationId || `video-${item.youtubeId}`) };
-    if (currentTrack && currentTrack.requestId === item.requestId) {
+    const matchesTrack = track =>
+      track.requestId === item.requestId
+      || (item.donationId && track.donationId && track.donationId === item.donationId)
+      || (isEnrichment && track.youtubeId === item.youtubeId);
+
+    if (currentTrack && matchesTrack(currentTrack)) {
       enrichTrack(currentTrack, item);
       updateTrackDisplay(currentTrack);
       return;
     }
-    const existing = trackQueue.find(track => track.requestId === item.requestId);
+    const existing = trackQueue.find(matchesTrack);
     if (existing) {
       enrichTrack(existing, item);
       return;
     }
+    if (isEnrichment) return;
 
     trackQueue.push({ ...item });
     updateQueueBadge();
@@ -152,6 +175,15 @@
   }
 
   function destroyPlayer() {
+    const previousVideo = relayVideo;
+    relayVideo = null;
+    if (previousVideo) {
+      try {
+        previousVideo.pause();
+        previousVideo.removeAttribute('src');
+        previousVideo.load();
+      } catch (e) {}
+    }
     const previousPlayer = ytPlayer;
     ytPlayer = null;
     if (previousPlayer && typeof previousPlayer.destroy === 'function') {
@@ -168,9 +200,20 @@
     messageEl.style.color = 'var(--color-danger)';
   }
 
+  function canUseRelay(track) {
+    if (!track || track._relayFailed || params.get('ws') === 'off') return false;
+    if (playbackMode === 'relay') return true;
+    return playbackMode === 'auto' && ytDlpAvailable;
+  }
+
   function handlePlaybackError(errorCode, track = currentTrack) {
     if (!track || track !== currentTrack) return;
     console.warn('YouTube playback error code:', errorCode);
+    // Rescue embed-restricted (101/150) or referrer/player errors (153/5) via bridge relay when available.
+    if ([101, 150, 153, 5].includes(errorCode) && !track._relayFailed && ytDlpAvailable && playbackMode !== 'iframe') {
+      renderRelayPlayer(track, playbackGeneration);
+      return;
+    }
     if (errorCode === 101 || errorCode === 150) {
       showPlaybackError('RESTRICTED // SKIPPING...', '[ ВОСПРОИЗВЕДЕНИЕ ЗАПРЕЩЕНО ПРАВООБЛАДАТЕЛЕМ ]');
       schedule(() => skipTrack('blocked_by_owner'), 3500);
@@ -181,19 +224,85 @@
       showPlaybackError('INVALID VIDEO ID', '[ НЕКОРРЕКТНЫЙ ID ВИДЕО ]');
       schedule(() => skipTrack('invalid_param'), 3000);
     } else if ((errorCode === 153 || errorCode === 5) && activePlayerDomain !== 'youtube-nocookie.com') {
-      renderPlayer(track, 'youtube-nocookie.com');
+      renderIframePlayer(track, playbackGeneration, 'youtube-nocookie.com');
     } else {
       schedule(() => onTrackEnded(track), 2500);
     }
   }
 
-  async function renderPlayer(track, forcedDomain = null) {
-    if (!track || track !== currentTrack) return;
+  function renderRelayPlayer(track, generation) {
+    if (!track || track !== currentTrack || generation !== playbackGeneration) return;
     clearPlaybackTimers();
-    const generation = playbackGeneration;
-    await mediaConfigReady;
-    if (generation !== playbackGeneration || track !== currentTrack) return;
+    destroyPlayer();
 
+    const video = document.createElement('video');
+    video.id = 'yt-relay-video';
+    video.autoplay = true;
+    video.playsInline = true;
+    video.controls = true;
+    video.preload = 'auto';
+    video.volume = 1.0;
+    video.style.cssText = 'width: 100%; height: 100%; background: #000; display: block; object-fit: contain;';
+
+    let started = false;
+    let failed = false;
+    statusEl.textContent = 'BUFFERING...';
+    statusEl.style.color = '';
+
+    const handleRelayFailure = (reason) => {
+      if (failed || generation !== playbackGeneration || track !== currentTrack || relayVideo !== video) return;
+      failed = true;
+      track._relayFailed = true;
+      console.warn('Relay playback failed:', reason);
+      if (playbackMode === 'auto') {
+        renderIframePlayer(track, generation, null);
+      } else {
+        showPlaybackError('RELAY FAILED // SKIPPING...', '[ НЕ УДАЛОСЬ ЗАГРУЗИТЬ ПОТОК YOUTUBE ]');
+        schedule(() => skipTrack('relay_error'), 3000);
+      }
+    };
+
+    video.addEventListener('playing', () => {
+      if (generation !== playbackGeneration || track !== currentTrack || relayVideo !== video) return;
+      started = true;
+      statusEl.textContent = isPaused ? 'PAUSED' : 'PLAYING';
+      statusEl.style.color = '';
+    });
+
+    video.addEventListener('canplay', () => {
+      if (generation !== playbackGeneration || track !== currentTrack || relayVideo !== video) return;
+      started = true;
+      if (!isPaused && video.paused) {
+        video.play().catch(() => {});
+      }
+    });
+
+    video.addEventListener('ended', () => {
+      if (generation === playbackGeneration && track === currentTrack && relayVideo === video) {
+        onTrackEnded(track);
+      }
+    });
+
+    video.addEventListener('error', () => {
+      handleRelayFailure(video.error ? `MediaError ${video.error.code}` : 'video error');
+    });
+
+    container.appendChild(video);
+    relayVideo = video;
+    video.src = `/api/media/stream/${encodeURIComponent(track.youtubeId)}`;
+    video.play().catch(() => {});
+
+    // Guard against stalled stream extraction/buffering
+    schedule(() => {
+      if (!started && !failed && relayVideo === video && video.readyState < 2) {
+        handleRelayFailure('startup timeout');
+      }
+    }, 18000);
+  }
+
+  function renderIframePlayer(track, generation, forcedDomain = null) {
+    if (!track || track !== currentTrack || generation !== playbackGeneration) return;
+    clearPlaybackTimers();
     destroyPlayer();
     lastReportedTime = 0;
     lastReportedDuration = 0;
@@ -254,6 +363,20 @@
       </iframe>`;
     setupDirectIframeHandlers();
     startEndCheckTimer();
+  }
+
+  async function renderPlayer(track, forcedDomain = null) {
+    if (!track || track !== currentTrack) return;
+    clearPlaybackTimers();
+    const generation = playbackGeneration;
+    await mediaConfigReady;
+    if (generation !== playbackGeneration || track !== currentTrack) return;
+
+    if (!forcedDomain && canUseRelay(track)) {
+      renderRelayPlayer(track, generation);
+      return;
+    }
+    renderIframePlayer(track, generation, forcedDomain);
   }
 
   function playNextTrack() {
@@ -359,7 +482,7 @@
     destroyPlayer();
 
     // Server-originated skips have already completed the DonateX/coordinator operation.
-    if (['blocked_by_owner', 'not_found', 'invalid_param'].includes(origin)) {
+    if (['blocked_by_owner', 'not_found', 'invalid_param', 'relay_error'].includes(origin)) {
       notifyBridge({
         type: 'media_finished',
         source: skippedTrack.source || 'donatex',
@@ -393,6 +516,14 @@
     else if (['resume', 'play'].includes(forcedAction)) isPaused = false;
     else isPaused = !isPaused;
 
+    if (relayVideo) {
+      try {
+        if (isPaused) relayVideo.pause();
+        else relayVideo.play().catch(() => {});
+        statusEl.textContent = isPaused ? 'PAUSED' : 'PLAYING';
+        return;
+      } catch (e) {}
+    }
     if (ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
       try {
         if (isPaused) ytPlayer.pauseVideo();
@@ -462,8 +593,12 @@
         try {
           const data = JSON.parse(message.data);
           if (data.type === 'media_request') enqueueTrack(data);
-          else if (data.type === 'media_config' && allowedDomains.includes(data.youtubeDomain)) {
-            youtubeDomain = data.youtubeDomain;
+          else if (data.type === 'media_config') {
+            if (allowedDomains.includes(data.youtubeDomain)) youtubeDomain = data.youtubeDomain;
+            if (!params.has('mode') && allowedPlaybackModes.includes(data.playbackMode)) {
+              playbackMode = data.playbackMode;
+            }
+            if (typeof data.ytDlpAvailable === 'boolean') ytDlpAvailable = data.ytDlpAvailable;
           } else if (data.type === 'media_mode') syncMediaMode(data);
           else if (data.type === 'media_control') {
             if (data.action === 'skip') skipTrack(data.origin, data.requestId, data.donationId);

@@ -8,6 +8,7 @@ LAUNCH_OBS=false
 RESET_SCENES=false
 ENABLE_SETTINGS=false
 OPEN_BROWSER=false
+UPDATE_DEPS=false
 CUSTOM_CONFIG=""
 
 while [ "$#" -gt 0 ]; do
@@ -23,6 +24,9 @@ while [ "$#" -gt 0 ]; do
       ;;
     --open-browser)
       OPEN_BROWSER=true
+      ;;
+    --update-deps)
+      UPDATE_DEPS=true
       ;;
     --config)
       if [ -z "${2:-}" ]; then
@@ -42,6 +46,7 @@ while [ "$#" -gt 0 ]; do
       echo "  --settings       Launch web configuration panel at http://localhost:8787/settings"
       echo "  --open-browser   Automatically open settings or dock in the default browser"
       echo "  --config <path>  Use an alternate TOML configuration file"
+      echo "  --update-deps    Force re-install/update Python dependencies from requirements.txt"
       echo "  --reset-scenes   Force restore OBS scenes from template (backs up existing SYSTEM.json)"
       echo "  -h, --help       Show this help message"
       exit 0
@@ -60,12 +65,32 @@ if ! command -v python3 &>/dev/null; then
   exit 1
 fi
 
-# 2. Check virtualenv
-if [ ! -d "bridge/.venv" ]; then
+# 2. Check virtualenv and auto-sync dependencies (first run or requirements.txt changed)
+VENV_NEW=false
+if [ ! -x "bridge/.venv/bin/python" ]; then
   echo "[*] Initializing virtual environment in bridge/.venv..."
   python3 -m venv bridge/.venv
   ./bridge/.venv/bin/pip install --upgrade pip
-  ./bridge/.venv/bin/pip install -r bridge/requirements.txt
+  VENV_NEW=true
+fi
+
+REQ_FILE="bridge/requirements.txt"
+STAMP_FILE="bridge/.venv/.requirements.sha256"
+REQ_HASH="$(./bridge/.venv/bin/python -c 'import hashlib, pathlib; print(hashlib.sha256(pathlib.Path("bridge/requirements.txt").read_bytes()).hexdigest())')"
+INSTALLED_HASH=""
+if [ -f "$STAMP_FILE" ]; then
+  INSTALLED_HASH="$(cat "$STAMP_FILE" 2>/dev/null || true)"
+fi
+
+if [ "$VENV_NEW" = true ] || [ "$UPDATE_DEPS" = true ] || [ "$REQ_HASH" != "$INSTALLED_HASH" ]; then
+  echo "[*] Syncing Python dependencies from $REQ_FILE..."
+  if [ "$UPDATE_DEPS" = true ]; then
+    ./bridge/.venv/bin/pip install --upgrade -r "$REQ_FILE"
+  else
+    ./bridge/.venv/bin/pip install -r "$REQ_FILE"
+  fi
+  printf '%s\n' "$REQ_HASH" > "$STAMP_FILE"
+  echo "    [✓] Dependencies are up to date."
 fi
 
 # 3. Check config.toml

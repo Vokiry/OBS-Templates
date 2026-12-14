@@ -300,6 +300,17 @@
 
     const msg = document.createElement('div');
     msg.className = 'chat__msg';
+    if (!extra.skipAnimation) {
+      msg.classList.add('chat__msg--animated');
+    }
+
+    if (subtype === 'message' && Array.isArray(extra.badges) && extra.badges.length > 0) {
+      const badgeSets = new Set(extra.badges.map(b => b && b.set));
+      if (badgeSets.has('broadcaster')) msg.classList.add('chat__msg--role-broadcaster');
+      else if (badgeSets.has('moderator')) msg.classList.add('chat__msg--role-mod');
+      else if (badgeSets.has('vip')) msg.classList.add('chat__msg--role-vip');
+      else if (badgeSets.has('subscriber') || badgeSets.has('founder')) msg.classList.add('chat__msg--role-sub');
+    }
 
     if (subtype === 'announcement') {
       msg.classList.add('chat__msg--announcement');
@@ -643,7 +654,8 @@
                     announcementColor: m.announcementColor,
                     rewardTitle: m.rewardTitle,
                     rewardCost: m.rewardCost,
-                    badges: m.badges
+                    badges: m.badges,
+                    skipAnimation: true
                   });
                 }
               }

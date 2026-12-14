@@ -541,6 +541,37 @@ async function runSystemDoctor() {
         mediaEl.className = 'doctor-badge is-off';
       }
     }
+
+    // 10. YouTube Network & Relay
+    const netEl = document.getElementById('doc-network');
+    const dpiTag = document.getElementById('network-dpi-tag');
+    if (netEl || dpiTag) {
+      const net = d.network || {};
+      const transportLabel = String(net.transport || 'auto').toUpperCase();
+      const dpiTools = Array.isArray(net.systemDpiBypass?.tools) ? net.systemDpiBypass.tools : [];
+      if (netEl) {
+        if (net.ytDlpAvailable) {
+          const dpiHint = dpiTools.length ? ` + ${dpiTools[0]}` : '';
+          netEl.textContent = `● YouTube Relay: ${transportLabel} [ yt-dlp ✓${dpiHint} ]`;
+          netEl.className = 'doctor-badge is-ok';
+        } else {
+          netEl.textContent = `◌ YouTube: ${transportLabel} (iframe, yt-dlp не найден)`;
+          netEl.className = 'doctor-badge is-warn';
+        }
+      }
+      if (dpiTag) {
+        if (dpiTools.length) {
+          dpiTag.textContent = `● DPI BYPASS: ${dpiTools.join(', ').toUpperCase()}`;
+          dpiTag.style.color = 'var(--color-accent)';
+        } else if (net.tlsSplitRunning) {
+          dpiTag.textContent = '● TLS-SPLIT ACTIVE';
+          dpiTag.style.color = 'var(--color-accent)';
+        } else {
+          dpiTag.textContent = `● ${transportLabel}`;
+          dpiTag.style.color = 'var(--color-muted)';
+        }
+      }
+    }
   } catch (e) {
     console.warn('System doctor error:', e);
   }
@@ -564,6 +595,17 @@ async function loadConfig() {
       themeSel.value = curTheme;
     }
     applyThemeUI(curTheme);
+
+    // 0b. Ending Card
+    const endCfg = configData.ending || {};
+    const endMsgEl = document.getElementById('ending-message');
+    const endNextEl = document.getElementById('ending-next');
+    const endTwEl = document.getElementById('ending-twitch');
+    const endDcEl = document.getElementById('ending-discord');
+    if (endMsgEl) endMsgEl.value = endCfg.message || 'thanks for watching';
+    if (endNextEl) endNextEl.value = endCfg.next_stream ?? '';
+    if (endTwEl) endTwEl.value = endCfg.twitch ?? '';
+    if (endDcEl) endDcEl.value = endCfg.discord ?? '';
 
     // 1. Chat
     const tc = configData.twitch_chat || {};
@@ -643,6 +685,17 @@ async function loadConfig() {
     if (mIgnore) mIgnore.value = Array.isArray(med.ignore) ? med.ignore.join(', ') : 'firefox';
     const mYtDomain = document.getElementById('media-youtube-domain');
     if (mYtDomain) mYtDomain.value = med.youtube_domain || 'youtube-nocookie.com';
+
+    // 11. Network / YouTube DPI Bypass
+    const net = configData.network || {};
+    const netPlayback = document.getElementById('network-playback-mode');
+    if (netPlayback) netPlayback.value = net.playback_mode || 'auto';
+    const netTransport = document.getElementById('network-transport');
+    if (netTransport) netTransport.value = net.transport || 'auto';
+    const netProxy = document.getElementById('network-proxy-url');
+    if (netProxy) netProxy.value = net.proxy_url || '';
+    const netIpv4 = document.getElementById('network-force-ipv4');
+    if (netIpv4) netIpv4.checked = net.force_ipv4 !== false;
 
     // 6. Sounds Mapping
     const soundTypes = ['donate', 'sub', 'resub', 'gift', 'raid', 'cheer', 'follow', 'default'];
@@ -768,12 +821,24 @@ async function saveConfiguration() {
       ignore: mediaIgnoreRaw.split(',').map(s => s.trim()).filter(Boolean),
       youtube_domain: document.getElementById('media-youtube-domain')?.value || 'youtube-nocookie.com'
     },
+    network: {
+      transport: document.getElementById('network-transport')?.value || 'auto',
+      proxy_url: document.getElementById('network-proxy-url')?.value.trim() || '',
+      force_ipv4: document.getElementById('network-force-ipv4')?.checked ?? true,
+      playback_mode: document.getElementById('network-playback-mode')?.value || 'auto'
+    },
     sounds: {
       mapping: soundMapping,
       masterVolume: Math.max(0, Math.min(100, parseIntOr(document.getElementById('alerts-volume').value, 70))) / 100
     },
     appearance: {
       theme: document.getElementById('appearance-theme')?.value || 'mocha-teal'
+    },
+    ending: {
+      message: document.getElementById('ending-message')?.value.trim() || 'thanks for watching',
+      next_stream: document.getElementById('ending-next')?.value.trim() || '',
+      twitch: document.getElementById('ending-twitch')?.value.trim() || '',
+      discord: document.getElementById('ending-discord')?.value.trim() || ''
     }
   };
 
@@ -863,6 +928,129 @@ function copyMediaOverlayUrl(variant) {
     navigator.clipboard.writeText(url)
       .then(() => showStatus('[ ✓ URL ОВЕРЛЕЯ СКОПИРОВАН: ' + url + ' ]'))
       .catch(() => prompt('Скопируйте URL оверлея:', url));
+  }
+}
+
+async function detectLocalProxiesUI() {
+  const out = document.getElementById('network-diag-output');
+  const proxyInput = document.getElementById('network-proxy-url');
+  if (out) {
+    out.style.display = 'block';
+    out.textContent = '[ Сканирование локальных прокси (10808, 10809, 2080, 12334, 7890, 1080)... ]';
+  }
+  try {
+    const res = await SystemAPI.fetch(`${API_BASE}/api/network/proxies`);
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    if (!out) return;
+    out.textContent = '';
+
+    const proxies = Array.isArray(data.detected_proxies) ? data.detected_proxies : [];
+    const dpiTools = Array.isArray(data.system_dpi_bypass?.tools) ? data.system_dpi_bypass.tools : [];
+
+    const header = document.createElement('div');
+    header.style.marginBottom = '6px';
+    header.style.color = 'var(--color-text)';
+    header.textContent = proxies.length
+      ? `Найдено локальных прокси: ${proxies.length}`
+      : 'Активные локальные прокси на 127.0.0.1 не обнаружены.';
+    out.appendChild(header);
+
+    proxies.forEach(p => {
+      const row = document.createElement('div');
+      row.style.cssText = 'display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 4px;';
+      const label = document.createElement('span');
+      label.textContent = `● ${p.label} — ${p.url}`;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn-action';
+      btn.style.cssText = 'padding: 2px 8px; font-size: 10px;';
+      btn.textContent = '[ ВЫБРАТЬ ]';
+      btn.onclick = () => {
+        if (proxyInput) proxyInput.value = p.url;
+        showStatus(`[ Прокси ${p.url} подставлен — нажмите СОХРАНИТЬ ]`);
+      };
+      row.appendChild(label);
+      row.appendChild(btn);
+      out.appendChild(row);
+    });
+
+    if (dpiTools.length) {
+      const dpiRow = document.createElement('div');
+      dpiRow.style.cssText = 'margin-top: 6px; color: var(--color-accent);';
+      dpiRow.textContent = `● Обнаружен системный DPI-обход: ${dpiTools.join(', ')}`;
+      out.appendChild(dpiRow);
+    }
+  } catch (err) {
+    if (out) out.textContent = `[ ✗ Ошибка сканирования: ${err.message} ]`;
+  }
+}
+
+async function runYouTubeDiagnostic() {
+  const btn = document.getElementById('btn-yt-diagnose');
+  const out = document.getElementById('network-diag-output');
+  const proxyUrl = document.getElementById('network-proxy-url')?.value.trim() || '';
+  const forceIpv4 = document.getElementById('network-force-ipv4')?.checked ?? true;
+  if (btn) btn.disabled = true;
+  if (out) {
+    out.style.display = 'block';
+    out.textContent = '[ Выполняется 3-уровневая проверка YouTube (Direct → TLS-Split → Local Proxy)... ]';
+  }
+  try {
+    const res = await SystemAPI.fetch(`${API_BASE}/api/network/diagnose`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ proxy_url: proxyUrl, force_ipv4: forceIpv4 })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    if (!out) return;
+    out.textContent = '';
+
+    const steps = Array.isArray(data.steps) ? data.steps : [];
+    steps.forEach(step => {
+      const line = document.createElement('div');
+      line.style.marginBottom = '3px';
+      line.style.color = step.ok ? 'var(--color-accent)' : 'var(--color-muted)';
+      const icon = step.ok ? '✓' : '✗';
+      const ms = step.latency_ms ? ` (${step.latency_ms} мс)` : '';
+      line.textContent = `[${icon}] ${step.label}: ${step.detail}${ms}`;
+      out.appendChild(line);
+    });
+
+    const summary = document.createElement('div');
+    summary.style.cssText = 'margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--color-border-faint); color: var(--color-text);';
+    summary.textContent = data.summary || '';
+    out.appendChild(summary);
+
+    const meta = document.createElement('div');
+    meta.style.cssText = 'margin-top: 4px; font-size: 11px; color: var(--color-muted);';
+    const dpiTools = Array.isArray(data.system_dpi_bypass?.tools) ? data.system_dpi_bypass.tools : [];
+    meta.textContent = `yt-dlp: ${data.yt_dlp_available ? 'установлен ✓' : 'не найден (будет использован iframe)'}`
+      + (dpiTools.length ? ` · Системный обход: ${dpiTools.join(', ')}` : '');
+    out.appendChild(meta);
+
+    if (data.recommended_mode) {
+      const applyBtn = document.createElement('button');
+      applyBtn.type = 'button';
+      applyBtn.className = 'btn-action';
+      applyBtn.style.cssText = 'margin-top: 8px; font-size: 11px;';
+      applyBtn.textContent = `[ ПРИМЕНИТЬ РЕКОМЕНДУЕМЫЙ РЕЖИМ: ${data.recommended_mode.toUpperCase()} ]`;
+      applyBtn.onclick = () => {
+        const trSel = document.getElementById('network-transport');
+        if (trSel) trSel.value = data.recommended_mode;
+        if (data.recommended_proxy_url) {
+          const pIn = document.getElementById('network-proxy-url');
+          if (pIn) pIn.value = data.recommended_proxy_url;
+        }
+        showStatus('[ Режим подставлен — нажмите СОХРАНИТЬ НАСТРОЙКИ ]');
+      };
+      out.appendChild(applyBtn);
+    }
+  } catch (err) {
+    if (out) out.textContent = `[ ✗ Ошибка диагностики: ${err.message} ]`;
+  } finally {
+    if (btn) btn.disabled = false;
   }
 }
 

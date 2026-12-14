@@ -34,6 +34,7 @@ def register_system_routes(
     enable_settings: bool,
     media_service=None,
     media_coordinator=None,
+    network_service=None,
 ) -> None:
     """Register /health, /api/system/doctor, /api/backup/export, and /api/backup/import."""
 
@@ -72,6 +73,7 @@ def register_system_routes(
             src_dir=src_dir,
             adapter_mgr=adapter_mgr,
             adapter_states=adapter_states,
+            network_service=network_service,
         )
         return web.json_response(diag)
 
@@ -139,15 +141,26 @@ def register_system_routes(
             broadcaster.init_appearance(config.get("appearance", {}))
             if broadcaster.last_theme:
                 await broadcaster.broadcast(broadcaster.last_theme)
+            broadcaster.init_ending(
+                config.get("ending"), config.get("twitch_chat", {}).get("channel", "")
+            )
+            if broadcaster.last_ending_config:
+                await broadcaster.broadcast(broadcaster.last_ending_config)
             if adapter_mgr:
                 await adapter_mgr.reload_if_changed(config)
             if media_service:
                 await media_service.reconfigure(config.get("media", {}))
                 if media_coordinator:
                     media_coordinator.auto_pause_enabled = bool(config.get("media", {}).get("auto_pause", True))
+            if network_service:
+                await network_service.reconfigure(config.get("network", {}))
+            net_status = network_service.get_public_status() if network_service else {}
             await broadcaster.broadcast({
                 "type": "media_config",
                 "youtubeDomain": config.get("media", {}).get("youtube_domain", "youtube-nocookie.com"),
+                "playbackMode": net_status.get("playbackMode", config.get("network", {}).get("playback_mode", "auto")),
+                "ytDlpAvailable": bool(net_status.get("ytDlpAvailable", False)),
+                "transport": net_status.get("transport", config.get("network", {}).get("transport", "auto")),
             })
 
         try:

@@ -13,6 +13,7 @@ set "SHOW_SETTINGS=0"
 set "RESET_SCENES=0"
 set "LAUNCH_OBS=0"
 set "OPEN_BROWSER=0"
+set "UPDATE_DEPS=0"
 set "CUSTOM_CONFIG="
 
 :parse_args
@@ -34,6 +35,11 @@ if /i "%~1"=="--obs" (
 )
 if /i "%~1"=="--open-browser" (
     set "OPEN_BROWSER=1"
+    shift
+    goto parse_args
+)
+if /i "%~1"=="--update-deps" (
+    set "UPDATE_DEPS=1"
     shift
     goto parse_args
 )
@@ -70,8 +76,9 @@ if !ERRORLEVEL! neq 0 (
     set "PY_CMD=python"
 )
 
-:: 2. Check virtualenv
-if not exist "bridge\.venv" (
+:: 2. Check virtualenv and auto-sync dependencies
+set "VENV_NEW=0"
+if not exist "bridge\.venv\Scripts\python.exe" (
     echo [*] Initializing virtual environment in bridge\.venv...
     %PY_CMD% -m venv bridge\.venv
     if errorlevel 1 (
@@ -80,14 +87,34 @@ if not exist "bridge\.venv" (
         exit /b 1
     )
     call bridge\.venv\Scripts\pip.exe install --upgrade pip
-    call bridge\.venv\Scripts\pip.exe install -r bridge\requirements.txt
+    set "VENV_NEW=1"
+)
+set "PYTHON_EXE=bridge\.venv\Scripts\python.exe"
+
+set "STAMP_FILE=bridge\.venv\.requirements.sha256"
+for /f "usebackq delims=" %%H in (`"%PYTHON_EXE%" -c "import hashlib, pathlib; print(hashlib.sha256(pathlib.Path('bridge/requirements.txt').read_bytes()).hexdigest())"`) do set "REQ_HASH=%%H"
+set "INSTALLED_HASH="
+if exist "%STAMP_FILE%" (
+    set /p INSTALLED_HASH=<"%STAMP_FILE%"
+)
+if "%VENV_NEW%"=="1" set "NEED_SYNC=1"
+if "%UPDATE_DEPS%"=="1" set "NEED_SYNC=1"
+if not "!REQ_HASH!"=="!INSTALLED_HASH!" set "NEED_SYNC=1"
+if "!NEED_SYNC!"=="1" (
+    echo [*] Syncing Python dependencies from bridge\requirements.txt...
+    if "%UPDATE_DEPS%"=="1" (
+        call bridge\.venv\Scripts\pip.exe install --upgrade -r bridge\requirements.txt
+    ) else (
+        call bridge\.venv\Scripts\pip.exe install -r bridge\requirements.txt
+    )
     if errorlevel 1 (
         echo [!] Failed to install dependencies from requirements.txt.
         pause
         exit /b 1
     )
+    >"%STAMP_FILE%" echo !REQ_HASH!
+    echo     [+] Dependencies are up to date.
 )
-set "PYTHON_EXE=bridge\.venv\Scripts\python.exe"
 
 :python_ready
 

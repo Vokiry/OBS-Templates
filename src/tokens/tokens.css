@@ -2,12 +2,26 @@
   /* Default Theme: Catppuccin Mocha — Teal */
   --theme-id: "mocha-teal";
 
+  /* RGB Channels (for theme-accurate alpha tints without hardcoded Classic fallbacks) */
+  --base-rgb: 17, 17, 27;
+  --surface-rgb: 24, 24, 37;
+  --accent-rgb: 148, 226, 213;
+  --accent-secondary-rgb: 137, 220, 235;
+  --accent-tertiary-rgb: 203, 166, 247;
+  --warning-rgb: 249, 226, 175;
+  --danger-rgb: 243, 139, 168;
+  --text-rgb: 205, 214, 244;
+
   /* Color — роли цветов (Default: Catppuccin Mocha Teal) */
   --color-base: #11111b;
   --color-surface: #181825;
   --color-surface-raised: #313244;
+  --color-surface-header: rgba(var(--surface-rgb), 0.72);
+  --color-surface-inset: rgba(var(--base-rgb), 0.62);
   --color-accent: #94e2d5;
-  --color-accent-dim: rgba(148, 226, 213, 0.35);
+  --color-accent-dim: rgba(var(--accent-rgb), 0.35);
+  --color-accent-tint: rgba(var(--accent-rgb), 0.12);
+  --color-accent-subtle: rgba(var(--accent-rgb), 0.06);
   --color-accent-secondary: #89dceb;
   --color-accent-tertiary: #cba6f7;
   --color-outcome-blue: #89dceb;
@@ -15,12 +29,15 @@
   --color-text: #cdd6f4;
   --color-muted: #a6adc8;
   --color-warning: #f9e2af;
+  --color-warning-tint: rgba(var(--warning-rgb), 0.12);
   --color-danger: #f38ba8;
-  --color-border: rgba(205, 214, 244, 0.25);
-  --color-border-faint: rgba(205, 214, 244, 0.10);
-  --color-border-hover: rgba(148, 226, 213, 0.50);
-  --color-overlay: rgba(24, 24, 37, 0.85);
-  --color-overlay-soft: rgba(17, 17, 27, 0.65);
+  --color-danger-tint: rgba(var(--danger-rgb), 0.12);
+  --color-hover-tint: rgba(var(--text-rgb), 0.04);
+  --color-border: rgba(var(--text-rgb), 0.25);
+  --color-border-faint: rgba(var(--text-rgb), 0.10);
+  --color-border-hover: rgba(var(--accent-rgb), 0.50);
+  --color-overlay: rgba(var(--surface-rgb), 0.88);
+  --color-overlay-soft: rgba(var(--base-rgb), 0.65);
   --label-color: var(--color-muted);
   --label-hover-color: var(--color-accent);
 
@@ -66,12 +83,12 @@
   --safe-area: 32px;
 
   /* Motion */
-  --anim-fast: 180ms;
-  --anim-normal: 280ms;
-  --anim-scene: 500ms;
+  --anim-fast: 160ms;
+  --anim-normal: 260ms;
+  --anim-scene: 420ms;
   --anim-ease: cubic-bezier(0.33, 1, 0.68, 1);
   --alert-duration: 4200ms;
-  --pulse-speed: 2.4s;
+  --pulse-speed: 2.8s;
 
   /* States — семантика состояний эфира */
   --state-offline: var(--color-muted);
@@ -95,15 +112,22 @@
    THEME PRESETS (Catppuccin Mocha + SYSTEM Classic)
    ========================================================================== */
 
-/* 1. Catppuccin Mocha — Teal (User Favorite) */
+/* 1. Catppuccin Mocha — Teal */
 [data-theme="mocha-teal"],
 [data-theme="teal"] {
   --theme-id: "mocha-teal";
+  --base-rgb: 17, 17, 27;
+  --surface-rgb: 24, 24, 37;
+  --accent-rgb: 148, 226, 213;
+  --accent-secondary-rgb: 137, 220, 235;
+  --accent-tertiary-rgb: 203, 166, 247;
+  --warning-rgb: 249, 226, 175;
+  --danger-rgb: 243, 139, 168;
+  --text-rgb: 205, 214, 244;
   --color-base: #11111b;
   --color-surface: #181825;
   --color-surface-raised: #313244;
   --color-accent: #94e2d5;
-  --color-accent-dim: rgba(148, 226, 213, 0.35);
   --color-accent-secondary: #89dceb;
   --color-accent-tertiary: #cba6f7;
   --color-outcome-blue: #89dceb;
@@ -112,24 +136,24 @@
   --color-muted: #a6adc8;
   --color-warning: #f9e2af;
   --color-danger: #f38ba8;
-  --color-border: rgba(205, 214, 244, 0.25);
-  --color-border-faint: rgba(205, 214, 244, 0.10);
-  --color-border-hover: rgba(148, 226, 213, 0.50);
-  --color-overlay: rgba(24, 24, 37, 0.85);
-  --color-overlay-soft: rgba(17, 17, 27, 0.65);
-  --label-color: var(--color-muted);
-  --label-hover-color: var(--color-accent);
 }
 
 /* 2. Catppuccin Mocha — Harmony (Mixed: Mauve Brand / Teal Goals / Sky Info) */
 [data-theme="mocha-harmony"],
 [data-theme="harmony"] {
   --theme-id: "mocha-harmony";
+  --base-rgb: 17, 17, 27;
+  --surface-rgb: 24, 24, 37;
+  --accent-rgb: 203, 166, 247;
+  --accent-secondary-rgb: 148, 226, 213;
+  --accent-tertiary-rgb: 137, 220, 235;
+  --warning-rgb: 249, 226, 175;
+  --danger-rgb: 243, 139, 168;
+  --text-rgb: 205, 214, 244;
   --color-base: #11111b;
   --color-surface: #181825;
   --color-surface-raised: #313244;
   --color-accent: #cba6f7;
-  --color-accent-dim: rgba(203, 166, 247, 0.35);
   --color-accent-secondary: #94e2d5;
   --color-accent-tertiary: #89dceb;
   --color-outcome-blue: #89dceb;
@@ -138,24 +162,24 @@
   --color-muted: #a6adc8;
   --color-warning: #f9e2af;
   --color-danger: #f38ba8;
-  --color-border: rgba(205, 214, 244, 0.25);
-  --color-border-faint: rgba(205, 214, 244, 0.10);
-  --color-border-hover: rgba(203, 166, 247, 0.50);
-  --color-overlay: rgba(24, 24, 37, 0.85);
-  --color-overlay-soft: rgba(17, 17, 27, 0.65);
-  --label-color: var(--color-muted);
-  --label-hover-color: var(--color-accent);
 }
 
 /* 3. Catppuccin Mocha — Mauve (Deep Lavender) */
 [data-theme="mocha-mauve"],
 [data-theme="mauve"] {
   --theme-id: "mocha-mauve";
+  --base-rgb: 17, 17, 27;
+  --surface-rgb: 24, 24, 37;
+  --accent-rgb: 203, 166, 247;
+  --accent-secondary-rgb: 180, 190, 254;
+  --accent-tertiary-rgb: 245, 194, 231;
+  --warning-rgb: 249, 226, 175;
+  --danger-rgb: 243, 139, 168;
+  --text-rgb: 205, 214, 244;
   --color-base: #11111b;
   --color-surface: #181825;
   --color-surface-raised: #313244;
   --color-accent: #cba6f7;
-  --color-accent-dim: rgba(203, 166, 247, 0.35);
   --color-accent-secondary: #b4befe;
   --color-accent-tertiary: #f5c2e7;
   --color-outcome-blue: #89dceb;
@@ -164,24 +188,24 @@
   --color-muted: #a6adc8;
   --color-warning: #f9e2af;
   --color-danger: #f38ba8;
-  --color-border: rgba(205, 214, 244, 0.25);
-  --color-border-faint: rgba(205, 214, 244, 0.10);
-  --color-border-hover: rgba(203, 166, 247, 0.50);
-  --color-overlay: rgba(24, 24, 37, 0.85);
-  --color-overlay-soft: rgba(17, 17, 27, 0.65);
-  --label-color: var(--color-muted);
-  --label-hover-color: var(--color-accent);
 }
 
 /* 4. Catppuccin Mocha — Sky (Glacial Ice) */
 [data-theme="mocha-sky"],
 [data-theme="sky"] {
   --theme-id: "mocha-sky";
+  --base-rgb: 17, 17, 27;
+  --surface-rgb: 24, 24, 37;
+  --accent-rgb: 137, 220, 235;
+  --accent-secondary-rgb: 116, 199, 236;
+  --accent-tertiary-rgb: 148, 226, 213;
+  --warning-rgb: 249, 226, 175;
+  --danger-rgb: 243, 139, 168;
+  --text-rgb: 205, 214, 244;
   --color-base: #11111b;
   --color-surface: #181825;
   --color-surface-raised: #313244;
   --color-accent: #89dceb;
-  --color-accent-dim: rgba(137, 220, 235, 0.35);
   --color-accent-secondary: #74c7ec;
   --color-accent-tertiary: #94e2d5;
   --color-outcome-blue: #89dceb;
@@ -190,24 +214,24 @@
   --color-muted: #a6adc8;
   --color-warning: #f9e2af;
   --color-danger: #f38ba8;
-  --color-border: rgba(205, 214, 244, 0.25);
-  --color-border-faint: rgba(205, 214, 244, 0.10);
-  --color-border-hover: rgba(137, 220, 235, 0.50);
-  --color-overlay: rgba(24, 24, 37, 0.85);
-  --color-overlay-soft: rgba(17, 17, 27, 0.65);
-  --label-color: var(--color-muted);
-  --label-hover-color: var(--color-accent);
 }
 
 /* 5. SYSTEM Classic (Original Terminal) */
 [data-theme="classic"],
 [data-theme="system-classic"] {
   --theme-id: "classic";
+  --base-rgb: 11, 15, 20;
+  --surface-rgb: 21, 28, 36;
+  --accent-rgb: 99, 230, 190;
+  --accent-secondary-rgb: 56, 189, 248;
+  --accent-tertiary-rgb: 192, 132, 252;
+  --warning-rgb: 233, 177, 60;
+  --danger-rgb: 229, 72, 77;
+  --text-rgb: 232, 238, 242;
   --color-base: #0B0F14;
   --color-surface: #151C24;
   --color-surface-raised: #1B242E;
   --color-accent: #63E6BE;
-  --color-accent-dim: rgba(99, 230, 190, 0.35);
   --color-accent-secondary: #38bdf8;
   --color-accent-tertiary: #c084fc;
   --color-outcome-blue: #38bdf8;
@@ -218,9 +242,6 @@
   --color-danger: #E5484D;
   --color-border: rgba(232, 238, 242, 0.35);
   --color-border-faint: rgba(232, 238, 242, 0.12);
-  --color-border-hover: rgba(99, 230, 190, 0.45);
-  --color-overlay: rgba(11, 15, 20, 0.72);
+  --color-overlay: rgba(11, 15, 20, 0.80);
   --color-overlay-soft: rgba(11, 15, 20, 0.55);
-  --label-color: var(--color-muted);
-  --label-hover-color: var(--color-accent);
 }

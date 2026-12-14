@@ -5,6 +5,7 @@
   padding: 6px 12px;
   background: var(--color-overlay);
   border: var(--border-width) solid var(--color-border);
+  border-left: 3px solid currentColor;
   border-radius: var(--radius-panel);
   font-family: var(--font-interface);
   font-size: var(--text-sm);
@@ -18,10 +19,10 @@
 .scene-indicator__dot {
   width: 7px;
   height: 7px;
-  border-radius: var(--radius-none, 0);
+  border-radius: var(--radius-panel);
   background: currentColor;
   box-shadow: none;
-  animation: indicator-pulse var(--pulse-speed) ease-in-out infinite;
+  animation: indicator-pulse var(--pulse-speed) steps(2, end) infinite;
 }
 
 .scene-indicator__value::before {

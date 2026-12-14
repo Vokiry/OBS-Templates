@@ -1,9 +1,22 @@
-"""Media playback control, drisnya link resolver, 7TV emote proxy, and album art routes."""
+"""Media playback control, drisnya link resolver, 7TV emote proxy, YouTube relay, and network diagnostics."""
 
+import asyncio
+import logging
+import socket
 import sys
 
 import aiohttp
 from aiohttp import web
+
+from services.network_service import (
+    YOUTUBE_ID_RE,
+    detect_local_proxies,
+    detect_system_dpi_bypass,
+    is_valid_proxy_url,
+    run_youtube_diagnostic,
+)
+
+log = logging.getLogger("bridge.routes.media")
 
 
 def register_media_routes(
@@ -12,6 +25,7 @@ def register_media_routes(
     config: dict,
     media_service=None,
     media_coordinator=None,
+    network_service=None,
 ) -> None:
     """Register media resolver, 7TV proxy, album art, and playback control endpoints."""
 
@@ -59,10 +73,12 @@ def register_media_routes(
                 (mirror_url, f"{tv_mirror}/https://cdn.7tv.app/emote"),
             ]
 
+        proxy_for_direct = await network_service.get_aiohttp_proxy_url() if network_service else None
         for u, cdn in urls:
             try:
+                use_proxy = proxy_for_direct if u == direct_url else None
                 async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=3.5)) as s:
-                    async with s.get(u) as resp:
+                    async with s.get(u, proxy=use_proxy) as resp:
                         if resp.status == 200:
                             data = await resp.read()
                             return web.Response(
@@ -95,10 +111,12 @@ def register_media_routes(
                 (mirror_url, f"{tv_mirror}/https://cdn.7tv.app/emote"),
             ]
 
+        proxy_for_direct = await network_service.get_aiohttp_proxy_url() if network_service else None
         for u, cdn in urls:
             try:
+                use_proxy = proxy_for_direct if u == direct_url else None
                 async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=3.5)) as s:
-                    async with s.get(u) as resp:
+                    async with s.get(u, proxy=use_proxy) as resp:
                         if resp.status == 200:
                             data = await resp.read()
                             return web.Response(
@@ -198,7 +216,130 @@ def register_media_routes(
         domain = str(media_cfg.get("youtube_domain", "youtube-nocookie.com"))
         if domain not in ("youtube.com", "youtube-nocookie.com"):
             domain = "youtube-nocookie.com"
-        return web.json_response({"youtubeDomain": domain, "configured": configured})
+        net_status = network_service.get_public_status() if network_service else {}
+        return web.json_response(
+            {
+                "youtubeDomain": domain,
+                "configured": configured,
+                "playbackMode": net_status.get("playbackMode", config.get("network", {}).get("playback_mode", "auto")),
+                "ytDlpAvailable": bool(net_status.get("ytDlpAvailable", False)),
+                "transport": net_status.get("transport", config.get("network", {}).get("transport", "auto")),
+            },
+            headers={"Access-Control-Allow-Origin": "*"},
+        )
+
+    async def media_stream_handler(request: web.Request) -> web.StreamResponse:
+        """Relay a YouTube videoplayback stream to OBS HTML5 <video> with HTTP Range support."""
+        yt_id = request.match_info["yt_id"]
+        if not YOUTUBE_ID_RE.match(yt_id):
+            return web.json_response({"error": "invalid youtube id"}, status=400)
+        if not network_service:
+            return web.json_response({"error": "network service unavailable"}, status=503)
+
+        force_refresh = False
+        for attempt in range(2):
+            try:
+                resolved = await network_service.extract_youtube_stream(
+                    yt_id, force_refresh=force_refresh
+                )
+            except ValueError as exc:
+                return web.json_response({"error": str(exc)}, status=400)
+            except Exception as exc:
+                log.warning("stream resolve failed for %s: %s", yt_id, exc)
+                return web.json_response({"error": f"stream unavailable: {exc}"}, status=502)
+
+            req_headers = dict(resolved.http_headers)
+            range_hdr = request.headers.get("Range")
+            if range_hdr:
+                req_headers["Range"] = range_hdr
+
+            connector = aiohttp.TCPConnector(
+                family=socket.AF_INET if network_service.force_ipv4 else 0
+            )
+            timeout = aiohttp.ClientTimeout(total=None, sock_connect=12, sock_read=30)
+            try:
+                async with aiohttp.ClientSession(connector=connector, timeout=timeout) as session:
+                    async with session.get(
+                        resolved.stream_url,
+                        headers=req_headers,
+                        proxy=resolved.proxy_url or None,
+                    ) as upstream:
+                        if upstream.status in (403, 410) and attempt == 0:
+                            network_service.invalidate_stream_cache(yt_id)
+                            force_refresh = True
+                            continue
+                        if upstream.status >= 400:
+                            return web.json_response(
+                                {"error": f"upstream returned HTTP {upstream.status}"},
+                                status=502,
+                            )
+
+                        out_headers = {
+                            "Content-Type": upstream.headers.get("Content-Type", resolved.content_type),
+                            "Accept-Ranges": upstream.headers.get("Accept-Ranges", "bytes"),
+                            "Cache-Control": "no-store",
+                            "Access-Control-Allow-Origin": "*",
+                            "X-System-Transport": resolved.transport_used,
+                        }
+                        for passthrough in ("Content-Length", "Content-Range"):
+                            if passthrough in upstream.headers:
+                                out_headers[passthrough] = upstream.headers[passthrough]
+
+                        resp = web.StreamResponse(status=upstream.status, headers=out_headers)
+                        await resp.prepare(request)
+                        try:
+                            async for chunk in upstream.content.iter_chunked(65536):
+                                if not chunk:
+                                    continue
+                                await resp.write(chunk)
+                            await resp.write_eof()
+                        except (
+                            ConnectionResetError,
+                            BrokenPipeError,
+                            aiohttp.ClientConnectionResetError,
+                            asyncio.CancelledError,
+                        ):
+                            pass
+                        return resp
+            except (ConnectionResetError, asyncio.CancelledError):
+                return web.Response(status=499)
+            except Exception as exc:
+                if attempt == 0:
+                    network_service.invalidate_stream_cache(yt_id)
+                    force_refresh = True
+                    continue
+                log.warning("stream relay error for %s: %s", yt_id, exc)
+                return web.json_response({"error": f"relay failed: {exc}"}, status=502)
+
+        return web.json_response({"error": "relay failed"}, status=502)
+
+    async def network_proxies_handler(request: web.Request) -> web.Response:
+        detected = await detect_local_proxies()
+        return web.json_response(
+            {
+                "detected_proxies": detected,
+                "system_dpi_bypass": detect_system_dpi_bypass(),
+                "status": network_service.get_public_status() if network_service else {},
+            }
+        )
+
+    async def network_diagnose_handler(request: web.Request) -> web.Response:
+        try:
+            body = await request.json() if request.can_read_body else {}
+        except Exception:
+            body = {}
+        if not isinstance(body, dict):
+            body = {}
+        net_cfg = config.get("network", {})
+        proxy_url = str(body.get("proxy_url", net_cfg.get("proxy_url", ""))).strip()
+        if proxy_url and not is_valid_proxy_url(proxy_url):
+            return web.json_response({"error": "invalid proxy_url"}, status=400)
+        force_ipv4 = bool(body.get("force_ipv4", net_cfg.get("force_ipv4", True)))
+        report = await run_youtube_diagnostic(
+            configured_proxy=proxy_url,
+            force_ipv4=force_ipv4,
+        )
+        return web.json_response(report)
 
     app.router.add_get("/api/resolve-media", resolve_media_handler)
     app.router.add_get("/api/7tv/config", get_7tv_config_handler)
@@ -207,6 +348,9 @@ def register_media_routes(
     app.router.add_get("/api/media/cover", media_cover_handler)
     app.router.add_get("/api/media/status", media_status_handler)
     app.router.add_get("/api/media/config", media_config_handler)
+    app.router.add_get("/api/media/stream/{yt_id}", media_stream_handler)
+    app.router.add_get("/api/network/proxies", network_proxies_handler)
+    app.router.add_post("/api/network/diagnose", network_diagnose_handler)
     app.router.add_post("/api/media/control", media_control_handler)
     app.router.add_post("/api/media/skip", media_skip_handler)
     app.router.add_post("/api/donations/skip", donation_skip_handler)

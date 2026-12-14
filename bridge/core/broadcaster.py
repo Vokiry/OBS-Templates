@@ -46,9 +46,10 @@ class Broadcaster:
         self.dnd_active = False
         self._background_tasks: set[asyncio.Task] = set()  # prevent GC of fire-and-forget tasks
 
-        # Appearance & Theme
+        # Appearance, Theme & Ending Card
         self.current_theme = "mocha-teal"
         self.last_theme = None
+        self.last_ending_config = None
 
         # TTS state
         self.tts_config: dict = {}
@@ -114,6 +115,19 @@ class Broadcaster:
         theme = str((appearance_cfg or {}).get("theme", "mocha-teal")).strip() or "mocha-teal"
         self.current_theme = theme
         self.last_theme = {"type": "theme_update", "theme": theme}
+
+    def init_ending(self, ending_cfg: dict | None, channel: str = "") -> None:
+        """Initialize Ending Card text/schedule/links broadcast payload."""
+        cfg = ending_cfg or {}
+        clean_ch = str(channel or "").strip().lstrip("#")
+        default_twitch = f"twitch.tv/{clean_ch}" if clean_ch else ""
+        self.last_ending_config = {
+            "type": "ending_config",
+            "message": str(cfg.get("message") or "thanks for watching").strip(),
+            "next_stream": str(cfg.get("next_stream", "")).strip(),
+            "twitch": str(cfg.get("twitch") if cfg.get("twitch") is not None else default_twitch).strip(),
+            "discord": str(cfg.get("discord", "")).strip(),
+        }
 
     # ── TTS integration ──────────────────────────────────────────────────
 
@@ -310,6 +324,8 @@ class Broadcaster:
                 await socket.send_str(base.encode(self.last_media_mode))
             if self.last_media_request and self.last_media_request.get("user"):
                 await socket.send_str(base.encode(self.last_media_request))
+            if self.last_ending_config:
+                await socket.send_str(base.encode(self.last_ending_config))
         except Exception:
             pass
 
@@ -421,6 +437,8 @@ class Broadcaster:
         elif msg_type == "theme_update":
             self.last_theme = payload
             self.current_theme = payload.get("theme", self.current_theme)
+        elif msg_type == "ending_config":
+            self.last_ending_config = payload
         elif msg_type == "sounds_update":
             self.last_sounds_config = payload
         elif msg_type == "stream_stats":

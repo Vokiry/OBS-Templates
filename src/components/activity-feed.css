@@ -25,7 +25,7 @@
   letter-spacing: var(--letter-spacing-mono);
   text-transform: lowercase;
   color: var(--label-color);
-  background: rgba(21, 28, 36, 0.5);
+  background: var(--color-surface-header);
   transition: color var(--border-hover-transition);
   user-select: none;
 }
@@ -86,13 +86,13 @@
   gap: var(--space-2);
   padding: 6px 12px;
   border-bottom: var(--border-width) solid var(--color-border-faint);
-  border-radius: var(--radius-none, 0);
+  border-radius: var(--radius-panel);
   font-size: var(--text-sm);
   transition: background-color var(--anim-fast) var(--anim-ease);
 }
 
 .activity-feed__item:hover {
-  background-color: rgba(232, 238, 242, 0.04);
+  background-color: var(--color-hover-tint);
 }
 
 .activity-feed__item:last-child {

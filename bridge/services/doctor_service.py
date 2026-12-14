@@ -11,6 +11,7 @@ def collect_doctor_diagnostics(
     src_dir: Path,
     adapter_mgr=None,
     adapter_states=None,
+    network_service=None,
 ) -> dict:
     """Collect runtime diagnostic health report for all system modules."""
     server_cfg = config.get("server", {})
@@ -111,5 +112,15 @@ def collect_doctor_diagnostics(
             ),
             "has_lyrics": bool((broadcaster.last_lyrics or {}).get("has_synced", False)),
         },
+        "network": (
+            network_service.get_public_status()
+            if network_service is not None
+            else {
+                "transport": config.get("network", {}).get("transport", "auto"),
+                "playbackMode": config.get("network", {}).get("playback_mode", "auto"),
+                "ytDlpAvailable": False,
+                "tlsSplitRunning": False,
+            }
+        ),
         "stream_stats": broadcaster.last_stream_stats,
     }

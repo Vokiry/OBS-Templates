@@ -26,27 +26,85 @@
       <span class="ending-card__offline">system offline</span>
     </div>
   </div>
+  <script src="overlay.js"></script>
   <script>
     (() => {
     const params = new URLSearchParams(location.search);
-    if (params.has('message')) {
-      const el = document.querySelector('.ending-card__message');
-      if (el) el.textContent = params.get('message');
+    const msgEl = document.querySelector('.ending-card__message');
+    const nextWrap = document.querySelector('.ending-card__next');
+    const timeEl = document.querySelector('.ending-card__time');
+    const linksWrap = document.querySelector('.ending-card__links');
+
+    const overrides = {
+      message: params.get('message'),
+      next: params.get('next'),
+      twitch: params.get('twitch'),
+      discord: params.get('discord'),
+    };
+
+    function applyEndingConfig(cfg = {}) {
+      const message = overrides.message ?? cfg.message ?? 'thanks for watching';
+      const next = overrides.next ?? cfg.next_stream ?? 'fri 20:00';
+      const twitch = overrides.twitch ?? cfg.twitch ?? '';
+      const discord = overrides.discord ?? cfg.discord ?? '';
+
+      if (msgEl) msgEl.textContent = message;
+      if (nextWrap && timeEl) {
+        if (next) {
+          nextWrap.style.display = '';
+          timeEl.textContent = next;
+        } else {
+          nextWrap.style.display = 'none';
+        }
+      }
+      if (linksWrap) {
+        const items = [twitch, discord].map(s => String(s || '').trim()).filter(Boolean);
+        if (items.length > 0) {
+          linksWrap.style.display = '';
+          linksWrap.innerHTML = '';
+          for (const text of items) {
+            const span = document.createElement('span');
+            span.textContent = text;
+            linksWrap.appendChild(span);
+          }
+        } else if (!cfg._fromServer) {
+          // Keep clean fallback placeholders before config arrives
+        } else {
+          linksWrap.style.display = 'none';
+        }
+      }
     }
-    if (params.has('next')) {
-      const el = document.querySelector('.ending-card__time');
-      if (el) el.textContent = params.get('next');
-    }
-    if (params.has('twitch')) {
-      const el = document.getElementById('link-twitch');
-      if (el) el.textContent = params.get('twitch');
-    }
-    if (params.has('discord')) {
-      const el = document.getElementById('link-discord');
-      if (el) el.textContent = params.get('discord');
+
+    // Apply URL query overrides immediately
+    applyEndingConfig({
+      twitch: overrides.twitch ?? 'twitch.tv/channel',
+      discord: overrides.discord ?? 'discord.gg/channel',
+    });
+
+    const wsParam = params.get('ws');
+    if (wsParam !== 'off') {
+      const wsUrl = wsParam || `ws://${location.host || '127.0.0.1:8787'}/events`;
+      let retryDelay = 1000;
+      const connect = () => {
+        const socket = new WebSocket(wsUrl);
+        socket.onopen = () => { retryDelay = 1000; };
+        socket.onmessage = (msg) => {
+          try {
+            const data = JSON.parse(msg.data);
+            if (data && data.type === 'ending_config') {
+              applyEndingConfig({ ...data, _fromServer: true });
+            }
+          } catch (e) {}
+        };
+        socket.onclose = () => {
+          setTimeout(connect, retryDelay);
+          retryDelay = Math.min(retryDelay * 2, 10000);
+        };
+        socket.onerror = () => socket.close();
+      };
+      connect();
     }
     })();
   </script>
-  <script src="overlay.js"></script>
 </body>
 </html>
