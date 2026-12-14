@@ -69,7 +69,7 @@
                 "height": 340,
                 "fps": 60,
                 "reroute_audio": false,
-                "restart_when_active": false,
+                "restart_when_active": true,
                 "shutdown": false
             },
             "mixers": 255,
@@ -103,8 +103,8 @@
                 "height": 52,
                 "fps": 15,
                 "reroute_audio": false,
-                "restart_when_active": false,
-                "shutdown": false
+                "restart_when_active": true,
+                "shutdown": true
             },
             "mixers": 255,
             "sync": 0,
@@ -171,7 +171,7 @@
                 "height": 720,
                 "fps": 30,
                 "reroute_audio": false,
-                "restart_when_active": false,
+                "restart_when_active": true,
                 "shutdown": false
             },
             "mixers": 255,
@@ -307,7 +307,7 @@
                 "height": 420,
                 "fps": 30,
                 "reroute_audio": false,
-                "restart_when_active": false,
+                "restart_when_active": true,
                 "shutdown": false
             },
             "mixers": 255,
@@ -341,7 +341,7 @@
                 "height": 124,
                 "fps": 20,
                 "reroute_audio": false,
-                "restart_when_active": false,
+                "restart_when_active": true,
                 "shutdown": false
             },
             "mixers": 255,
@@ -375,7 +375,7 @@
                 "height": 180,
                 "fps": 30,
                 "reroute_audio": false,
-                "restart_when_active": false,
+                "restart_when_active": true,
                 "shutdown": false
             },
             "mixers": 255,
@@ -409,7 +409,7 @@
                 "height": 124,
                 "fps": 30,
                 "reroute_audio": false,
-                "restart_when_active": false,
+                "restart_when_active": true,
                 "shutdown": false
             },
             "mixers": 255,

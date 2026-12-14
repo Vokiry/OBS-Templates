@@ -784,7 +784,7 @@ class MediaService:
         self.last_track_state = payload
         await self.broadcaster.broadcast(payload)
 
-        # If track changed and status is Playing, fetch lyrics only when enabled.
+        # If track changed and status is Playing, clear stale lyrics and fetch new ones.
         if (
             self.config.get("show_lyrics", True)
             and track_hash
@@ -794,6 +794,15 @@ class MediaService:
             self._active_track_hash = track_hash
             if self._lyrics_fetch_task and not self._lyrics_fetch_task.done():
                 self._lyrics_fetch_task.cancel()
+            self.last_lyrics_state = {
+                "type": "lyrics_update",
+                "track": f"{artist} — {title}" if artist and title else (title or artist),
+                "instrumental": False,
+                "has_synced": False,
+                "lines": [],
+                "source": "loading",
+            }
+            await self.broadcaster.broadcast(self.last_lyrics_state)
             task = asyncio.create_task(
                 self._load_and_broadcast_lyrics(
                     artist=artist,

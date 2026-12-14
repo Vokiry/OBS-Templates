@@ -49,7 +49,7 @@ obs-templates/
 - **`/preview`** — витрина предпросмотра всех компактных (`?fit=1`) оверлеев и переключения тем (доступна с `--settings`).
 - **`/panels`** — генератор Twitch-панелей в стилистике system24 (доступен с флагом `--settings`).
 - **`/src/...`** — раздача оверлеев, стилей, компонентов, локальных шрифтов, переходов и звуков.
-- **`/events`** — WebSocket-шина (`ws://127.0.0.1:8787/events`). Поддерживает многопоточную рассылку и кэширование состояний (статус сцены, тема, DND, активный опрос, прогноз, смайлы, бейджи, цель, текущий трек, лирика) для мгновенной доставки новым оверлеям.
+- **`/events`** — WebSocket-шина (`ws://127.0.0.1:8787/events`). Поддерживает фильтрацию по топикам (`?topics=theme_update,goal_update,...`; без параметра клиент получает все события) и кэширование состояний (статус сцены, тема, DND, активный опрос, прогноз, смайлы, бейджи, цель, текущий трек, лирика) для мгновенной доставки новым оверлеям.
 - **`GET /health`** — JSON-статус работы сервера, количества подключённых оверлеев, активных адаптеров, темы, DND и режима настроек.
 - **`GET /api/doctor` / `GET /api/system/doctor`** — расширенная диагностика всех модулей (защищено same-origin / API key).
 - **`GET /api/config` / `POST /api/config`** — чтение и атомарное сохранение настроек в `config.toml` (с валидацией, сохранением `.bak` бэкапа и live-перезагрузкой адаптеров) и `sounds.json`.
@@ -222,3 +222,37 @@ systemctl --user status system-bridge.service
 - **Стилизация**: CSS-файл размещается рядом с компонентом в `src/components/`, имена классов имеют префикс компонента (`.chat__*`, `.alert__*`), геометрия строится строго по токенам из `src/tokens/tokens.css` (радиус 0px, 1px границы).
 - **Изоляция скриптов**: все JS-скрипты оверлеев и компонентов оборачиваются в IIFE (`(() => { ... })()`), чтобы предотвратить конфликт глобальных переменных при подключении в общие страницы.
 - **Адаптеры**: новый адаптер создаётся в `bridge/adapters/<name>.py` с асинхронной функцией `run(config, broadcast)` и функцией `get_status()`, после чего регистрируется в `AdapterManager._prepare_sections()` в `bridge/core/adapter_manager.py`.
+
+---
+
+## 6. Известные ограничения OBS Studio / CEF и обязательные воркараунды
+
+Ниже зафиксированы неинтуитивные ограничения внешней среды (OBS Studio, `obs-browser`, CEF OSR на Linux), из-за которых в проекте намеренно используются конкретные воркараунды. **Не «упрощайте» и не удаляйте их без живой визуальной проверки переключения всех сцен в OBS.**
+
+### 6.1. Обязательный `restart_when_active: true` для всех Browser Sources в OBS (Linux software CEF OSR)
+
+- **Проблема**: На Linux (в частности NVIDIA / Wayland+XCB, OBS 33+, `obs-browser` 2.27+, CEF 156/158) `obs-browser` отключает аппаратное ускорение браузерных источников (`Blacklisted driver detected, disabling browser source hardware acceleration`) и работает в режиме программного Off-Screen Rendering (OSR).
+  Если у browser-источника выставлены одновременно `shutdown: false` и `restart_when_active: false`:
+  1. При уходе источника в неактивное состояние (`active` refcount падает `1 → 0` — источник отсутствует на новой сцене, либо присутствует на ней с `visible: false`, как `SYSTEM: State` на `SYSTEM: Main`) `obs-browser` вызывает `WasHidden(true)` и уничтожает GL-текстуру.
+  2. При возврате в активную сцену (`0 → 1`) программный CEF OSR регулярно **не пересоздаёт/не перерисовывает текстуру** — источник остаётся полностью прозрачным (`RGBA 0,0,0,0`) навсегда.
+  3. Никакие JS-трюки на стороне страницы (`touchCompositor()`, `requestAnimationFrame`, смена CSS/темы, WebSocket-события, даже 250ms DOM-тики в `now-playing.html`) не оживляют «залипшую» текстуру — помогает только `Reload`/`Refresh` источника.
+- **Почему нельзя «сделать проще» (`restart_when_active: false`)**: Интуитивно кажется, что `restart_when_active: false` нужен для persistent-источников (`Alerts`, `TTS`, `Media Request`, `Now Playing`, `Goal`), чтобы смена сцены не обрывала звук или видео. На практике в `obs-browser` флаг `restart_when_active: true` перезагружает источник **только при переходе `active` из `0 → 1`**. Пока источник присутствует в обеих сценах (`Main ↔ Starting Soon ↔ Chatting ↔ Break`), его счётчик активности остаётся `≥ 1` и **перезагрузка не происходит** (звук, алерты и YouTube не обрываются).
+- **Обязательное правило**:
+  - В `obs/generate_collection.py` **все** `browser_source` должны иметь `restart_when_active: True` (покрыто регрессионным тестом `test_obs_collection_sources_restart_when_active_and_no_orphans` в `tests/test_network_and_media.py`).
+  - Нестатусным и лёгким оверлеям без аудио/очереди (включая `SYSTEM: State`, `Background`, `Countdown`, `Ending Card`, `Chat (Starting Soon)`, `Chat`) дополнительно ставится `shutdown: True`, чтобы они не занимали память и CPU на сценах, где скрыты; их актуальное состояние мгновенно восстанавливается при подключении к `/events` из кэша `Broadcaster`.
+  - Аудио/видео-источники (`SYSTEM: Alerts`, `SYSTEM: TTS`, `SYSTEM: Media Request`) и рабочие виджеты `Main` (`SYSTEM: Chat (Main Sidebar)`, `SYSTEM: Now Playing`, `SYSTEM: Goal`) сохраняют `shutdown: False` + `restart_when_active: True`.
+
+### 6.2. Запуск OBS на Linux Wayland (`QT_QPA_PLATFORM=xcb`)
+
+- **Проблема**: Под чистым Wayland (KDE/GNOME) часть плагинов OBS (включая `obs-browser` CEF и сторонние доки) страдает от артефактов/крашей рендера окон.
+- **Воркараунд**: `start.sh --obs` намеренно выставляет `QT_QPA_PLATFORM=xcb` при запуске `obs`.
+
+### 6.3. Отсутствие `backdrop-filter: blur(...)` в CSS оверлеев
+
+- **Проблема**: Из-за программного CEF OSR на Linux каждый `backdrop-filter: blur()` пересчитывается на CPU каждый кадр, резко поднимая нагрузку OBS.
+- **Воркараунд**: Вместо размытия используются плотные полупрозрачные поверхности `--color-overlay` / `--color-surface` (покрыто тестом в `tests/test_wave3_frontend_ws.py`).
+
+### 6.4. Задержка активации YouTube stream relay (`available_at` / `sefc=1`)
+
+- **Проблема**: GoogleVideo/YouTube для извлечённых через `yt-dlp` прямых потоков выставляет серверное окно активации (~5 с, параметры `available_at` / `sefc=1`), из-за чего мгновенный GET возвращает `HTTP 403`.
+- **Воркараунд**: В `bridge/services/network_service.py` и `bridge/server/routes/media_routes.py` используется `yt-dlp[default]` (с `yt-dlp-ejs`) и обязательное ожидание активации URL перед проксированием в `<video>` оверлея `media-request.html`.

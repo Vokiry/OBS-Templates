@@ -572,7 +572,7 @@ async def test_dock_resume_action_resumes_local_media_service(tmp_path: Path):
         tracker.play.assert_awaited_once()
 
 
-def test_obs_collection_persistent_sources_do_not_restart_and_no_orphans():
+def test_obs_collection_sources_restart_when_active_and_no_orphans():
     from obs.generate_collection import build_collection
 
     col = build_collection()
@@ -585,8 +585,7 @@ def test_obs_collection_persistent_sources_do_not_restart_and_no_orphans():
     for src in browser_sources:
         name = src["name"]
         assert name in referenced, f"orphan source not placed in any scene: {name}"
-        if not src["settings"]["shutdown"]:
-            assert src["settings"]["restart_when_active"] is False, (
-                f"persistent source {name} must not set restart_when_active=True"
-            )
+        assert src["settings"]["restart_when_active"] is True, (
+            f"source {name} must set restart_when_active=True to avoid Linux software-CEF blank textures"
+        )
 

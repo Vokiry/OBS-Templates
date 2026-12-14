@@ -23,7 +23,11 @@ def make_browser_source(
     url = f"{BASE_URL}/src/overlays/{path}"
     if query:
         url += f"?{query}"
-    restart_flag = shutdown if restart_when_active is None else restart_when_active
+    # Keep restart_when_active=True by default: on Linux software CEF OSR, obs-browser
+    # destroys GL textures when a source becomes inactive (active refcount 1->0) and
+    # frequently fails to repaint on 0->1 without a reload. Sources shared across both
+    # scenes keep active>=1 and are NOT reloaded during live scene switches.
+    restart_flag = True if restart_when_active is None else restart_when_active
     return {
         "prev_ver": 537001985,
         "name": name,
@@ -143,9 +147,9 @@ def build_collection() -> dict:
         audio_monitor=True,
     )
 
-    # Single unified state indicator (updates dynamically via WebSocket status events)
+    # Single unified state indicator (stateless badge; server caches last_status)
     state_ind = make_browser_source(
-        "SYSTEM: State", "scene-indicator.html", "state=main&fit=1", width=340, height=52, fps=15, shutdown=False
+        "SYSTEM: State", "scene-indicator.html", "state=main&fit=1", width=340, height=52, fps=15, shutdown=True
     )
 
     chat_half = make_browser_source(
