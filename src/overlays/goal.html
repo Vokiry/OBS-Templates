@@ -27,6 +27,7 @@
     </div>
   </div>
 
+  <script src="../components/api-client.js"></script>
   <script src="overlay.js"></script>
   <script>
     (() => {
@@ -92,43 +93,24 @@
     // Initial render
     updateDisplay({});
 
-    const wsParam = params.get('ws');
-    if (wsParam !== 'off') {
-      const wsUrl = wsParam || `ws://${location.host || '127.0.0.1:8787'}/events`;
-      let retryDelay = 1000;
-
-      const connect = () => {
-        const socket = new WebSocket(wsUrl);
-        socket.onopen = () => {
-          retryDelay = 1000;
-        };
-        socket.onmessage = (event) => {
-          try {
-            const data = JSON.parse(event.data);
-            if (data.type === 'goal_update') {
-              if (data.enabled === false) {
-                goalBox.style.display = 'none';
-              } else {
-                goalBox.style.display = '';
-                updateDisplay({
-                  title: data.title || state.title,
-                  current: typeof data.current === 'number' ? data.current : state.current,
-                  target: typeof data.target === 'number' ? data.target : state.target,
-                  currency: data.currency || state.currency
-                });
-              }
-            }
-          } catch (e) {}
-        };
-        socket.onclose = () => {
-          setTimeout(connect, retryDelay);
-          retryDelay = Math.min(retryDelay * 2, 10000);
-        };
-        socket.onerror = () => socket.close();
-      };
-
-      connect();
-    }
+    SystemWS.connect({
+      topics: ['theme_update', 'goal_update'],
+      onMessage: (data) => {
+        if (data.type === 'goal_update') {
+          if (data.enabled === false) {
+            goalBox.style.display = 'none';
+          } else {
+            goalBox.style.display = '';
+            updateDisplay({
+              title: data.title || state.title,
+              current: typeof data.current === 'number' ? data.current : state.current,
+              target: typeof data.target === 'number' ? data.target : state.target,
+              currency: data.currency || state.currency
+            });
+          }
+        }
+      },
+    });
     })();
   </script>
 </body>

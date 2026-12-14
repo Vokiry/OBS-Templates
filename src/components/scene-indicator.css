@@ -67,6 +67,12 @@
   color: var(--state-ending);
 }
 
+.scene-indicator[data-state="offline"] .scene-indicator__dot,
+.scene-indicator[data-state="ending"] .scene-indicator__dot {
+  animation: none;
+  opacity: 0.65;
+}
+
 @keyframes indicator-pulse {
   0%,
   100% {
@@ -75,5 +81,11 @@
 
   50% {
     opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene-indicator__dot {
+    animation: none;
   }
 }

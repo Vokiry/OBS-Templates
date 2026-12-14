@@ -40,3 +40,10 @@
     opacity: 1;
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .activity-pulse__dot,
+  .activity-pulse__line {
+    animation: none;
+  }
+}

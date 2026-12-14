@@ -6,6 +6,16 @@
 (() => {
   'use strict';
 
+  // Sync active theme preset from URL param or localStorage
+  try {
+    const params = new URLSearchParams(location.search);
+    const theme = params.get('theme') || localStorage.getItem('system_theme');
+    if (theme) {
+      document.documentElement.dataset.theme = theme;
+      if (document.body) document.body.dataset.theme = theme;
+    }
+  } catch (e) {}
+
   const STORAGE_KEY = 'system24_twitch_panels_v2';
   let globalMode = 'card'; // 'card' or 'banner'
   let panels = [];
@@ -21,12 +31,12 @@
       mode: 'card',
       bannerVariant: 'standard',
       blocks: [
-        { type: 'text', content: 'VOKKIRY', style: 'lead' },
+        { type: 'text', content: 'YOUR CHANNEL', style: 'lead' },
         { type: 'text', content: 'streamer · developer · creative', style: 'normal' },
-        { type: 'text', content: 'variety gaming · tech & software engineering', style: 'normal' },
-        { type: 'text', content: 'stream starts ~19:00 MSK', style: 'dim' },
+        { type: 'text', content: 'variety gaming · tech & live coding', style: 'normal' },
+        { type: 'text', content: 'stream starts ~19:00', style: 'dim' },
         { type: 'divider', style: 'solid' },
-        { type: 'tags', tags: ['ARCH LINUX', 'PYTHON', 'NEOVIM', '1080P60'] }
+        { type: 'tags', tags: ['VARIETY', 'JUST CHATTING', 'LIVE CODING', '1080P60'] }
       ]
     }),
 
@@ -38,11 +48,11 @@
       blocks: [
         { type: 'kv', key: 'MON', value: '—', highlight: false },
         { type: 'kv', key: 'TUE', value: '—', highlight: false },
-        { type: 'kv', key: 'WED', value: '19:00 MSK', highlight: true },
+        { type: 'kv', key: 'WED', value: '19:00', highlight: true },
         { type: 'kv', key: 'THU', value: '—', highlight: false },
-        { type: 'kv', key: 'FRI', value: '19:00 MSK', highlight: true },
-        { type: 'kv', key: 'SAT', value: '16:00 MSK', highlight: true },
-        { type: 'kv', key: 'SUN', value: '16:00 MSK', highlight: true }
+        { type: 'kv', key: 'FRI', value: '19:00', highlight: true },
+        { type: 'kv', key: 'SAT', value: '16:00', highlight: true },
+        { type: 'kv', key: 'SUN', value: '16:00', highlight: true }
       ]
     }),
 
@@ -53,9 +63,9 @@
       bannerVariant: 'standard',
       blocks: [
         { type: 'text', content: 'Support the broadcast', style: 'lead' },
-        { type: 'text', content: 'Все донаты идут на развитие стрима и покупку железа.', style: 'normal' },
+        { type: 'text', content: 'Все донаты идут на развитие стрима и обновление оборудования.', style: 'normal' },
         { type: 'divider', style: 'solid' },
-        { type: 'link', label: 'DonationAlerts', url: 'https://www.donationalerts.com/r/vokkiry' }
+        { type: 'link', label: 'DonationAlerts', url: 'https://www.donationalerts.com/r/your_channel' }
       ]
     }),
 
@@ -65,12 +75,12 @@
       mode: 'card',
       bannerVariant: 'standard',
       blocks: [
-        { type: 'kv', key: 'CPU', value: 'AMD Ryzen 7 5800X3D', highlight: false },
-        { type: 'kv', key: 'GPU', value: 'RTX 4070 Ti SUPER', highlight: false },
-        { type: 'kv', key: 'RAM', value: '32 GB DDR4 3600', highlight: false },
-        { type: 'kv', key: 'OS', value: 'Arch Linux', highlight: false },
-        { type: 'kv', key: 'MIC', value: 'FIFINE K688', highlight: false },
-        { type: 'kv', key: 'MOUSE', value: 'Logitech G PRO X Superlight', highlight: false }
+        { type: 'kv', key: 'CPU', value: 'Ryzen 7 / Core i7', highlight: false },
+        { type: 'kv', key: 'GPU', value: 'RTX Series', highlight: false },
+        { type: 'kv', key: 'RAM', value: '32 GB DDR5', highlight: false },
+        { type: 'kv', key: 'OS', value: 'Linux / Windows', highlight: false },
+        { type: 'kv', key: 'MIC', value: 'Studio USB/XLR Mic', highlight: false },
+        { type: 'kv', key: 'MOUSE', value: 'Wireless Gaming Mouse', highlight: false }
       ]
     }),
 
@@ -80,10 +90,10 @@
       mode: 'card',
       bannerVariant: 'standard',
       blocks: [
-        { type: 'qa', q: 'Сколько тебе лет и откуда ты?', a: '24 года, вещаю из РФ.' },
-        { type: 'qa', q: 'Во что играешь на стримах?', a: 'Variety: соулслайки, инди, шутеры и лайвкодинг.' },
-        { type: 'qa', q: 'Какой стек разработки?', a: 'Python, TypeScript, Arch Linux + Neovim.' },
-        { type: 'qa', q: 'Когда следующий стрим?', a: 'Смотри панель расписания выше или анонсы в ТГ.' }
+        { type: 'qa', q: 'Расскажи коротко о себе?', a: 'Здесь можно указать имя, город и формат канала.' },
+        { type: 'qa', q: 'Во что играешь на стримах?', a: 'Variety: сюжетные игры, инди, шутеры и лайвкодинг.' },
+        { type: 'qa', q: 'Какие программы для стрима?', a: 'OBS Studio + SYSTEM Broadcast Templates.' },
+        { type: 'qa', q: 'Когда следующий стрим?', a: 'Смотри панель расписания выше или анонсы в Telegram.' }
       ]
     }),
 
@@ -93,10 +103,10 @@
       mode: 'card',
       bannerVariant: 'standard',
       blocks: [
-        { type: 'link', label: 'Discord', url: 'https://discord.gg/vokkiry' },
-        { type: 'link', label: 'Telegram', url: 'https://t.me/vokkiry' },
-        { type: 'link', label: 'GitHub', url: 'https://github.com/Vokiry' },
-        { type: 'link', label: 'YouTube', url: 'https://youtube.com/@vokkiry' }
+        { type: 'link', label: 'Discord', url: 'https://discord.gg/your_server' },
+        { type: 'link', label: 'Telegram', url: 'https://t.me/your_channel' },
+        { type: 'link', label: 'GitHub', url: 'https://github.com/your_handle' },
+        { type: 'link', label: 'YouTube', url: 'https://youtube.com/@your_channel' }
       ]
     }),
 
@@ -155,16 +165,32 @@
   // ──────────────────────────────────────────────
   // Canvas 2D Engine (Pixel-Perfect 640px @ 2x)
   // ──────────────────────────────────────────────
+  function getThemeCanvasColors() {
+    const cs = getComputedStyle(document.documentElement);
+    const pick = (name, fallback) => cs.getPropertyValue(name).trim() || fallback;
+    return {
+      bg: pick('--color-surface', '#181825'),
+      border: pick('--color-border', 'rgba(205, 214, 244, 0.25)'),
+      borderFaint: pick('--color-border-faint', 'rgba(205, 214, 244, 0.10)'),
+      accent: pick('--color-accent', '#94e2d5'),
+      accentDim: pick('--color-accent-dim', 'rgba(148, 226, 213, 0.35)'),
+      text: pick('--color-text', '#cdd6f4'),
+      muted: pick('--color-muted', '#a6adc8'),
+      headerTint: pick('--color-hover-tint', 'rgba(205, 214, 244, 0.04)'),
+    };
+  }
+
   function renderCardToCanvas(panel, forceMode) {
     const mode = forceMode || panel.mode || globalMode;
     const scale = 2; // 2x Retina scale
     const width = 320;
     const font = '"IBM Plex Mono", "JetBrains Mono", monospace';
-    const bg = '#151C24';
-    const border = 'rgba(232, 238, 242, 0.35)';
-    const accent = '#63E6BE';
-    const text = '#E8EEF2';
-    const muted = '#7E8B96';
+    const colors = getThemeCanvasColors();
+    const bg = colors.bg;
+    const border = colors.border;
+    const accent = colors.accent;
+    const text = colors.text;
+    const muted = colors.muted;
 
     let height = 80;
 
@@ -301,7 +327,7 @@
 
     } else {
       // Full Card Layout
-      ctx.fillStyle = 'rgba(232, 238, 242, 0.03)';
+      ctx.fillStyle = colors.headerTint;
       ctx.fillRect(1, 1, width - 2, 36);
 
       ctx.font = `700 13px ${font}`;
@@ -314,7 +340,7 @@
       ctx.textAlign = 'right';
       ctx.fillText(tag, width - 14, 23);
 
-      ctx.strokeStyle = 'rgba(232, 238, 242, 0.12)';
+      ctx.strokeStyle = colors.borderFaint;
       ctx.beginPath();
       ctx.moveTo(1, 37.5);
       ctx.lineTo(width - 1, 37.5);
@@ -333,12 +359,14 @@
               ctx.fillStyle = text;
             } else if (block.style === 'dim') {
               ctx.font = `400 11px ${font}`;
-              ctx.fillStyle = '#55606A';
+              ctx.fillStyle = muted;
+              ctx.globalAlpha = 0.72;
             } else {
               ctx.font = `400 12px ${font}`;
               ctx.fillStyle = muted;
             }
             ctx.fillText(line, 14, y);
+            ctx.globalAlpha = 1;
             y += 22;
           }
 
@@ -398,7 +426,7 @@
               y += 24;
             }
 
-            ctx.strokeStyle = 'rgba(99, 230, 190, 0.4)';
+            ctx.strokeStyle = colors.accentDim;
             ctx.strokeRect(curX + 0.5, y - 11.5, pw, 16);
 
             ctx.fillStyle = accent;
@@ -427,7 +455,7 @@
           y += 26;
 
         } else if (block.type === 'divider') {
-          ctx.strokeStyle = 'rgba(232, 238, 242, 0.12)';
+          ctx.strokeStyle = colors.borderFaint;
           ctx.beginPath();
           ctx.moveTo(14, y - 4);
           ctx.lineTo(width - 14, y - 4);
@@ -866,7 +894,7 @@
     document.getElementById('dock-panel-count').textContent = panels.length;
 
     if (panels.length === 0) {
-      editorList.innerHTML = `<div style="color:#7E8B96; font-size:12px; padding:32px 0;">
+      editorList.innerHTML = `<div style="color:var(--color-muted); font-size:12px; padding:32px 0;">
         No panels configured. Click one of the buttons above to add a panel or restore standard templates.
       </div>`;
     }
@@ -911,7 +939,7 @@
     let html = `<div class="panel-editor__header">
       <div class="panel-editor__title-wrap">
         <span class="panel-editor__title">${esc(panel.title)}</span>
-        <span style="font-size:10px; color:#7E8B96;">#${panel.id}</span>
+        <span style="font-size:10px; color:var(--color-muted);">#${panel.id}</span>
       </div>
       <div class="panel-editor__actions">
         <button class="panel-editor__btn ${isCard ? 'panel-editor__btn--active' : ''}" onclick="togglePanelMode(${panel.id})">${isCard ? 'CARD' : 'BANNER'}</button>
@@ -1065,7 +1093,7 @@
       </div>`;
 
     } else if (block.type === 'divider') {
-      bHtml += `<div style="font-size:10px; color:#7E8B96; padding:4px 0;">Solid TUI Separator Line (1px)</div>`;
+      bHtml += `<div style="font-size:10px; color:var(--color-muted); padding:4px 0;">Solid TUI Separator Line (1px)</div>`;
 
     } else if (block.type === 'progress') {
       bHtml += `<div class="block-item__grid-2" style="margin-bottom:6px;">

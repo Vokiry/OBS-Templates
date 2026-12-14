@@ -596,48 +596,37 @@
     });
   }
 
-  const wsParam = params.get('ws');
-  if (wsParam !== 'off') {
-    const wsUrl = SystemAPI.withKey(wsParam || `ws://${location.host || '127.0.0.1:8787'}/events`);
-    let retryDelay = 1000;
-    const connect = () => {
-      const socket = new WebSocket(wsUrl);
+  SystemWS.connect({
+    topics: ['theme_update', 'media_request', 'media_config', 'media_mode', 'media_control'],
+    onOpen: (socket) => {
       socketRef = socket;
-      socket.onopen = () => {
-        retryDelay = 1000;
-        refreshMediaConfig();
-      };
-      socket.onmessage = message => {
-        try {
-          const data = JSON.parse(message.data);
-          if (data.type === 'media_request') enqueueTrack(data);
-          else if (data.type === 'media_config') {
-            if (allowedDomains.includes(data.youtubeDomain)) youtubeDomain = data.youtubeDomain;
-            if (!params.has('mode') && allowedPlaybackModes.includes(data.playbackMode)) {
-              playbackMode = data.playbackMode;
-            }
-            if (typeof data.ytDlpAvailable === 'boolean') ytDlpAvailable = data.ytDlpAvailable;
-          } else if (data.type === 'media_mode') syncMediaMode(data);
-          else if (data.type === 'media_control') {
-            if (data.action === 'skip') skipTrack(data.origin, data.requestId, data.donationId);
-            else if (['toggle_pause', 'pause', 'resume'].includes(data.action)) togglePause(data.action);
-            else if (data.action === 'stop') {
-              trackQueue = [];
-              updateQueueBadge();
-              stopPlayback();
-            }
+      refreshMediaConfig();
+    },
+    onClose: (socket) => {
+      if (socketRef === socket) socketRef = null;
+    },
+    onMessage: (data) => {
+      try {
+        if (data.type === 'media_request') enqueueTrack(data);
+        else if (data.type === 'media_config') {
+          if (allowedDomains.includes(data.youtubeDomain)) youtubeDomain = data.youtubeDomain;
+          if (!params.has('mode') && allowedPlaybackModes.includes(data.playbackMode)) {
+            playbackMode = data.playbackMode;
           }
-        } catch (e) {
-          console.warn('Media request event failed:', e);
+          if (typeof data.ytDlpAvailable === 'boolean') ytDlpAvailable = data.ytDlpAvailable;
+        } else if (data.type === 'media_mode') syncMediaMode(data);
+        else if (data.type === 'media_control') {
+          if (data.action === 'skip') skipTrack(data.origin, data.requestId, data.donationId);
+          else if (['toggle_pause', 'pause', 'resume'].includes(data.action)) togglePause(data.action);
+          else if (data.action === 'stop') {
+            trackQueue = [];
+            updateQueueBadge();
+            stopPlayback();
+          }
         }
-      };
-      socket.onclose = () => {
-        if (socketRef === socket) socketRef = null;
-        setTimeout(connect, retryDelay);
-        retryDelay = Math.min(retryDelay * 2, 10000);
-      };
-      socket.onerror = () => socket.close();
-    };
-    connect();
-  }
+      } catch (e) {
+        console.warn('Media request event failed:', e);
+      }
+    },
+  });
 })();

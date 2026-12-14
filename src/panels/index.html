@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SYSTEM — Twitch Panel Constructor</title>
   <link rel="stylesheet" href="../base/fonts.css">
+  <link rel="stylesheet" href="../tokens/tokens.css">
   <link rel="stylesheet" href="panels.css">
 </head>
 <body>
@@ -16,7 +17,7 @@
         <div class="page-header__sub">Multi-format Channel Panel Constructor · 320px width (640px @ 2x Retina) · system24 TUI</div>
       </div>
       <div class="toolbar__group">
-        <span style="font-size: 10px; color: #7E8B96; letter-spacing: 0.08em; text-transform: uppercase;">Global Mode:</span>
+        <span style="font-size: 10px; color: var(--color-muted); letter-spacing: 0.08em; text-transform: uppercase;">Global Mode:</span>
         <button class="toolbar__btn toolbar__btn--accent" id="global-mode-card" onclick="setGlobalMode('card')">[ ALL CARDS ]</button>
         <button class="toolbar__btn" id="global-mode-banner" onclick="setGlobalMode('banner')">[ ALL BANNERS ]</button>
       </div>
@@ -79,7 +80,7 @@
         <div class="modal-box__title">TWITCH CHANNEL MARKDOWN BUNDLE</div>
         <button class="panel-editor__btn" onclick="closeMarkdownModal()">✕ CLOSE</button>
       </div>
-      <p style="font-size: 11px; color: #7E8B96; margin-bottom: 12px; line-height: 1.5;">
+      <p style="font-size: 11px; color: var(--color-muted); margin-bottom: 12px; line-height: 1.5;">
         Paste this Markdown into the description box under each corresponding Twitch panel.
       </p>
       <textarea class="modal-box__textarea" id="markdown-bundle-text" readonly></textarea>

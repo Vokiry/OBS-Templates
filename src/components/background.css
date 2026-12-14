@@ -11,23 +11,6 @@
   background-size: auto, auto, 64px 64px, 64px 64px, auto;
 }
 
-.bg-label {
-  position: absolute;
-  inset: 0;
-  z-index: var(--z-content);
-  display: grid;
-  place-items: center;
-  font-family: var(--font-display);
-  font-size: 180px;
-  font-weight: var(--text-weight-bold);
-  letter-spacing: var(--letter-spacing-mono);
-  text-transform: uppercase;
-  color: var(--color-text);
-  opacity: 0.03;
-  pointer-events: none;
-  white-space: nowrap;
-}
-
 /* Crisp 4-corner TUI technical frame (zero CPU animation cost) */
 .hud {
   position: absolute;
@@ -187,9 +170,9 @@
   pointer-events: none;
 }
 
-/* 2. Subtle Monospace Technical Ticker */
-.anim--matrix::before {
-  content: "SYS.ONLINE // 0x7F45 // TUI.V2 // LATENCY 0.8ms // CH_8787 // OK // SYNC_OK";
+/* 2. Subtle Monospace Technical Ticker (on .bg::after so it never collides with .fx--telemetry::before) */
+.anim--matrix .bg::after {
+  content: "SYS.ONLINE // 0x7F45 // TUI.V2 // LIVE_BUS // OK // SYNC_OK";
   position: absolute;
   left: calc(var(--safe-area) + 10px);
   top: 140px;
@@ -203,4 +186,12 @@
   opacity: 0.14;
   pointer-events: none;
   animation: bg-ticker-fade 5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim--drift .bg::before,
+  .anim--pulse .bg::before,
+  .anim--matrix .bg::after {
+    animation: none;
+  }
 }

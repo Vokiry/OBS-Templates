@@ -30,6 +30,7 @@ class Broadcaster:
     def __init__(self):
         self.clients: set[web.WebSocketResponse] = set()
         self._control_clients: set[web.WebSocketResponse] = set()
+        self._client_topics: dict[web.WebSocketResponse, set[str] | None] = {}
         self.last_status = None
         self.last_7tv_emotes = None
         self.last_twitch_badges = None
@@ -260,6 +261,13 @@ class Broadcaster:
 
     # ── WebSocket Lifecycle ──────────────────────────────────────────────
 
+    def _accepts(self, socket: web.WebSocketResponse, msg_type: str | None) -> bool:
+        """Return True if the client subscribed to msg_type (or subscribed to all topics)."""
+        topics = self._client_topics.get(socket)
+        if topics is None:
+            return True
+        return bool(msg_type) and msg_type in topics
+
     async def attach(self, request: web.Request) -> web.WebSocketResponse:
         """Attach a read-only overlay; only authenticated same-origin clients may send commands."""
         origin = request.headers.get("Origin", "")
@@ -272,30 +280,47 @@ class Broadcaster:
             log.warning("WebSocket connection rejected: max %d clients reached", self.MAX_CLIENTS)
             return web.Response(status=503, text="Too many connections")
 
+        raw_topics = request.query.get("topics", "").strip()
+        topics: set[str] | None = None
+        if raw_topics:
+            parsed = {t.strip() for t in raw_topics.split(",") if t.strip()}
+            if parsed:
+                topics = parsed
+
         control_allowed = (same_origin and not api_key_required()) or has_valid_api_key(request)
         socket = web.WebSocketResponse(heartbeat=20)
         await socket.prepare(request)
         self.clients.add(socket)
+        self._client_topics[socket] = topics
         if control_allowed:
             self._control_clients.add(socket)
-        log.info("overlay attached (%d total, control=%s)", len(self.clients), control_allowed)
+        log.info(
+            "overlay attached (%d total, control=%s, topics=%s)",
+            len(self.clients),
+            control_allowed,
+            ",".join(sorted(topics)) if topics else "all",
+        )
 
-        # Immediately send cached state to newly attached overlay
+        # Immediately send matching cached state to newly attached overlay
+        async def _send_cached(payload: dict) -> None:
+            if self._accepts(socket, payload.get("type")):
+                await socket.send_str(base.encode(payload))
+
         try:
             if self.last_status:
-                await socket.send_str(base.encode(self.last_status))
+                await _send_cached(self.last_status)
             if self.last_theme:
-                await socket.send_str(base.encode(self.last_theme))
+                await _send_cached(self.last_theme)
             if self.dnd_active:
-                await socket.send_str(base.encode({"type": "dnd_status", "active": True}))
+                await _send_cached({"type": "dnd_status", "active": True})
             if self.last_7tv_emotes:
-                await socket.send_str(base.encode(self.last_7tv_emotes))
+                await _send_cached(self.last_7tv_emotes)
             if self.last_twitch_badges:
-                await socket.send_str(base.encode(self.last_twitch_badges))
+                await _send_cached(self.last_twitch_badges)
             if self.last_sounds_config:
-                await socket.send_str(base.encode(self.last_sounds_config))
+                await _send_cached(self.last_sounds_config)
             if self.last_chat_config:
-                await socket.send_str(base.encode(self.last_chat_config))
+                await _send_cached(self.last_chat_config)
             if self.active_poll:
                 ends_at = self.active_poll.get("endsAt")
                 if ends_at:
@@ -305,33 +330,33 @@ class Broadcaster:
                     except Exception:
                         pass
                 if self.active_poll and self.active_poll.get("action") != "end":
-                    await socket.send_str(base.encode(self.active_poll))
+                    await _send_cached(self.active_poll)
             if self.active_prediction:
                 st = str(self.active_prediction.get("status", "")).lower()
                 if st in ("resolved", "canceled") or self.active_prediction.get("action") == "end":
                     self.active_prediction = None
                 else:
-                    await socket.send_str(base.encode(self.active_prediction))
-            if self.chat_history:
+                    await _send_cached(self.active_prediction)
+            if self.chat_history and self._accepts(socket, "chat_history"):
                 await socket.send_str(
                     base.encode({"type": "chat_history", "messages": list(self.chat_history)})
                 )
             if self.last_stream_stats:
-                await socket.send_str(base.encode(self.last_stream_stats))
+                await _send_cached(self.last_stream_stats)
             if self.last_goal:
-                await socket.send_str(base.encode(self.last_goal))
+                await _send_cached(self.last_goal)
             if self.last_now_playing:
-                await socket.send_str(base.encode(self.last_now_playing))
+                await _send_cached(self.last_now_playing)
             if self.last_lyrics:
-                await socket.send_str(base.encode(self.last_lyrics))
+                await _send_cached(self.last_lyrics)
             if self.last_media_mode:
-                await socket.send_str(base.encode(self.last_media_mode))
+                await _send_cached(self.last_media_mode)
             if self.last_media_request and self.last_media_request.get("user"):
-                await socket.send_str(base.encode(self.last_media_request))
+                await _send_cached(self.last_media_request)
             if self.last_media_config:
-                await socket.send_str(base.encode(self.last_media_config))
+                await _send_cached(self.last_media_config)
             if self.last_ending_config:
-                await socket.send_str(base.encode(self.last_ending_config))
+                await _send_cached(self.last_ending_config)
         except Exception:
             pass
 
@@ -349,6 +374,7 @@ class Broadcaster:
         finally:
             self.clients.discard(socket)
             self._control_clients.discard(socket)
+            self._client_topics.pop(socket, None)
             log.info("overlay detached (%d total)", len(self.clients))
         return socket
 
@@ -558,10 +584,10 @@ class Broadcaster:
                 self.active_prediction = payload
                 self._create_background_task(self._clear_prediction_delayed(12))
 
-        message = base.encode(payload)
-        clients = list(self.clients)
+        clients = [socket for socket in list(self.clients) if self._accepts(socket, msg_type)]
         if not clients:
             return
+        message = base.encode(payload)
         results = await asyncio.gather(
             *(socket.send_str(message) for socket in clients),
             return_exceptions=True,
@@ -570,3 +596,4 @@ class Broadcaster:
             if isinstance(result, Exception):
                 self.clients.discard(socket)
                 self._control_clients.discard(socket)
+                self._client_topics.pop(socket, None)

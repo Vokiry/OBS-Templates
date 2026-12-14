@@ -21,11 +21,10 @@
     </div>
   </div>
 
+  <script src="../components/api-client.js"></script>
   <script src="overlay.js"></script>
   <script>
-    const params = new URLSearchParams(location.search);
-    const wsParam = params.get('ws');
-    const WS_URL = wsParam || `ws://${location.host || '127.0.0.1:8787'}/events`;
+    (() => {
     const queue = [];
     let isPlaying = false;
     let currentAudio = null;
@@ -33,20 +32,17 @@
     let currentStartTimer = null;
     let playbackGeneration = 0;
 
-    function connectWS() {
-      const ws = new WebSocket(WS_URL);
-      ws.onmessage = event => {
-        let data;
-        try { data = JSON.parse(event.data); } catch { return; }
-        if (data.type === 'tts_speak') {
-          queue.push(data);
-          if (!isPlaying) playNext();
-        } else if (data.type === 'tts_stop') {
-          stopAll();
-        }
-      };
-      ws.onclose = () => setTimeout(connectWS, 2000);
-      ws.onerror = () => ws.close();
+    function releaseAudio(audio) {
+      if (!audio) return;
+      audio.onended = null;
+      audio.onerror = null;
+      audio.oncanplay = null;
+      audio.oncanplaythrough = null;
+      try {
+        audio.pause();
+        audio.removeAttribute('src');
+        audio.load();
+      } catch (e) {}
     }
 
     function playNext() {
@@ -88,8 +84,9 @@
       const cleanup = () => {
         if (cleaned) return;
         cleaned = true;
-        URL.revokeObjectURL(url);
         if (startTimer) clearTimeout(startTimer);
+        releaseAudio(audio);
+        URL.revokeObjectURL(url);
         if (currentAudio === audio) {
           currentAudio = null;
           currentObjectUrl = null;
@@ -119,11 +116,9 @@
         currentStartTimer = null;
       }
       if (currentAudio) {
-        try {
-          currentAudio.pause();
-          currentAudio.currentTime = 0;
-        } catch (e) {}
+        const audio = currentAudio;
         currentAudio = null;
+        releaseAudio(audio);
       }
       if (currentObjectUrl) {
         URL.revokeObjectURL(currentObjectUrl);
@@ -150,9 +145,18 @@
       return new Blob([bytes], { type });
     }
 
-    if (wsParam !== 'off') {
-      connectWS();
-    }
+    SystemWS.connect({
+      topics: ['theme_update', 'tts_speak', 'tts_stop'],
+      onMessage: (data) => {
+        if (data.type === 'tts_speak') {
+          queue.push(data);
+          if (!isPlaying) playNext();
+        } else if (data.type === 'tts_stop') {
+          stopAll();
+        }
+      },
+    });
+    })();
   </script>
 </body>
 </html>

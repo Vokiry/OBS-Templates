@@ -204,17 +204,17 @@
 }
 
 .chat__msg--announcement[data-color="blue"] {
-  border-left-color: #38bdf8;
+  border-left-color: var(--color-outcome-blue);
 }
 .chat__msg--announcement[data-color="blue"] .chat__announcement-header {
-  color: #38bdf8;
+  color: var(--color-outcome-blue);
 }
 
 .chat__msg--announcement[data-color="green"] {
-  border-left-color: #4ade80;
+  border-left-color: var(--color-success);
 }
 .chat__msg--announcement[data-color="green"] .chat__announcement-header {
-  color: #4ade80;
+  color: var(--color-success);
 }
 
 .chat__msg--announcement[data-color="orange"] {
@@ -225,10 +225,10 @@
 }
 
 .chat__msg--announcement[data-color="purple"] {
-  border-left-color: #c084fc;
+  border-left-color: var(--color-accent-tertiary);
 }
 .chat__msg--announcement[data-color="purple"] .chat__announcement-header {
-  color: #c084fc;
+  color: var(--color-accent-tertiary);
 }
 
 /* Channel Points Reward Message */
@@ -478,7 +478,8 @@
   display: none;
 }
 
-.chat__media img {
+.chat__media img,
+.chat__media video {
   width: auto;
   max-width: 100%;
   max-height: 160px;

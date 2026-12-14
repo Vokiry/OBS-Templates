@@ -63,6 +63,26 @@ function applyThemeUI(themeKey) {
   if (sSec) sSec.style.backgroundColor = info.secondary;
 }
 
+function setServerStatus(online, label) {
+  const el = document.getElementById('server-status');
+  if (!el) return;
+  el.textContent = label || (online ? '[ SERVER ONLINE ]' : '[ SERVER OFFLINE ]');
+  el.style.color = online ? 'var(--color-accent)' : 'var(--color-danger)';
+}
+
+function setSelectWithFallback(selectEl, value, suffix = '') {
+  if (!selectEl) return;
+  const strVal = String(value);
+  const exists = Array.from(selectEl.options).some(o => o.value === strVal);
+  if (!exists) {
+    const opt = document.createElement('option');
+    opt.value = strVal;
+    opt.textContent = `${strVal}${suffix} (из config.toml)`;
+    selectEl.appendChild(opt);
+  }
+  selectEl.value = strVal;
+}
+
 function setToggleState(id, isActive) {
   const btn = document.getElementById(id);
   if (!btn) return;
@@ -351,6 +371,7 @@ async function sendTestChatMessage() {
       statusEl.className = 'test-status-line is-pending';
     }
     const userNick = document.getElementById('chat-channel')?.value.trim() || 'Streamer';
+    const accentColor = getComputedStyle(document.documentElement).getPropertyValue('--color-accent').trim() || '#94e2d5';
     const res = await SystemAPI.fetch(`${API_BASE}/notify`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -359,7 +380,7 @@ async function sendTestChatMessage() {
         subtype: 'message',
         user: userNick,
         text: text,
-        color: '#63E6BE'
+        color: accentColor
       })
     });
     if (res.ok) {
@@ -410,8 +431,12 @@ async function handleBackupRestore(input) {
 async function runSystemDoctor() {
   try {
     const res = await SystemAPI.fetch(`${API_BASE}/api/doctor`);
-    if (!res.ok) return;
+    if (!res.ok) {
+      setServerStatus(false, (res.status === 401 || res.status === 403) ? '[ AUTH ERROR ]' : '[ SERVER ERROR ]');
+      return;
+    }
     const d = await res.json();
+    setServerStatus(true);
 
     // 1. Server
     const srvEl = document.getElementById('doc-server');
@@ -432,12 +457,23 @@ async function runSystemDoctor() {
     const chatEl = document.getElementById('doc-chat');
     if (chatEl) {
       const tc = d.twitch_chat || {};
-      if (tc.channel) {
-        chatEl.textContent = `● Чат: #${tc.channel} (${tc.emotes_count} 7TV) [ OK ]`;
-        chatEl.className = 'doctor-badge is-ok';
-      } else {
-        chatEl.textContent = '○ Чат: Не указан канал';
+      chatEl.title = '';
+      if (!tc.enabled) {
+        chatEl.textContent = '○ Чат: Выключен';
         chatEl.className = 'doctor-badge is-off';
+      } else if (!tc.channel) {
+        chatEl.textContent = '○ Чат: Не указан канал';
+        chatEl.className = 'doctor-badge is-warn';
+      } else if (tc.connected) {
+        chatEl.textContent = `● Чат: #${tc.channel} (${tc.emotes_count || 0} 7TV) [ OK ]`;
+        chatEl.className = 'doctor-badge is-ok';
+      } else if (tc.error) {
+        chatEl.textContent = `◌ Чат: Ошибка подключения`;
+        chatEl.className = 'doctor-badge is-warn';
+        chatEl.title = tc.error;
+      } else {
+        chatEl.textContent = `◌ Чат: Подключение к #${tc.channel}...`;
+        chatEl.className = 'doctor-badge is-warn';
       }
     }
 
@@ -445,9 +481,20 @@ async function runSystemDoctor() {
     const twEl = document.getElementById('doc-twitch');
     if (twEl) {
       const tw = d.twitch || {};
-      if (tw.authenticated) {
-        twEl.textContent = '● Twitch Events: Авторизован [ OK ]';
+      twEl.title = '';
+      if (!tw.enabled) {
+        twEl.textContent = '○ Twitch Events: Выключен';
+        twEl.className = 'doctor-badge is-off';
+      } else if (tw.connected) {
+        twEl.textContent = '● Twitch Events: Подключен [ OK ]';
         twEl.className = 'doctor-badge is-ok';
+      } else if (tw.error) {
+        twEl.textContent = '◌ Twitch Events: Ошибка';
+        twEl.className = 'doctor-badge is-warn';
+        twEl.title = tw.error;
+      } else if (tw.authenticated) {
+        twEl.textContent = '◌ Twitch Events: Подключение...';
+        twEl.className = 'doctor-badge is-warn';
       } else if (tw.configured) {
         twEl.textContent = '○ Twitch Events: Требуется вход';
         twEl.className = 'doctor-badge is-warn';
@@ -461,10 +508,14 @@ async function runSystemDoctor() {
     const daEl = document.getElementById('doc-da');
     if (daEl) {
       const da = d.donationalerts || {};
-      if (da.connected) {
+      daEl.title = '';
+      if (!da.enabled) {
+        daEl.textContent = '○ DonationAlerts: Выключен';
+        daEl.className = 'doctor-badge is-off';
+      } else if (da.connected) {
         daEl.textContent = '● DonationAlerts: Подключен [ OK ]';
         daEl.className = 'doctor-badge is-ok';
-      } else if (da.enabled && da.error) {
+      } else if (da.error) {
         daEl.textContent = '◌ DA: Ошибка сети / таймаут';
         daEl.className = 'doctor-badge is-warn';
         daEl.title = da.error;
@@ -484,11 +535,19 @@ async function runSystemDoctor() {
     const dxEl = document.getElementById('doc-dx');
     if (dxEl) {
       const dx = d.donatex || {};
-      if (dx.connected) {
+      dxEl.title = '';
+      if (!dx.enabled) {
+        dxEl.textContent = '○ DonateX: Выключен';
+        dxEl.className = 'doctor-badge is-off';
+      } else if (dx.connected) {
         dxEl.textContent = '● DonateX: Подключен [ OK ]';
         dxEl.className = 'doctor-badge is-ok';
+      } else if (dx.error) {
+        dxEl.textContent = '◌ DonateX: Ошибка сети';
+        dxEl.className = 'doctor-badge is-warn';
+        dxEl.title = dx.error;
       } else if (dx.configured) {
-        dxEl.textContent = '○ DonateX: Подключение...';
+        dxEl.textContent = '◌ DonateX: Подключение...';
         dxEl.className = 'doctor-badge is-warn';
       } else {
         dxEl.textContent = '○ DonateX: Не настроен';
@@ -573,6 +632,7 @@ async function runSystemDoctor() {
       }
     }
   } catch (e) {
+    setServerStatus(false);
     console.warn('System doctor error:', e);
   }
 }
@@ -580,7 +640,11 @@ async function runSystemDoctor() {
 async function loadConfig() {
   try {
     const res = await SystemAPI.fetch(`${API_BASE}/api/config`);
-    if (!res.ok) throw new Error('HTTP ' + res.status);
+    if (!res.ok) {
+      setServerStatus(false, (res.status === 401 || res.status === 403) ? '[ AUTH ERROR ]' : '[ SERVER ERROR ]');
+      throw new Error('HTTP ' + res.status);
+    }
+    setServerStatus(true);
     const data = await res.json();
     configData = data.config || {};
     const sounds = data.sounds || {};
@@ -616,7 +680,7 @@ async function loadConfig() {
     document.getElementById('chat-7tv-mirror').value = tc.seven_tv_mirror || 'https://enhanced.jeetbot.cc';
     const fadeSecVal = tc.fade_seconds !== undefined ? String(tc.fade_seconds) : '45';
     const fadeSel = document.getElementById('chat-fade-seconds');
-    if (fadeSel) fadeSel.value = fadeSecVal;
+    setSelectWithFallback(fadeSel, fadeSecVal, ' сек');
     runSystemDoctor();
 
     // 2. Twitch Events
@@ -719,9 +783,9 @@ async function loadConfig() {
     setToggleState('btn-tts-toggle', modules.tts);
     document.getElementById('tts-mode').value = ttsMode;
     document.getElementById('tts-reward-name').value = tts.reward_name || 'TTS';
-    if (tts.voice) document.getElementById('tts-voice').value = tts.voice;
+    if (tts.voice) setSelectWithFallback(document.getElementById('tts-voice'), tts.voice);
     const spVal = tts.speed ? (String(tts.speed) === '1' ? '1.0' : String(tts.speed)) : '1.0';
-    document.getElementById('tts-speed').value = spVal;
+    setSelectWithFallback(document.getElementById('tts-speed'), spVal, 'x');
     document.getElementById('tts-emotion').value = tts.emotion || 'neutral';
     const ttsVol = typeof tts.volume === 'number' ? Math.round(tts.volume * 100) : 80;
     document.getElementById('tts-volume').value = ttsVol;
@@ -742,6 +806,7 @@ async function loadConfig() {
     }
 
   } catch (e) {
+    setServerStatus(false);
     showStatus('[ Ошибка загрузки конфигурации ]');
     console.error('Config load failed:', e);
   }
@@ -891,6 +956,7 @@ async function saveConfiguration() {
     });
     const data = await res.json();
     if (res.ok && data.ok) {
+      await loadConfig();
       showStatus('[ ✓ НАСТРОЙКИ СОХРАНЕНЫ И ПРИМЕНЕНЫ НА ЛЕТУ ]');
     } else {
       showStatus(`[ Ошибка сохранения: ${data.error || 'неизвестно'} ]`);
@@ -922,16 +988,19 @@ function openTransitionsPreview() {
 }
 
 function copyMediaOverlayUrl(variant) {
-  let url = `${API_BASE}/src/overlays/now-playing.html?variant=${variant}`;
+  let rawUrl = `${API_BASE}/src/overlays/now-playing.html?variant=${encodeURIComponent(variant)}&fit=1`;
   if (variant === 'starting-soon' || variant === 'compact') {
-    url += '&pos=top-left';
+    rawUrl += '&pos=top-left';
   } else {
-    url += '&pos=bottom-left';
+    rawUrl += '&pos=bottom-left';
   }
+  const url = SystemAPI.withKey(rawUrl);
   if (navigator.clipboard) {
     navigator.clipboard.writeText(url)
       .then(() => showStatus('[ ✓ URL ОВЕРЛЕЯ СКОПИРОВАН: ' + url + ' ]'))
       .catch(() => prompt('Скопируйте URL оверлея:', url));
+  } else {
+    prompt('Скопируйте URL оверлея:', url);
   }
 }
 

@@ -41,7 +41,8 @@ class AlertQueue {
 
   async loadSoundConfig() {
     try {
-      const resp = await fetch('../sounds/sounds.json?t=' + Date.now(), { cache: 'no-store' });
+      const fetchFn = window.SystemAPI ? window.SystemAPI.fetch : fetch;
+      const resp = await fetchFn('../sounds/sounds.json?t=' + Date.now(), { cache: 'no-store' });
       if (resp.ok) {
         const data = await resp.json();
         this.updateSoundConfig(data);
@@ -72,16 +73,20 @@ class AlertQueue {
     return 'default';
   }
 
-  playSound(kind) {
-    if (!this.sfx || this.masterVolume <= 0) return;
+  playSound(kind, audios = null) {
+    if (!this.sfx || this.masterVolume <= 0) return null;
     const soundConfig = this.soundMap[kind] || this.soundMap.default;
-    if (!soundConfig || !soundConfig.file) return;
+    if (!soundConfig || !soundConfig.file) return null;
     try {
       const audio = new Audio(soundConfig.file);
       const vol = (soundConfig.volume ?? 0.8) * this.masterVolume;
       audio.volume = Math.max(0, Math.min(1, vol));
+      if (Array.isArray(audios)) audios.push(audio);
       audio.play().catch(e => console.warn('[SYSTEM alerts] audio play failed:', soundConfig.file, e));
-    } catch (e) {}
+      return audio;
+    } catch (e) {
+      return null;
+    }
   }
 
   enqueue(event) {
@@ -97,11 +102,11 @@ class AlertQueue {
   show(event) {
     this.activeCount += 1;
     const kind = this.resolveKind(event);
-    if (!event.dnd) {
-      setTimeout(() => this.playSound(kind), 50);
-    }
     const timers = [];
     const audios = [];
+    if (!event.dnd) {
+      timers.push(setTimeout(() => this.playSound(kind, audios), 50));
+    }
 
     const el = document.createElement('div');
     el.className = `alert alert--${kind}`;
@@ -172,7 +177,8 @@ class AlertQueue {
         voiceAudio.volume = Math.min(1, Math.max(0, this.masterVolume * 0.95));
         audios.push(voiceAudio);
 
-        voiceAudio.addEventListener('loadedmetadata', () => {
+        voiceAudio.onloadedmetadata = () => {
+          if (el.dataset.dismissed === '1') return;
           if (voiceAudio.duration && isFinite(voiceAudio.duration)) {
             const neededMs = Math.round(voiceAudio.duration * 1000) + 1200;
             if (neededMs > activeHoldMs) {
@@ -180,24 +186,28 @@ class AlertQueue {
               scheduleDismiss(activeHoldMs);
             }
           }
-        });
+        };
 
         // Start voice after initial alert sound (450ms)
         timers.push(setTimeout(() => {
-          voiceAudio.play().catch(() => {});
+          if (el.dataset.dismissed !== '1') {
+            voiceAudio.play().catch(() => {});
+          }
         }, 450));
 
-        voiceAudio.addEventListener('ended', () => {
+        voiceAudio.onended = () => {
+          if (el.dataset.dismissed === '1') return;
           if (aiAudio) {
             aiAudio.play().catch(() => {});
           } else {
             scheduleDismiss(800);
           }
-        });
+        };
 
-        voiceAudio.addEventListener('error', () => {
+        voiceAudio.onerror = () => {
+          if (el.dataset.dismissed === '1') return;
           scheduleDismiss(this.holdMs);
-        });
+        };
       } catch (e) {}
     }
 
@@ -207,16 +217,18 @@ class AlertQueue {
         aiAudio.volume = Math.min(1, Math.max(0, this.masterVolume * 0.95));
         audios.push(aiAudio);
 
-        aiAudio.addEventListener('loadedmetadata', () => {
+        aiAudio.onloadedmetadata = () => {
+          if (el.dataset.dismissed === '1') return;
           if (aiAudio.duration && isFinite(aiAudio.duration)) {
             activeHoldMs += Math.round(aiAudio.duration * 1000);
             scheduleDismiss(activeHoldMs);
           }
-        });
+        };
 
-        aiAudio.addEventListener('ended', () => {
+        aiAudio.onended = () => {
+          if (el.dataset.dismissed === '1') return;
           scheduleDismiss(800);
-        });
+        };
       } catch (e) {}
     }
 
@@ -244,11 +256,11 @@ class AlertQueue {
     });
 
     // Once opened, release fixed height to auto so text is never cut off
-    setTimeout(() => {
-      if (el.style.height !== '0px') {
+    timers.push(setTimeout(() => {
+      if (el.dataset.dismissed !== '1' && el.style.height !== '0px') {
         el.style.height = 'auto';
       }
-    }, 320);
+    }, 320));
 
     if (this.reducedMotion || safeTitle.length === 0) {
       spinner.replaceWith(this.doneMark());
@@ -317,8 +329,16 @@ class AlertQueue {
     timers.forEach(id => clearTimeout(id));
     if (Array.isArray(audios)) {
       audios.forEach(a => {
-        if (a && typeof a.pause === 'function') {
-          try { a.pause(); a.currentTime = 0; } catch (e) {}
+        if (!a) return;
+        a.onended = null;
+        a.onerror = null;
+        a.onloadedmetadata = null;
+        if (typeof a.pause === 'function') {
+          try {
+            a.pause();
+            a.removeAttribute('src');
+            a.load();
+          } catch (e) {}
         }
       });
     }

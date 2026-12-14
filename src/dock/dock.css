@@ -56,21 +56,21 @@ body {
 }
 
 .dock__tag {
-  color: var(--color-accent, #63E6BE) !important;
+  color: var(--color-accent) !important;
   font-weight: var(--text-weight-semibold);
   transition: color var(--anim-fast) var(--anim-ease);
 }
 
 .dock__tag.is-ok {
-  color: var(--color-accent, #63E6BE) !important;
+  color: var(--color-accent) !important;
 }
 
 .dock__tag.is-warn {
-  color: var(--color-warning, #E9B13C) !important;
+  color: var(--color-warning) !important;
 }
 
 .dock__tag.is-off {
-  color: var(--color-danger, #E5484D) !important;
+  color: var(--color-danger) !important;
   opacity: 0.9;
 }
 
@@ -85,7 +85,7 @@ body {
 }
 
 .dock__stream-stats.is-live {
-  color: var(--color-accent, #63E6BE);
+  color: var(--color-accent);
 }
 
 /* Compact Sections */
@@ -162,19 +162,19 @@ body {
 }
 
 .dock__btn:hover {
-  background: rgba(99, 230, 190, 0.12);
+  background: var(--color-accent-tint);
   border-color: var(--color-accent);
   color: var(--color-accent);
 }
 
 .dock__btn:active {
-  background: rgba(99, 230, 190, 0.25);
+  background: rgba(var(--accent-rgb), 0.25);
 }
 
 .dock__btn--active {
   border-color: var(--color-accent);
   color: var(--color-accent);
-  background: rgba(99, 230, 190, 0.08);
+  background: var(--color-accent-subtle);
   font-weight: var(--text-weight-semibold);
 }
 
@@ -224,7 +224,7 @@ body {
 .dock__dev-btn u {
   text-decoration: underline;
   text-underline-offset: 2px;
-  text-decoration-color: rgba(232, 238, 242, 0.25);
+  text-decoration-color: var(--color-border);
 }
 
 .dock__dev-btn:hover {

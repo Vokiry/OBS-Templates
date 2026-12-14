@@ -41,7 +41,7 @@
           <span class="quick-step__num">ШАГ 1</span>
           <div class="quick-step__content">
             <span class="quick-step__title">Twitch канал</span>
-            <span class="quick-step__desc">Введи логин в Модуле 01 и нажми кнопку Сохранить</span>
+            <span class="quick-step__desc">Введи логин в Модуле 02 и нажми кнопку Сохранить</span>
           </div>
         </div>
 
@@ -87,10 +87,10 @@
       <div class="settings-col">
         <div class="settings-col__title">// <span>SECTION A</span> : ЧАТ, ОЗВУЧКА И ВИДЖЕТЫ</div>
 
-    <!-- Module 0: Theme & Visual Appearance -->
+    <!-- Module 01: Theme & Visual Appearance -->
     <section class="settings-card" id="card-appearance">
       <div class="settings-card__header">
-        <span class="settings-card__label">[ 00 // ТЕМА ОФОРМЛЕНИЯ И БРЕНДИНГ ]</span>
+        <span class="settings-card__label">[ 01 // ТЕМА ОФОРМЛЕНИЯ И БРЕНДИНГ ]</span>
         <span id="theme-active-tag" style="font-size: 10px; color: var(--color-accent); letter-spacing: var(--letter-spacing-mono); font-weight: 600;">● MOCHA-TEAL</span>
       </div>
       <div class="form-grid">
@@ -146,14 +146,14 @@
         </div>
       </div>
       <div style="margin-top: 10px; display: flex; justify-content: flex-end;">
-        <a href="/preview" target="_blank" class="btn-secondary" style="text-decoration: none;">[ ВИТРИНА ОВЕРЛЕЕВ (/preview) ]</a>
+        <a href="/preview" target="_blank" class="btn-action" style="text-decoration: none;">[ ВИТРИНА ОВЕРЛЕЕВ (/preview) ]</a>
       </div>
     </section>
 
-    <!-- Module 1: Twitch Chat & 7TV -->
+    <!-- Module 02: Twitch Chat & 7TV -->
     <section class="settings-card">
       <div class="settings-card__header">
-        <span class="settings-card__label">[ 01 // TWITCH CHAT & 7TV ]</span>
+        <span class="settings-card__label">[ 02 // TWITCH CHAT & 7TV ]</span>
         <div class="settings-card__toggle">
           <button type="button" class="toggle-btn is-active" id="btn-chat-toggle" onclick="toggleModule('chat')">ON</button>
         </div>
@@ -161,7 +161,7 @@
       <div class="form-grid">
         <div class="form-group">
           <label class="form-label" for="chat-channel">Twitch Channel</label>
-          <input type="text" id="chat-channel" class="form-input" placeholder="vokkiry">
+          <input type="text" id="chat-channel" class="form-input" placeholder="your_channel">
           <span class="form-hint">Логин твоего канала Twitch строчными буквами</span>
         </div>
         <div class="form-group">
@@ -203,10 +203,10 @@
       </div>
     </section>
 
-    <!-- Module 8: Chat TTS (Yandex Alice) -->
+    <!-- Module 03: Chat TTS (Yandex Alice) -->
     <section class="settings-card">
       <div class="settings-card__header">
-        <span class="settings-card__label">[ 08 // ЧАТ TTS (СИНТЕЗ РЕЧИ АЛИСА) ]</span>
+        <span class="settings-card__label">[ 03 // ЧАТ TTS (СИНТЕЗ РЕЧИ АЛИСА) ]</span>
         <button type="button" class="toggle-btn" id="btn-tts-toggle" onclick="toggleModule('tts')">OFF</button>
       </div>
       <span class="form-hint">Голосовая озвучка сообщений чата через официальный шлюз Яндекс (Алиса, Крош, Робот и др.):</span>
@@ -298,14 +298,14 @@
       </div>
 
       <div class="form-hint" style="margin-top: 8px;">
-        Источник в OBS: <code>http://localhost:8787/src/overlays/tts.html</code> (включите флаг «Перенаправлять звук в OBS»)
+        Источник в OBS: <code>/src/overlays/tts.html?fit=1</code> (включите «Управлять аудио через OBS» и мониторинг в микшере)
       </div>
     </section>
 
-    <!-- Module 7: Donation Goal Widget Configuration -->
+    <!-- Module 04: Donation Goal Widget Configuration -->
     <section class="settings-card">
       <div class="settings-card__header">
-        <span class="settings-card__label">[ 07 // ЦЕЛЬ СБОРА (DONATION GOAL) ]</span>
+        <span class="settings-card__label">[ 04 // ЦЕЛЬ СБОРА (DONATION GOAL) ]</span>
         <button type="button" class="toggle-btn" id="btn-goal-toggle" onclick="toggleModule('goal')">ON</button>
       </div>
       <span class="form-hint">Независимый сбор средств, автоматически суммирующий донаты с DonationAlerts и DonateX:</span>
@@ -330,7 +330,7 @@
         </div>
       </div>
       <div class="form-hint" style="margin-top: 8px;">
-        URL для оверлея в OBS: <code>http://localhost:8787/src/overlays/goal.html?pos=top-left</code> (или <code>?variant=compact</code>)
+        URL для оверлея в OBS: <code>/src/overlays/goal.html?pos=top-left&amp;fit=1</code> (или <code>&amp;variant=compact</code>)
       </div>
     </section>
 
@@ -339,7 +339,7 @@
       <!-- Right Column: Sounds, Live Testing & Platform Integrations -->
       <div class="settings-col">
         <div class="settings-col__title">// <span>SECTION B</span> : ЗВУКИ, АЛЕРТЫ И ИНТЕГРАЦИИ</div>
-    <!-- Module 5: Alert Sound Files Selection -->
+    <!-- Module 05: Alert Sound Files Selection -->
     <section class="settings-card">
       <div class="settings-card__header">
         <span class="settings-card__label">[ 05 // ЗВУКИ ОПОВЕЩЕНИЙ (ALERT AUDIO FILES) ]</span>
@@ -347,7 +347,7 @@
       <span class="form-hint">Настройка общей громкости и привязка звуковых файлов (.wav, .mp3) к алертам:</span>
 
       <!-- Master Volume Slider -->
-      <div style="display: flex; align-items: center; justify-content: space-between; margin: 10px 0 14px; padding: 6px 10px; background: rgba(11, 15, 20, 0.4); border: var(--border-width) solid var(--color-border-faint);">
+      <div style="display: flex; align-items: center; justify-content: space-between; margin: 10px 0 14px; padding: 6px 10px; background: var(--color-surface-inset); border: var(--border-width) solid var(--color-border-faint);">
         <label class="form-label" for="alerts-volume" style="margin: 0;">Общая громкость алертов (Master Volume)</label>
         <div style="display: flex; align-items: center; gap: 10px; min-width: 220px;">
           <input type="range" id="alerts-volume" min="0" max="100" value="70" class="form-range" oninput="document.getElementById('alerts-volume-val').textContent = this.value + '%'">
@@ -429,10 +429,10 @@
       <div class="test-status-line" id="test-alert-status"></div>
     </section>
 
-    <!-- Module 2: Twitch Events -->
+    <!-- Module 07: Twitch Events -->
     <section class="settings-card">
       <div class="settings-card__header">
-        <span class="settings-card__label">[ 02 // TWITCH EVENTS & SUBS ]</span>
+        <span class="settings-card__label">[ 07 // TWITCH EVENTS & SUBS ]</span>
         <div class="settings-card__toggle">
           <button type="button" class="toggle-btn is-active" id="btn-twitch-toggle" onclick="toggleModule('twitch')">ON</button>
         </div>
@@ -463,10 +463,10 @@
       </div>
     </section>
 
-    <!-- Module 3: DonationAlerts -->
+    <!-- Module 08: DonationAlerts -->
     <section class="settings-card">
       <div class="settings-card__header">
-        <span class="settings-card__label">[ 03 // DONATIONALERTS ]</span>
+        <span class="settings-card__label">[ 08 // DONATIONALERTS ]</span>
         <div class="settings-card__toggle">
           <button type="button" class="toggle-btn is-active" id="btn-da-toggle" onclick="toggleModule('da')">ON</button>
         </div>
@@ -498,10 +498,10 @@
       </div>
     </section>
 
-    <!-- Module 4: DonateX -->
+    <!-- Module 09: DonateX -->
     <section class="settings-card">
       <div class="settings-card__header">
-        <span class="settings-card__label">[ 04 // DONATEX (ДОНАТЫ И ЗАКАЗ ТРЕКОВ) ]</span>
+        <span class="settings-card__label">[ 09 // DONATEX (ДОНАТЫ И ЗАКАЗ ТРЕКОВ) ]</span>
         <div class="settings-card__toggle">
           <button type="button" class="toggle-btn is-active" id="btn-dx-toggle" onclick="toggleModule('dx')">ON</button>
         </div>
@@ -518,10 +518,10 @@
       </div>
     </section>
 
-    <!-- Module 9: Scene Transitions -->
+    <!-- Module 10: Scene Transitions -->
     <section class="settings-card">
       <div class="settings-card__header">
-        <span class="settings-card__label">[ 09 // ПЕРЕХОДЫ СЦЕН (SCENE TRANSITIONS) ]</span>
+        <span class="settings-card__label">[ 10 // ПЕРЕХОДЫ СЦЕН (SCENE TRANSITIONS) ]</span>
         <div class="settings-card__toggle">
           <button type="button" class="toggle-btn is-active" id="btn-transitions-toggle" onclick="toggleModule('transitions')">ON</button>
         </div>
@@ -558,10 +558,10 @@
       </div>
     </section>
 
-    <!-- Module 10: Media Player & Synchronized Lyrics -->
+    <!-- Module 11: Media Player & Synchronized Lyrics -->
     <section class="settings-card">
       <div class="settings-card__header">
-        <span class="settings-card__label">[ 10 // МЕДИАПЛЕЕР И КАРАОКЕ (NOW PLAYING & LYRICS) ]</span>
+        <span class="settings-card__label">[ 11 // МЕДИАПЛЕЕР И КАРАОКЕ (NOW PLAYING & LYRICS) ]</span>
         <div class="settings-card__toggle">
           <button type="button" class="toggle-btn" id="btn-media-toggle" onclick="toggleModule('media')">OFF</button>
         </div>
@@ -578,14 +578,6 @@
           <label class="form-label" for="media-ignore">Игнорировать плееры</label>
           <input type="text" id="media-ignore" class="form-input" placeholder="firefox, chrome" value="firefox">
           <span class="form-hint">Через запятую (чтобы вкладки браузера не перехватывали виджет)</span>
-        </div>
-        <div class="form-group">
-          <label class="form-label" for="media-youtube-domain">YouTube домен для заказов треков</label>
-          <select id="media-youtube-domain" class="form-select">
-            <option value="youtube-nocookie.com">youtube-nocookie.com — приватность, меньше Error 153 (рекомендуется)</option>
-            <option value="youtube.com">youtube.com — для работы через Zapret / DPI bypass в РФ</option>
-          </select>
-          <span class="form-hint">nocookie не использует куки, лучше для Error 153 (missing referrer). youtube.com нужен если используешь свой Zapret (flowseal/gnupret)</span>
         </div>
       </div>
 
@@ -623,10 +615,10 @@
       </div>
     </section>
 
-    <!-- Module 11: YouTube DPI Bypass & Stream Relay -->
+    <!-- Module 12: YouTube DPI Bypass & Stream Relay -->
     <section class="settings-card">
       <div class="settings-card__header">
-        <span class="settings-card__label">[ 11 // YOUTUBE И ОБХОД БЛОКИРОВОК (USERSPACE) ]</span>
+        <span class="settings-card__label">[ 12 // YOUTUBE И ОБХОД БЛОКИРОВОК (USERSPACE) ]</span>
         <span id="network-dpi-tag" style="font-size: 10px; color: var(--color-muted); letter-spacing: var(--letter-spacing-mono);">● READY</span>
       </div>
       <span class="form-hint">Воспроизведение заказов YouTube в OBS через встроенный HTML5-релей моста (<code>yt-dlp</code>) с userspace TLS-Split и поддержкой локальных прокси — без прав администратора.</span>
@@ -668,6 +660,17 @@
             </label>
           </div>
           <span class="form-hint">Устраняет зависания на провайдерах со сломанным IPv6</span>
+        </div>
+      </div>
+
+      <div class="form-grid form-grid--full">
+        <div class="form-group">
+          <label class="form-label" for="media-youtube-domain">YouTube домен (резервный iframe)</label>
+          <select id="media-youtube-domain" class="form-select">
+            <option value="youtube-nocookie.com">youtube-nocookie.com — приватность, меньше Error 153 (рекомендуется)</option>
+            <option value="youtube.com">youtube.com — для системного Zapret / gnupret в режиме iframe</option>
+          </select>
+          <span class="form-hint">Используется только в режиме Iframe или как фоллбек, если HTML5-релей недоступен</span>
         </div>
       </div>
 

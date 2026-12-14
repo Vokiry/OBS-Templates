@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="../base/fonts.css">
   <link rel="stylesheet" href="../tokens/tokens.css">
   <link rel="stylesheet" href="../base/reset.css">
-  <link rel="stylesheet" href="dock.css?v=4">
+  <link rel="stylesheet" href="dock.css">
 </head>
 <body>
   <div class="dock">
@@ -22,11 +22,11 @@
         </div>
       </div>
       <div class="dock__status-bar">
-        <span class="dock__tag is-ok" id="bridge-status" style="color: var(--color-accent, #63E6BE);">● ONLINE</span>
-        <span class="dock__tag is-off" id="tag-tw" title="Twitch Events" style="color: var(--color-danger, #E5484D);">○ TW</span>
-        <span class="dock__tag is-off" id="tag-chat" title="Twitch Chat" style="color: var(--color-danger, #E5484D);">○ CHAT</span>
-        <span class="dock__tag is-off" id="tag-da" title="DonationAlerts" style="color: var(--color-danger, #E5484D);">○ DA</span>
-        <span class="dock__tag is-off" id="tag-dx" title="DonateX" style="color: var(--color-danger, #E5484D);">○ DX</span>
+        <span class="dock__tag is-ok" id="bridge-status">● ONLINE</span>
+        <span class="dock__tag is-off" id="tag-tw" title="Twitch Events">○ TW</span>
+        <span class="dock__tag is-off" id="tag-chat" title="Twitch Chat">○ CHAT</span>
+        <span class="dock__tag is-off" id="tag-da" title="DonationAlerts">○ DA</span>
+        <span class="dock__tag is-off" id="tag-dx" title="DonateX">○ DX</span>
         <span class="dock__stream-stats" id="stream-stats">[ OFFLINE ]</span>
       </div>
     </header>
@@ -79,7 +79,7 @@
         <button class="dock__btn" onclick="clearChat()">CLEAR CHAT</button>
       </div>
       <div class="dock__grid" style="margin-top: 3px;">
-        <button class="dock__btn" onclick="stopTTS()" style="color: var(--color-danger, #E5484D);">STOP TTS</button>
+        <button class="dock__btn" onclick="stopTTS()" style="color: var(--color-danger);">STOP TTS</button>
         <button class="dock__btn" onclick="toggleDND()" id="btn-dnd" title="Do Not Disturb: mute alert sounds & TTS during cutscenes">DND: OFF</button>
       </div>
     </div>

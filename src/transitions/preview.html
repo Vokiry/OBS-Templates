@@ -38,12 +38,13 @@
       font-size: 0.875rem;
       color: var(--color-muted);
     }
-    select, input[type=range] {
+    select {
       background: var(--color-surface);
       color: var(--color-text);
       border: 1px solid var(--color-border);
       font-family: inherit;
       font-size: 0.875rem;
+      padding: 0.35rem 0.6rem;
     }
     button {
       background: var(--color-accent);
@@ -123,6 +124,15 @@
 
   <script>
     (() => {
+      try {
+        const params = new URLSearchParams(location.search);
+        const theme = params.get('theme') || localStorage.getItem('system_theme');
+        if (theme) {
+          document.documentElement.dataset.theme = theme;
+          if (document.body) document.body.dataset.theme = theme;
+        }
+      } catch (e) {}
+
       const select = document.getElementById('effect');
       const dur = document.getElementById('dur');
       const playBtn = document.getElementById('play');
@@ -140,10 +150,16 @@
 
       function show(effect) {
         dur.textContent = durations[effect];
-        Object.values(videos).forEach(v => { v.pause(); v.style.display = 'none'; });
-        videos[effect].style.display = 'block';
-        videos[effect].currentTime = 0;
-        videos[effect].play().catch(() => {});
+        Object.values(videos).forEach(v => {
+          v.pause();
+          const card = v.closest('.card');
+          if (card) card.style.display = 'none';
+        });
+        const target = videos[effect];
+        const targetCard = target.closest('.card');
+        if (targetCard) targetCard.style.display = 'flex';
+        target.currentTime = 0;
+        target.play().catch(() => {});
       }
 
       select.addEventListener('change', () => show(select.value));

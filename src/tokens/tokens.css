@@ -28,6 +28,7 @@
   --color-outcome-pink: #f5c2e7;
   --color-text: #cdd6f4;
   --color-muted: #a6adc8;
+  --color-success: #a6e3a1;
   --color-warning: #f9e2af;
   --color-warning-tint: rgba(var(--warning-rgb), 0.12);
   --color-danger: #f38ba8;
@@ -134,6 +135,7 @@
   --color-outcome-pink: #f5c2e7;
   --color-text: #cdd6f4;
   --color-muted: #a6adc8;
+  --color-success: #a6e3a1;
   --color-warning: #f9e2af;
   --color-danger: #f38ba8;
 }
@@ -160,6 +162,7 @@
   --color-outcome-pink: #f5c2e7;
   --color-text: #cdd6f4;
   --color-muted: #a6adc8;
+  --color-success: #a6e3a1;
   --color-warning: #f9e2af;
   --color-danger: #f38ba8;
 }
@@ -186,6 +189,7 @@
   --color-outcome-pink: #f5c2e7;
   --color-text: #cdd6f4;
   --color-muted: #a6adc8;
+  --color-success: #a6e3a1;
   --color-warning: #f9e2af;
   --color-danger: #f38ba8;
 }
@@ -212,6 +216,7 @@
   --color-outcome-pink: #f5c2e7;
   --color-text: #cdd6f4;
   --color-muted: #a6adc8;
+  --color-success: #a6e3a1;
   --color-warning: #f9e2af;
   --color-danger: #f38ba8;
 }
@@ -238,6 +243,7 @@
   --color-outcome-pink: #f472b6;
   --color-text: #E8EEF2;
   --color-muted: #7E8B96;
+  --color-success: #4ade80;
   --color-warning: #E9B13C;
   --color-danger: #E5484D;
   --color-border: rgba(232, 238, 242, 0.35);

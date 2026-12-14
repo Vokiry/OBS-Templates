@@ -18,6 +18,10 @@
       online
     </span>
   </div>
+  <script src="../components/api-client.js"></script>
   <script src="overlay.js"></script>
+  <script>
+    SystemWS.connect({ topics: ['theme_update'] });
+  </script>
 </body>
 </html>

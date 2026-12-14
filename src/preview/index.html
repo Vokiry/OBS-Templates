@@ -203,6 +203,13 @@
       const toast = document.getElementById('toast');
       const frames = () => Array.from(document.querySelectorAll('iframe'));
 
+      if (window.SystemAPI && SystemAPI.key) {
+        frames().forEach(f => {
+          const raw = f.getAttribute('src');
+          if (raw) f.src = SystemAPI.withKey(raw);
+        });
+      }
+
       function setStatus(msg) {
         if (toast) toast.textContent = msg;
       }

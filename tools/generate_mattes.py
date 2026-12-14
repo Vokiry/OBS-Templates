@@ -32,19 +32,6 @@ HEIGHT = 1080
 FPS = 60
 
 
-def header(w: int, h: int) -> bytes:
-    """PGM P5 header for rawvideo pipe (not actually used — rawvideo needs no header)."""
-    return f"P5\n{w} {h}\n255\n".encode("ascii")
-
-
-def black(w: int, h: int) -> bytes:
-    return bytes(w * h)
-
-
-def white(w: int, h: int) -> bytes:
-    return bytes([255] * (w * h))
-
-
 def doom_melt_frame(t: float, duration_ms: int, width: int = WIDTH, height: int = HEIGHT, seed: int = 0xDEAD) -> bytes:
     """Doom (1993) level-load melt: columns drip down revealing scene B.
 

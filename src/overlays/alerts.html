@@ -15,8 +15,9 @@
     <div class="alerts"></div>
   </div>
 
-  <script src="../components/alerts.js"></script>
+  <script src="../components/api-client.js"></script>
   <script src="overlay.js"></script>
+  <script src="../components/alerts.js"></script>
   <script>
     (() => {
     const params = new URLSearchParams(location.search);
@@ -62,38 +63,21 @@
       }
     }
 
-    const wsParam = params.get('ws');
-    if (wsParam !== 'off') {
-      const wsUrl = wsParam || `ws://${location.host || '127.0.0.1:8787'}/events`;
-      let retryDelay = 1000;
-
-      const connect = () => {
-        const socket = new WebSocket(wsUrl);
-        socket.onopen = () => {
-          retryDelay = 1000;
-          queue.loadSoundConfig();
-        };
-        socket.onmessage = (message) => {
-          try {
-            const data = JSON.parse(message.data);
-            if (data.type === 'alert' && data.title) {
-              queue.enqueue(data);
-            } else if (data.type === 'alert_skip') {
-              queue.skipCurrent();
-            } else if (data.type === 'sounds_update') {
-              queue.updateSoundConfig(data);
-            }
-          } catch (error) {}
-        };
-        socket.onclose = () => {
-          setTimeout(connect, retryDelay);
-          retryDelay = Math.min(retryDelay * 2, 10000);
-        };
-        socket.onerror = () => socket.close();
-      };
-
-      connect();
-    }
+    SystemWS.connect({
+      topics: ['theme_update', 'alert', 'alert_skip', 'sounds_update'],
+      onOpen: () => {
+        queue.loadSoundConfig();
+      },
+      onMessage: (data) => {
+        if (data.type === 'alert' && data.title) {
+          queue.enqueue(data);
+        } else if (data.type === 'alert_skip') {
+          queue.skipCurrent();
+        } else if (data.type === 'sounds_update') {
+          queue.updateSoundConfig(data);
+        }
+      },
+    });
     })();
   </script>
 </body>
