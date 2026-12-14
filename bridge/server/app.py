@@ -45,10 +45,18 @@ def build_app(
     # Initialize Media Service, Media Coordinator & Network Service
     media_srv = media_service or MediaService(broadcaster, config)
     media_coord = media_coordinator or MediaCoordinator(
-        media_srv, broadcaster, auto_pause=bool(config.get("media", {}).get("auto_pause", True))
+        media_srv,
+        broadcaster,
+        auto_pause=bool(config.get("media", {}).get("auto_pause", True)),
+        adapter_mgr=adapter_mgr,
     )
+    if media_coord.adapter_mgr is None and adapter_mgr is not None:
+        media_coord.adapter_mgr = adapter_mgr
     net_srv = network_service or NetworkService(config)
     broadcaster.media_coordinator = media_coord
+    broadcaster.adapter_mgr = adapter_mgr
+    if adapter_mgr is not None and getattr(adapter_mgr, "network_service", None) is None:
+        adapter_mgr.network_service = net_srv
 
     # 1. Pre-cache sound catalog
     sounds_json_path = src_dir / "sounds" / "sounds.json"
@@ -78,9 +86,8 @@ def build_app(
     tts_cfg = dict(config.get("tts", {}))
     broadcaster.init_tts(tts_cfg)
 
-    # 5. Initialize Appearance, Theme & Ending Card
-    if "appearance" in config:
-        broadcaster.init_appearance(config["appearance"])
+    # 5. Initialize Appearance, Theme & Ending Card (always emit canonical default theme)
+    broadcaster.init_appearance(config.get("appearance", {}))
     broadcaster.init_ending(config.get("ending"), tc_cfg_init.get("channel", ""))
 
     adapter_states = {
@@ -125,6 +132,7 @@ def build_app(
         media_service=media_srv,
         media_coordinator=media_coord,
         network_service=net_srv,
+        adapter_states=adapter_states,
     )
     register_media_routes(
         app=app,
@@ -133,6 +141,8 @@ def build_app(
         media_service=media_srv,
         media_coordinator=media_coord,
         network_service=net_srv,
+        adapter_mgr=adapter_mgr,
+        enable_settings=enable_settings,
     )
     register_auth_routes(app, config, enable_settings)
 

@@ -123,9 +123,10 @@ async def refresh_da_token(client_id: str, client_secret: str, refresh_token: st
 
 
 class DonationAlertsAdapter:
-    def __init__(self, token: str, broadcast):
+    def __init__(self, token: str, broadcast, runtime_state=None):
         self.token = token.strip()
         self.broadcast = broadcast
+        self.runtime_state = runtime_state
         self.channel = None
 
     async def get_user_info(self) -> tuple[int, str]:
@@ -173,8 +174,12 @@ class DonationAlertsAdapter:
             if not client:
                 raise ValueError("Could not get Centrifugo client ID from handshake response")
 
-            is_connected = True
-            last_error = None
+            if self.runtime_state is not None:
+                self.runtime_state.connected = True
+                self.runtime_state.error = None
+            else:
+                is_connected = True
+                last_error = None
             log.info("donationalerts centrifugo connected (client: %s)", client)
 
             # 2. Subscribe to user channel via REST API
@@ -269,14 +274,26 @@ async def skip_donation() -> bool:
 
 async def run(config: dict, broadcast) -> None:
     global active_adapter, is_connected, last_error
-    token = config.get("access_token", "").strip()
+    rt = config.get("_runtime_state")
+
+    def _set_state(connected: bool, error: str | None = None) -> None:
+        global is_connected, last_error
+        if rt is not None:
+            rt.connected = connected
+            rt.error = error
+        else:
+            is_connected = connected
+            last_error = error
+
+    _set_state(False, None)
+    static_token = config.get("access_token", "").strip()
     client_id = str(config.get("client_id", "")).strip()
     client_secret = str(config.get("client_secret", "")).strip()
 
     # Detect if user pasted 40-char client_secret into access_token field:
-    if not client_secret and len(token) == 40 and not token.startswith("eyJ"):
-        client_secret = token
-        token = ""
+    if not client_secret and len(static_token) == 40 and not static_token.startswith("eyJ"):
+        client_secret = static_token
+        static_token = ""
 
     server_host = str(config.get("_server_host", "127.0.0.1")).strip().strip("[]") or "localhost"
     if server_host in ("127.0.0.1", "0.0.0.0", "::", "::1"):
@@ -284,18 +301,30 @@ async def run(config: dict, broadcast) -> None:
     server_port = int(config.get("_server_port", 8787))
     redirect_uri = f"http://{server_host}:{server_port}/api/da/callback"
     browser_opened = False
+    refreshed_token = ""
+    token_file_mtime = 0.0
 
     try:
         while True:
             try:
-                current_token = token
-                if not current_token and TOKEN_FILE.exists():
+                # Prefer TOKEN_FILE when present/updated (so /api/da/callback takes effect immediately),
+                # while honoring in-memory refreshed tokens until TOKEN_FILE changes on disk.
+                current_token = ""
+                if TOKEN_FILE.exists():
                     try:
-                        with open(TOKEN_FILE, encoding="utf-8") as f:
-                            cached = json.load(f)
-                            current_token = cached.get("access_token", "")
+                        cur_mtime = TOKEN_FILE.stat().st_mtime
+                        if refreshed_token and cur_mtime <= token_file_mtime:
+                            current_token = refreshed_token
+                        else:
+                            with open(TOKEN_FILE, encoding="utf-8") as f:
+                                cached = json.load(f)
+                                current_token = cached.get("access_token", "")
+                            token_file_mtime = cur_mtime
+                            refreshed_token = ""
                     except Exception:
                         pass
+                if not current_token:
+                    current_token = refreshed_token or static_token
 
                 if not current_token:
                     if client_id and client_secret:
@@ -321,19 +350,9 @@ async def run(config: dict, broadcast) -> None:
                             )
                             browser_opened = True
                             try:
-                                import shutil
-                                import subprocess
+                                import webbrowser
 
-                                if shutil.which("xdg-open"):
-                                    subprocess.Popen(
-                                        ["xdg-open", auth_url],
-                                        stdout=subprocess.DEVNULL,
-                                        stderr=subprocess.DEVNULL,
-                                    )
-                                else:
-                                    import webbrowser
-
-                                    webbrowser.open(auth_url)
+                                await asyncio.to_thread(webbrowser.open, auth_url)
                             except Exception:
                                 pass
                     else:
@@ -345,12 +364,20 @@ async def run(config: dict, broadcast) -> None:
 
                 browser_opened = False
                 adapter = DonationAlertsAdapter(current_token, broadcast)
-                active_adapter = adapter
+                if rt is not None:
+                    adapter.runtime_state = rt
+                    rt.instance = adapter
+                else:
+                    active_adapter = adapter
                 try:
                     await adapter.run()
                 finally:
-                    active_adapter = None
-                    is_connected = False
+                    if rt is not None:
+                        rt.instance = None
+                        rt.connected = False
+                    elif active_adapter is adapter:
+                        active_adapter = None
+                        is_connected = False
 
                 log.warning("donationalerts connection closed cleanly, reconnecting in 10s...")
                 await asyncio.sleep(10)
@@ -367,17 +394,25 @@ async def run(config: dict, broadcast) -> None:
                         if ref:
                             log.info("donationalerts: refreshing expired access token...")
                             refreshed = await refresh_da_token(client_id, client_secret, ref)
-                            token = refreshed.get("access_token", "")
+                            refreshed_token = refreshed.get("access_token", "")
+                            if TOKEN_FILE.exists():
+                                try:
+                                    token_file_mtime = TOKEN_FILE.stat().st_mtime
+                                except OSError:
+                                    pass
                             continue
                     except Exception as ref_err:
                         log.warning("donationalerts: could not refresh token: %s", ref_err)
                         TOKEN_FILE.unlink(missing_ok=True)
-                        token = ""
+                        refreshed_token = ""
 
-                is_connected = False
-                last_error = str(exc)
+                _set_state(False, str(exc))
                 log.warning("donationalerts connection error (%s), retrying in 10s...", exc)
                 await asyncio.sleep(10)
     finally:
-        active_adapter = None
-        is_connected = False
+        if rt is not None:
+            rt.instance = None
+            rt.connected = False
+        else:
+            active_adapter = None
+            is_connected = False

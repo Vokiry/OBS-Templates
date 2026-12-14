@@ -120,7 +120,7 @@ def register_auth_routes(app: web.Application, config: dict, enable_settings: bo
             )
 
     async def get_twitch_badges_handler(request: web.Request) -> web.Response:
-        from adapters.twitch_chat import get_cached_badges
+        from services.seven_tv_service import get_cached_badges
 
         badges = get_cached_badges()
         return web.json_response(badges, headers={"Access-Control-Allow-Origin": "*"})

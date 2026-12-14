@@ -23,6 +23,18 @@ def get_status() -> dict:
 
 async def run(config: dict, broadcast) -> None:
     global is_connected, last_error
+    rt = config.get("_runtime_state")
+
+    def _set_state(connected: bool, error: str | None = None) -> None:
+        global is_connected, last_error
+        if rt is not None:
+            rt.connected = connected
+            rt.error = error
+        else:
+            is_connected = connected
+            last_error = error
+
+    _set_state(False, None)
     from twitchAPI.eventsub.websocket import EventSubWebsocket
     from twitchAPI.helper import first
     from twitchAPI.oauth import UserAuthenticationStorageHelper, UserAuthenticator
@@ -179,8 +191,8 @@ async def run(config: dict, broadcast) -> None:
 
                 eventsub = EventSubWebsocket(twitch)
                 eventsub.start()
+                _set_state(True, None)
                 is_connected = True
-                last_error = None
 
                 # 1. Cheers (bits:read)
                 try:
@@ -318,12 +330,16 @@ async def run(config: dict, broadcast) -> None:
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
-                is_connected = False
-                last_error = str(exc)
+                _set_state(False, str(exc))
+                if rt is None:
+                    is_connected = False
                 log.warning("twitch connection lost (%s), reconnecting in 10s", exc)
                 await asyncio.sleep(10)
             finally:
-                is_connected = False
+                if rt is not None:
+                    rt.connected = False
+                else:
+                    is_connected = False
                 if eventsub:
                     try:
                         await eventsub.stop()
@@ -335,4 +351,7 @@ async def run(config: dict, broadcast) -> None:
                     except Exception:
                         pass
     finally:
-        is_connected = False
+        if rt is not None:
+            rt.connected = False
+        else:
+            is_connected = False

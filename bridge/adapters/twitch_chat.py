@@ -1,14 +1,19 @@
 import asyncio
-import json
 import logging
-import os
 import random
 import re
 import sys
-from pathlib import Path
 
 import aiohttp
 import websockets
+
+from services.seven_tv_service import (
+    SEED_BADGES,
+    fetch_7tv_channel_emotes,
+    get_cached_badges,
+    resolve_drisnya_media,
+    update_cached_badges,
+)
 
 log = logging.getLogger("bridge.twitch_chat")
 
@@ -16,47 +21,17 @@ IRC_WS_URL = "wss://irc-ws.chat.twitch.tv:443"
 
 
 async def fetch_7tv_emotes(
-    room_id: str, source: str = "direct", mirror: str = "https://enhanced.jeetbot.cc"
+    room_id: str,
+    source: str = "direct",
+    mirror: str = "https://enhanced.jeetbot.cc",
+    network_service=None,
 ) -> tuple[dict, str]:
-    source = (source or "direct").lower()
-    mirror_clean = (mirror or "https://enhanced.jeetbot.cc").rstrip("/")
-    direct_api = f"https://7tv.io/v3/users/twitch/{room_id}"
-    mirror_api = f"{mirror_clean}/https://7tv.io/v3/users/twitch/{room_id}"
-    direct_cdn = "https://cdn.7tv.app/emote"
-    mirror_cdn = f"{mirror_clean}/https://cdn.7tv.app/emote"
-
-    if source == "mirror":
-        targets = [(mirror_api, mirror_cdn, "mirror")]
-    elif source == "direct":
-        targets = [(direct_api, direct_cdn, "direct")]
-    else:  # "auto"
-        targets = [
-            (direct_api, direct_cdn, "direct"),
-            (mirror_api, mirror_cdn, "mirror"),
-        ]
-
-    for url, cdn, mode in targets:
-        try:
-            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=4)) as session:
-                async with session.get(url) as resp:
-                    if resp.status == 200:
-                        data = await resp.json()
-                        emotes = {}
-                        for e in data.get("emote_set", {}).get("emotes", []):
-                            name = e.get("name")
-                            eid = e.get("id")
-                            if name and eid:
-                                emotes[name] = f"{cdn}/{eid}/2x.webp"
-                        log.info(
-                            "loaded %d 7TV channel emotes for room %s (source: %s)",
-                            len(emotes),
-                            room_id,
-                            mode,
-                        )
-                        return emotes, cdn
-        except Exception as e:
-            log.debug("could not fetch 7TV emotes from %s: %s", url, e)
-    return {}, direct_cdn
+    return await fetch_7tv_channel_emotes(
+        room_id,
+        source=source,
+        mirror=mirror,
+        network_service=network_service,
+    )
 
 
 MEDIA_REGEX = re.compile(
@@ -65,76 +40,14 @@ MEDIA_REGEX = re.compile(
 )
 
 
-async def resolve_drisnya_media(url: str) -> str:
-    m = re.search(r"drisnya\.online/post/([A-Za-z0-9_-]+)", url)
-    if not m:
-        return url
-    slug = m.group(1)
-    api_url = f"https://img.drisnya.online/api/posts/{slug}"
-    try:
-        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=4)) as session:
-            async with session.get(api_url, headers={"Accept": "application/json"}) as resp:
-                if resp.status == 200:
-                    payload = await resp.json()
-                    cdn_base = (payload.get("cdnBase") or "").rstrip("/")
-                    media_list = payload.get("media") or []
-                    if media_list and isinstance(media_list, list):
-                        media = media_list[0]
-                        file_path = (media.get("filePath") or media.get("thumbnailPath") or "").lstrip("/")
-                        if cdn_base and file_path:
-                            return f"{cdn_base}/{file_path}"
-            # Fallback: scrape og:image from the HTML page
-            async with session.get(
-                f"https://img.drisnya.online/post/{slug}", headers={"Accept": "text/html"}
-            ) as resp:
-                if resp.status == 200:
-                    html = await resp.text()
-                    og_match = re.search(
-                        r'<meta\s+property=["\x27]og:image["\x27]\s+content=["\x27]([^"\x27]+)["\x27]', html
-                    )
-                    if og_match:
-                        return og_match.group(1)
-    except Exception as e:
-        log.debug("could not resolve drisnya post %s: %s", slug, e)
-    return url
-
-
-SEED_BADGES = {
-    "broadcaster/1": "https://static-cdn.jtvnw.net/badges/v1/5527c58c-fb7d-422d-b71b-f309dcb85cc1/2",
-    "moderator/1": "https://static-cdn.jtvnw.net/badges/v1/3267646d-33f0-4b17-b3df-f923a41db1d0/2",
-    "vip/1": "https://static-cdn.jtvnw.net/badges/v1/b817aba4-fad8-49e2-b88a-7cc744dfa6ec/2",
-    "subscriber/0": "https://static-cdn.jtvnw.net/badges/v1/5d9f2208-5dd8-11e7-8513-2ff4b9e6b4f5/2",
-    "subscriber/1": "https://static-cdn.jtvnw.net/badges/v1/5d9f2208-5dd8-11e7-8513-2ff4b9e6b4f5/2",
-    "partner/1": "https://static-cdn.jtvnw.net/badges/v1/d12a2e27-16f6-41d0-ab77-b780518f00a3/2",
-    "turbo/1": "https://static-cdn.jtvnw.net/badges/v1/bd444ec6-8794-4c9f-8640-f759d9869422/2",
-    "premium/1": "https://static-cdn.jtvnw.net/badges/v1/bbbe0db0-a598-423e-86d0-f9fb98ca1933/2",
-    "sub-gifter/1": "https://static-cdn.jtvnw.net/badges/v1/f1d2543e-a1cf-41c1-be5a-2cb79f1c7d7e/2",
-    "sub-gift-leader/1": "https://static-cdn.jtvnw.net/badges/v1/f1d2543e-a1cf-41c1-be5a-2cb79f1c7d7e/2",
-    "bits/1": "https://static-cdn.jtvnw.net/badges/v1/73b5c3fb-245e-4f5c-add5-bdae25160bdf/2",
-    "bits-leader/1": "https://static-cdn.jtvnw.net/badges/v1/73b5c3fb-245e-4f5c-add5-bdae25160bdf/2",
-    "artist-badge/1": "https://static-cdn.jtvnw.net/badges/v1/4300a897-d3c8-43e6-ac07-55e2d1eb97d1/2",
-}
-
-
-BADGES_CACHE_FILE = Path(__file__).parent.parent / ".twitch_badges_cache.json"
-cached_badge_map = dict(SEED_BADGES)
-
-if BADGES_CACHE_FILE.exists():
-    try:
-        loaded_cached = json.loads(BADGES_CACHE_FILE.read_text("utf-8"))
-        cached_badge_map.update(loaded_cached)
-    except Exception:
-        pass
-
-
-def get_cached_badges() -> dict:
-    return cached_badge_map
-
-
 async def fetch_all_twitch_badges(
-    client_id: str = "", client_secret: str = "", room_id: str | None = None
+    client_id: str = "",
+    client_secret: str = "",
+    room_id: str | None = None,
+    *,
+    include_global: bool = True,
 ) -> dict:
-    global cached_badge_map
+    cached_badge_map = get_cached_badges()
 
     if not client_id or not client_secret:
         return cached_badge_map
@@ -158,19 +71,21 @@ async def fetch_all_twitch_badges(
                 return cached_badge_map
 
             headers = {"Client-Id": client_id, "Authorization": f"Bearer {app_token}"}
+            fetched: dict[str, str] = {}
 
-            # 2. Fetch ALL global chat badges (Staff, Admin, VIP, Founder, partner, and EVERY drop / event badge)
-            async with session.get("https://api.twitch.tv/helix/chat/badges/global", headers=headers) as r:
-                if r.status == 200:
-                    global_data = await r.json()
-                    for b in global_data.get("data", []):
-                        set_id = b.get("set_id")
-                        for v in b.get("versions", []):
-                            v_id = v.get("id")
-                            img_url = v.get("image_url_2x") or v.get("image_url_1x") or v.get("image_url_4x")
-                            if set_id and v_id and img_url:
-                                cached_badge_map[f"{set_id}/{v_id}"] = img_url
-                    log.info("loaded %d Twitch global badge versions from Helix API", len(cached_badge_map))
+            # 2. Fetch ALL global chat badges (only when requested, avoids duplicate download on room join)
+            if include_global:
+                async with session.get("https://api.twitch.tv/helix/chat/badges/global", headers=headers) as r:
+                    if r.status == 200:
+                        global_data = await r.json()
+                        for b in global_data.get("data", []):
+                            set_id = b.get("set_id")
+                            for v in b.get("versions", []):
+                                v_id = v.get("id")
+                                img_url = v.get("image_url_2x") or v.get("image_url_1x") or v.get("image_url_4x")
+                                if set_id and v_id and img_url:
+                                    fetched[f"{set_id}/{v_id}"] = img_url
+                        log.info("loaded %d Twitch global badge versions from Helix API", len(fetched))
 
             # 3. Fetch channel-specific badges if room_id is known (subscriber tiers, bits, etc.)
             if room_id:
@@ -187,19 +102,24 @@ async def fetch_all_twitch_badges(
                                     v.get("image_url_2x") or v.get("image_url_1x") or v.get("image_url_4x")
                                 )
                                 if set_id and v_id and img_url:
-                                    cached_badge_map[f"{set_id}/{v_id}"] = img_url
+                                    fetched[f"{set_id}/{v_id}"] = img_url
                         log.info("loaded channel badges for room %s", room_id)
 
-            flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_BINARY", 0)
-            fd = os.open(str(BADGES_CACHE_FILE), flags, 0o600)
-            try:
-                os.write(fd, json.dumps(cached_badge_map).encode("utf-8"))
-            finally:
-                os.close(fd)
+            if fetched:
+                return update_cached_badges(fetched)
     except Exception as e:
         log.debug("could not fetch Twitch badges from Helix: %s", e)
 
     return cached_badge_map
+
+
+__all__ = [
+    "SEED_BADGES",
+    "get_cached_badges",
+    "resolve_drisnya_media",
+    "fetch_7tv_emotes",
+    "fetch_all_twitch_badges",
+]
 
 
 def parse_badges(badges_tag: str | None) -> list[dict]:
@@ -341,6 +261,19 @@ def get_status() -> dict:
 
 async def run(config: dict, broadcast) -> None:
     global is_connected, last_error
+    rt = config.get("_runtime_state")
+    network_service = config.get("_network_service")
+
+    def _set_state(connected: bool, error: str | None = None) -> None:
+        global is_connected, last_error
+        if rt is not None:
+            rt.connected = connected
+            rt.error = error
+        else:
+            is_connected = connected
+            last_error = error
+
+    _set_state(False, None)
     channel = config.get("channel", "").strip().lstrip("#").lower()
     if not channel:
         log.warning("twitch_chat: channel is not specified in config, chat listener disabled")
@@ -351,15 +284,17 @@ async def run(config: dict, broadcast) -> None:
     client_id = config.get("client_id", "")
     client_secret = config.get("client_secret", "")
 
-    # Preload and broadcast all global badges (including all game drops and event badges)
-    all_badges = await fetch_all_twitch_badges(client_id, client_secret)
+    # Preload and broadcast all global badges once
+    all_badges = await fetch_all_twitch_badges(client_id, client_secret, include_global=True)
     await broadcast({"type": "twitch_badges", "badges": all_badges})
 
     async def broadcast_badges_and_7tv(room_id: str):
-        # Fetch channel-specific badges (subscriber tiers, bits, etc.)
-        badges = await fetch_all_twitch_badges(client_id, client_secret, room_id)
+        # Fetch only channel-specific badges on room join (global already loaded)
+        badges = await fetch_all_twitch_badges(client_id, client_secret, room_id, include_global=False)
         await broadcast({"type": "twitch_badges", "badges": badges})
-        emotes, cdn_base = await fetch_7tv_emotes(room_id, source=source, mirror=mirror)
+        emotes, cdn_base = await fetch_7tv_emotes(
+            room_id, source=source, mirror=mirror, network_service=network_service
+        )
         if emotes:
             await broadcast(
                 {
@@ -388,7 +323,7 @@ async def run(config: dict, broadcast) -> None:
         return t
 
     async def _resolve_and_broadcast(msg: dict, raw_url: str) -> None:
-        resolved_url = await resolve_drisnya_media(raw_url)
+        resolved_url = await resolve_drisnya_media(raw_url, network_service=network_service)
         msg["mediaUrl"] = resolved_url
         await broadcast(msg)
 
@@ -409,8 +344,7 @@ async def run(config: dict, broadcast) -> None:
                     await ws.send(f"PASS oauth:{nick}")
                     await ws.send(f"NICK {nick}")
                     await ws.send(f"JOIN #{channel}")
-                    is_connected = True
-                    last_error = None
+                    _set_state(True, None)
                     log.info("connected and listening to #%s chat", channel)
 
                     room_id_fetched = False
@@ -445,18 +379,20 @@ async def run(config: dict, broadcast) -> None:
                                     msg["mediaUrl"] = raw_url
                                 await broadcast(msg)
 
-                is_connected = False
+                _set_state(False, None)
                 log.warning("twitch_chat connection closed cleanly, reconnecting in 5s...")
                 await asyncio.sleep(5)
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
-                is_connected = False
-                last_error = str(exc)
+                _set_state(False, str(exc))
                 log.warning("twitch_chat connection dropped (%s), reconnecting in 5s...", exc)
                 await asyncio.sleep(5)
     finally:
-        is_connected = False
+        if rt is not None:
+            rt.connected = False
+        else:
+            is_connected = False
         for t in list(bg_tasks):
             t.cancel()
         if bg_tasks:

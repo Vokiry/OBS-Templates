@@ -2,6 +2,16 @@
 
 import math
 
+from core.config_schema import (
+    CONFIG_SECTIONS,
+    DEFAULT_CONFIG,
+    VALID_SEVEN_TV_SOURCES,
+    VALID_THEMES,
+    VALID_TRANSITION_EFFECTS,
+    VALID_TTS_EMOTIONS,
+    VALID_TTS_MODES,
+    VALID_YOUTUBE_DOMAINS,
+)
 from services import yandex_tts
 from services.network_service import (
     VALID_PLAYBACK_MODES,
@@ -31,11 +41,7 @@ def validate_config(cfg: dict) -> None:
     """Reject syntactically valid but semantically unusable configuration values."""
     if not isinstance(cfg, dict):
         raise ValueError("configuration must be an object")
-    section_names = (
-        "server", "twitch", "twitch_chat", "donationalerts", "donatex", "goal",
-        "tts", "appearance", "ending", "transitions", "media", "network",
-    )
-    for name in section_names:
+    for name in CONFIG_SECTIONS:
         if name in cfg and not isinstance(cfg[name], dict):
             raise ValueError(f"[{name}] must be a table")
 
@@ -46,9 +52,13 @@ def validate_config(cfg: dict) -> None:
     if not isinstance(server.get("host", "127.0.0.1"), str):
         raise ValueError("server.host must be a string")
 
-    fade = cfg.get("twitch_chat", {}).get("fade_seconds", 45)
+    tc = cfg.get("twitch_chat", {})
+    fade = tc.get("fade_seconds", 45)
     if isinstance(fade, bool) or not isinstance(fade, int) or fade < 0:
         raise ValueError("twitch_chat.fade_seconds must be a non-negative integer")
+    seven_tv_src = str(tc.get("seven_tv_source", "direct")).strip().lower()
+    if seven_tv_src not in VALID_SEVEN_TV_SOURCES:
+        raise ValueError(f"twitch_chat.seven_tv_source must be one of: {', '.join(VALID_SEVEN_TV_SOURCES)}")
 
     goal = cfg.get("goal", {})
     for key, default in (("current", 0.0), ("target", 10000.0)):
@@ -62,6 +72,18 @@ def validate_config(cfg: dict) -> None:
         raise ValueError("goal.target must be positive")
 
     tts = cfg.get("tts", {})
+    tts_mode = str(tts.get("mode", "off")).strip().lower()
+    if tts_mode not in VALID_TTS_MODES:
+        raise ValueError(f"tts.mode must be one of: {', '.join(VALID_TTS_MODES)}")
+    tts_emotion = str(tts.get("emotion", "neutral")).strip().lower()
+    if tts_emotion not in VALID_TTS_EMOTIONS:
+        raise ValueError(f"tts.emotion must be one of: {', '.join(VALID_TTS_EMOTIONS)}")
+    try:
+        speed_val = float(tts.get("speed", "1.0"))
+    except (TypeError, ValueError) as exc:
+        raise ValueError("tts.speed must be numeric") from exc
+    if not math.isfinite(speed_val) or not 0.1 <= speed_val <= 3.0:
+        raise ValueError("tts.speed must be between 0.1 and 3.0")
     try:
         volume = float(tts.get("volume", 0.8))
     except (TypeError, ValueError) as exc:
@@ -78,12 +100,22 @@ def validate_config(cfg: dict) -> None:
     if not isinstance(tts.get("vip_voices", {}), dict):
         raise ValueError("tts.vip_voices must be a table")
 
+    appearance = cfg.get("appearance", {})
+    theme = str(appearance.get("theme", DEFAULT_CONFIG["appearance"]["theme"])).strip()
+    if theme not in VALID_THEMES:
+        raise ValueError(f"appearance.theme must be one of: {', '.join(VALID_THEMES)}")
+
     media = cfg.get("media", {})
-    if not isinstance(media.get("ignore", []), list):
-        raise ValueError("media.ignore must be an array")
-    if media.get("youtube_domain", "youtube-nocookie.com") not in ("youtube.com", "youtube-nocookie.com"):
+    ignore = media.get("ignore", ["firefox"])
+    if not isinstance(ignore, list) or any(not isinstance(item, str) for item in ignore):
+        raise ValueError("media.ignore must be an array of strings")
+    if media.get("youtube_domain", "youtube-nocookie.com") not in VALID_YOUTUBE_DOMAINS:
         raise ValueError("media.youtube_domain is invalid")
+
     transitions = cfg.get("transitions", {})
+    effect = str(transitions.get("effect", "doom-melt")).strip()
+    if effect not in VALID_TRANSITION_EFFECTS:
+        raise ValueError(f"transitions.effect must be one of: {', '.join(VALID_TRANSITION_EFFECTS)}")
     duration = transitions.get("duration_ms", 600)
     if isinstance(duration, bool) or not isinstance(duration, int) or duration < 1:
         raise ValueError("transitions.duration_ms must be a positive integer")
@@ -150,7 +182,7 @@ def serialize_toml(cfg: dict) -> str:
         "[tts]",
         f'mode = "{toml_escape(cfg.get("tts", {}).get("mode", "off"))}"',
         f'voice = "{toml_escape(cfg.get("tts", {}).get("voice", "shitova.us"))}"',
-        f'speed = "{toml_escape(cfg.get("tts", {}).get("speed", "1"))}"',
+        f'speed = "{toml_escape(cfg.get("tts", {}).get("speed", "1.0"))}"',
         f'emotion = "{toml_escape(cfg.get("tts", {}).get("emotion", "neutral"))}"',
         f"volume = {float(cfg.get('tts', {}).get('volume', 0.8)):.2f}",
         f"max_length = {int(cfg.get('tts', {}).get('max_length', 200))}",
@@ -169,11 +201,10 @@ def serialize_toml(cfg: dict) -> str:
     pool_str = ", ".join(f'"{toml_escape(v)}"' for v in pool)
     lines.insert(-1, f"random_pool = [{pool_str}]")
 
-    # Serialize blacklist as TOML array
+    # Serialize blacklist as TOML array (always emit so empty list clears previous values cleanly)
     blacklist = cfg.get("tts", {}).get("blacklist", [])
-    if blacklist:
-        bl_str = ", ".join(f'"{toml_escape(w)}"' for w in blacklist)
-        lines.insert(-1, f"blacklist = [{bl_str}]")
+    bl_str = ", ".join(f'"{toml_escape(w)}"' for w in blacklist)
+    lines.insert(-1, f"blacklist = [{bl_str}]")
 
     # Serialize vip_voices as [tts.vip_voices] sub-table
     vip = cfg.get("tts", {}).get("vip_voices", {})

@@ -1,9 +1,22 @@
-"""Adapter process supervisor with hot-reloading support."""
+"""Adapter process supervisor with per-instance runtime state and hot-reloading support."""
+
+from __future__ import annotations
 
 import asyncio
 import logging
+from dataclasses import dataclass
+from typing import Any
 
 log = logging.getLogger("bridge.adapter_manager")
+
+
+@dataclass
+class AdapterRuntimeState:
+    """Isolated runtime status owned by a single adapter launch generation."""
+
+    connected: bool = False
+    error: str | None = None
+    instance: Any = None
 
 
 async def watch(name: str, coro) -> None:
@@ -17,18 +30,17 @@ async def watch(name: str, coro) -> None:
 
 
 class AdapterManager:
-    """Manages adapter lifecycles with hot-reloading support."""
+    """Manages adapter lifecycles with hot-reloading and isolated per-instance status."""
 
-    def __init__(self, broadcast):
+    ADAPTER_NAMES: tuple[str, ...] = ("twitch", "twitch_chat", "donationalerts", "donatex")
+
+    def __init__(self, broadcast, network_service: Any = None):
         self.broadcast = broadcast
+        self.network_service = network_service
         self.tasks: dict[str, asyncio.Task] = {}
         self.configs: dict[str, dict] = {}
-        self.states: dict[str, bool] = {
-            "twitch": False,
-            "twitch_chat": False,
-            "donationalerts": False,
-            "donatex": False,
-        }
+        self.states: dict[str, bool] = {name: False for name in self.ADAPTER_NAMES}
+        self._runtime: dict[str, AdapterRuntimeState] = {}
 
     def _prepare_sections(self, full_config: dict) -> dict[str, tuple[str, dict]]:
         tc_cfg = dict(full_config.get("twitch_chat", {}))
@@ -49,6 +61,16 @@ class AdapterManager:
             "donatex": ("adapters.donatex", dict(full_config.get("donatex", {}))),
         }
 
+    def _launch_adapter(self, name: str, module_path: str, section: dict) -> None:
+        runtime_state = AdapterRuntimeState()
+        self._runtime[name] = runtime_state
+        run_cfg = dict(section)
+        run_cfg["_runtime_state"] = runtime_state
+        if self.network_service is not None:
+            run_cfg["_network_service"] = self.network_service
+        module = __import__(module_path, fromlist=["run"])
+        self.tasks[name] = asyncio.create_task(watch(name, module.run(run_cfg, self.broadcast)))
+
     async def start_all(self, full_config: dict) -> None:
         """Start all enabled adapters as supervised background tasks."""
         sections = self._prepare_sections(full_config)
@@ -57,13 +79,13 @@ class AdapterManager:
             enabled = bool(section.get("enabled"))
             self.states[name] = enabled
             if not enabled:
+                self._runtime.pop(name, None)
                 continue
             log.info("starting adapter: %s", name)
-            module = __import__(module_path, fromlist=["run"])
-            self.tasks[name] = asyncio.create_task(watch(name, module.run(section, self.broadcast)))
+            self._launch_adapter(name, module_path, section)
 
     async def restart_adapter(self, name: str, module_path: str, section: dict) -> None:
-        """Cancel an existing adapter task and start a new instance with updated config."""
+        """Cancel an existing adapter task and start a fresh instance with isolated state."""
         if name in self.tasks:
             t = self.tasks.pop(name)
             t.cancel()
@@ -77,9 +99,9 @@ class AdapterManager:
         self.states[name] = enabled
         if enabled:
             log.info("hot-reloading adapter: %s", name)
-            module = __import__(module_path, fromlist=["run"])
-            self.tasks[name] = asyncio.create_task(watch(name, module.run(section, self.broadcast)))
+            self._launch_adapter(name, module_path, section)
         else:
+            self._runtime.pop(name, None)
             log.info("adapter %s disabled", name)
 
     async def reload_if_changed(self, full_config: dict) -> None:
@@ -102,33 +124,49 @@ class AdapterManager:
             except (asyncio.TimeoutError, Exception):
                 pass
         self.tasks.clear()
+        self._runtime.clear()
+
+    def is_adapter_connected(self, name: str) -> bool:
+        """Return whether the active runtime generation of *name* is connected."""
+        rt = self._runtime.get(name)
+        return bool(rt and rt.connected)
+
+    async def skip_media_track(self, donation_id: str | None = None) -> bool:
+        """Skip currently playing DonateX track if DonateX adapter is actively running."""
+        rt = self._runtime.get("donatex")
+        inst = rt.instance if rt else None
+        if inst is not None and hasattr(inst, "skip_current_track"):
+            return bool(await inst.skip_current_track(donation_id=donation_id))
+        return False
+
+    async def skip_donations(self) -> bool:
+        """Skip active donations on any running donation adapter (no eager imports)."""
+        skipped = False
+        dx_rt = self._runtime.get("donatex")
+        if dx_rt and dx_rt.instance is not None and hasattr(dx_rt.instance, "skip_current_donation"):
+            if await dx_rt.instance.skip_current_donation():
+                skipped = True
+        da_rt = self._runtime.get("donationalerts")
+        if da_rt and da_rt.instance is not None:
+            log.info("donationalerts: alert skip processed")
+            skipped = True
+        return skipped
 
     def get_adapter_statuses(self) -> dict[str, dict]:
-        """Collect live connection status from all adapters."""
-        import sys
-
+        """Collect isolated live connection status from all adapters."""
         res = {}
-        for name in ("twitch", "twitch_chat", "donationalerts", "donatex"):
+        for name in self.ADAPTER_NAMES:
             enabled = bool(self.configs.get(name, {}).get("enabled"))
             if not enabled:
                 res[name] = {"enabled": False, "connected": False, "status": "off", "error": None}
                 continue
 
-            try:
-                mod = sys.modules.get(f"adapters.{name}")
-                if mod and hasattr(mod, "get_status"):
-                    s = mod.get_status()
-                    connected = bool(s.get("connected"))
-                    err = s.get("error")
-                    status = "connected" if connected else ("error" if err else "connecting")
-                    res[name] = {"enabled": True, "connected": connected, "status": status, "error": err}
-                else:
-                    res[name] = {
-                        "enabled": True,
-                        "connected": self.states.get(name, False),
-                        "status": "connected" if self.states.get(name) else "connecting",
-                        "error": None,
-                    }
-            except Exception:
-                res[name] = {"enabled": True, "connected": False, "status": "error", "error": "status check failed"}
+            rt = self._runtime.get(name)
+            if rt is not None:
+                connected = bool(rt.connected)
+                err = rt.error
+                status = "connected" if connected else ("error" if err else "connecting")
+                res[name] = {"enabled": True, "connected": connected, "status": status, "error": err}
+            else:
+                res[name] = {"enabled": True, "connected": False, "status": "connecting", "error": None}
         return res

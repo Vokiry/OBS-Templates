@@ -51,6 +51,16 @@ def save_sounds_catalog(src_dir: Path, mapping: dict, master_volume: float = 0.7
     sounds_dir = src_dir / "sounds"
     sounds_dir.mkdir(parents=True, exist_ok=True)
     sounds_json_path = sounds_dir / "sounds.json"
+    existing_volumes: dict[str, float] = {}
+    if sounds_json_path.exists():
+        try:
+            prev = json.loads(sounds_json_path.read_text(encoding="utf-8"))
+            for k, v in prev.get("sounds", {}).items():
+                if isinstance(v, dict) and isinstance(v.get("volume"), (int, float)):
+                    existing_volumes[k] = max(0.0, min(1.0, float(v["volume"])))
+        except Exception:
+            pass
+
     safe_sounds = {}
     for k, fname in mapping.items():
         if not isinstance(k, str) or not isinstance(fname, str):
@@ -58,7 +68,10 @@ def save_sounds_catalog(src_dir: Path, mapping: dict, master_volume: float = 0.7
         clean_name = Path(fname.replace("\\", "/")).name
         if not clean_name or clean_name in (".", ".."):
             continue
-        safe_sounds[k] = {"file": f"../sounds/{clean_name}", "volume": 0.8}
+        safe_sounds[k] = {
+            "file": f"../sounds/{clean_name}",
+            "volume": existing_volumes.get(k, 0.8),
+        }
     data = {
         "masterVolume": max(0.0, min(1.0, float(master_volume))),
         "sounds": safe_sounds,

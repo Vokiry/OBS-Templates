@@ -37,6 +37,8 @@ def normalize(payload: dict) -> dict:
         res["aiVoiceUrl"] = str(payload["aiVoiceUrl"])
     if "aiResponse" in payload:
         res["aiResponse"] = str(payload["aiResponse"])
+    if "youtubeId" in payload:
+        res["youtubeId"] = str(payload["youtubeId"])
     if "is_replay" in payload:
         res["is_replay"] = bool(payload["is_replay"])
     if "dnd" in payload:

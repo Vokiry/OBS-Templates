@@ -45,6 +45,8 @@ class Broadcaster:
         self.last_alert = None
         self.dnd_active = False
         self._background_tasks: set[asyncio.Task] = set()  # prevent GC of fire-and-forget tasks
+        self._goal_persist_lock = asyncio.Lock()
+        self.adapter_mgr = None
 
         # Appearance, Theme & Ending Card
         self.current_theme = "mocha-teal"
@@ -76,7 +78,7 @@ class Broadcaster:
         pct = round(min(100.0, (cur / tgt) * 100), 1)
         self.last_goal = {
             "type": "goal_update",
-            "enabled": bool(self.goal_config.get("enabled", True)),
+            "enabled": bool(self.goal_config.get("enabled", False)),
             "title": str(self.goal_config.get("title", "Сбор на цель")),
             "current": cur,
             "target": tgt,
@@ -191,6 +193,7 @@ class Broadcaster:
                 "speed": speed,
                 "emotion": emotion,
                 "show_card": show_card,
+                "force": bool(force),
             }
         )
         if self._tts_worker_task is None:
@@ -219,7 +222,7 @@ class Broadcaster:
                     auth_token=auth_token,
                 )
                 if audio and generation == self._tts_generation:
-                    if self.dnd_active:
+                    if self.dnd_active and not item.get("force"):
                         log.debug("tts: skipping speech delivery because DND is active")
                     else:
                         payload = {
@@ -362,25 +365,34 @@ class Broadcaster:
                 self.last_media_request = None
             if not accepted:
                 return
-            from adapters import donatex
+            if self.adapter_mgr is not None:
+                self._create_background_task(self.adapter_mgr.skip_media_track(donation_id=donation_id))
+            else:
+                from adapters import donatex
 
-            self._create_background_task(donatex.skip_track(donation_id=donation_id))
+                self._create_background_task(donatex.skip_track(donation_id=donation_id))
         elif msg_type == "media_control":
             if data.get("action") == "skip":
                 log.info("media skip requested by client")
                 if self.media_coordinator:
                     await self.media_coordinator.skip_current()
                     return
-                from adapters import donatex
+                if self.adapter_mgr is not None:
+                    await self.adapter_mgr.skip_media_track(donation_id=data.get("donationId"))
+                else:
+                    from adapters import donatex
 
-                await donatex.skip_track(donation_id=data.get("donationId"))
+                    await donatex.skip_track(donation_id=data.get("donationId"))
             await self.broadcast(data)
         elif msg_type == "alert_skip":
             log.info("alert skip requested by client")
-            from adapters import donatex, donationalerts
+            if self.adapter_mgr is not None:
+                await self.adapter_mgr.skip_donations()
+            else:
+                from adapters import donatex, donationalerts
 
-            await donatex.skip_donation()
-            await donationalerts.skip_donation()
+                await donatex.skip_donation()
+                await donationalerts.skip_donation()
             await self.broadcast({"type": "alert_skip"})
         elif msg_type == "tts_stop":
             log.info("TTS stop requested by client")
@@ -464,10 +476,10 @@ class Broadcaster:
         elif msg_type == "media_control":
             action = payload.get("action")
             if action in ("skip", "stop"):
-                self.last_media_request = None
-                self.last_media_mode = None
                 if self.media_coordinator and self.media_coordinator.current_mode == "request":
                     if action == "stop":
+                        self.last_media_request = None
+                        self.last_media_mode = None
                         self._create_background_task(self.media_coordinator.clear_requests())
                     else:
                         self._create_background_task(
@@ -475,6 +487,9 @@ class Broadcaster:
                                 payload.get("requestId"), payload.get("donationId")
                             )
                         )
+                else:
+                    self.last_media_request = None
+                    self.last_media_mode = None
         elif msg_type == "alert":
             self.last_alert = dict(payload)
             if self.dnd_active:
@@ -498,7 +513,7 @@ class Broadcaster:
                     pct = round(min(100.0, (cur / tgt) * 100), 1)
                     goal_payload = {
                         "type": "goal_update",
-                        "enabled": bool(self.goal_config.get("enabled", True)),
+                        "enabled": bool(self.goal_config.get("enabled", False)),
                         "title": str(self.goal_config.get("title", "Сбор на цель")),
                         "current": cur,
                         "target": tgt,
@@ -508,8 +523,9 @@ class Broadcaster:
                     self.last_goal = goal_payload
 
                     async def _persist_and_broadcast_goal(gp: dict) -> None:
-                        await asyncio.to_thread(self._persist_goal_current)
-                        await self.broadcast(gp)
+                        async with self._goal_persist_lock:
+                            await asyncio.to_thread(self._persist_goal_current)
+                            await self.broadcast(gp)
 
                     self._create_background_task(_persist_and_broadcast_goal(goal_payload))
         elif msg_type == "chat":
@@ -553,3 +569,4 @@ class Broadcaster:
         for socket, result in zip(clients, results, strict=False):
             if isinstance(result, Exception):
                 self.clients.discard(socket)
+                self._control_clients.discard(socket)

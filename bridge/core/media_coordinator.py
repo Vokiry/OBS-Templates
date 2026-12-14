@@ -14,9 +14,10 @@ log = logging.getLogger("bridge.coordinator.media")
 class MediaCoordinator:
     """Coordinates request identity, playback priority, and local-player restoration."""
 
-    def __init__(self, media_service, broadcaster, auto_pause: bool = True) -> None:
+    def __init__(self, media_service, broadcaster, auto_pause: bool = True, adapter_mgr=None) -> None:
         self.media_service = media_service
         self.broadcaster = broadcaster
+        self.adapter_mgr = adapter_mgr
         self.auto_pause_enabled = auto_pause
         self.current_mode: str = "local"  # "local" | "request"
         self._was_playing_before_request: bool = False
@@ -156,11 +157,14 @@ class MediaCoordinator:
         """Serialize skip with completions and return separate local/DonateX outcomes."""
         async with self._lock:
             if self.current_mode == "request" and self._request_queue:
-                from adapters import donatex
-
                 active = self._request_queue[0]
                 donation_id = active.get("donationId")
-                donatex_skipped = await donatex.skip_track(donation_id=donation_id)
+                if self.adapter_mgr is not None:
+                    donatex_skipped = await self.adapter_mgr.skip_media_track(donation_id=donation_id)
+                else:
+                    from adapters import donatex
+
+                    donatex_skipped = await donatex.skip_track(donation_id=donation_id)
                 await self.broadcaster.broadcast({
                     "type": "media_control",
                     "action": "skip",
@@ -169,7 +173,7 @@ class MediaCoordinator:
                     "donatex_skipped": donatex_skipped,
                 })
                 return {"ok": True, "donatex_skipped": bool(donatex_skipped), "scope": "request"}
-            if self.media_service:
+            if self.media_service and getattr(self.media_service, "enabled", False):
                 success = await self.media_service.next_track()
                 return {"ok": bool(success), "donatex_skipped": False, "scope": "local"}
             return {"ok": False, "donatex_skipped": False, "scope": "local"}

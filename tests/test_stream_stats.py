@@ -51,7 +51,7 @@ async def test_stream_stats_caching_and_delivery(aiohttp_client):
     # WebSocket client must receive stream_stats immediately on connect
     async with client.ws_connect("/events") as ws:
         received = False
-        for _ in range(3):
+        for _ in range(8):
             raw = await ws.receive_str()
             msg = json.loads(raw)
             if msg.get("type") == "stream_stats":

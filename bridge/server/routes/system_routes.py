@@ -1,7 +1,7 @@
 """System health, diagnostics, and backup export/import routes."""
 
+import asyncio
 import copy
-import json
 import logging
 import sys
 from pathlib import Path
@@ -16,7 +16,7 @@ from services.backup_service import (
 )
 from services.doctor_service import collect_doctor_diagnostics
 from services.file_service import atomic_write_bytes
-from services.sound_service import get_sounds_catalog
+from services.runtime_service import apply_runtime_config
 
 log = logging.getLogger("bridge.routes.system")
 
@@ -75,6 +75,7 @@ def register_system_routes(
             adapter_mgr=adapter_mgr,
             adapter_states=adapter_states,
             network_service=network_service,
+            config_path=target_config_path,
         )
         return web.json_response(diag)
 
@@ -104,65 +105,20 @@ def register_system_routes(
         default_obs = None
 
         async def apply_runtime(cfg):
-            config.clear()
-            config.update(copy.deepcopy(cfg))
-            broadcaster.init_goal(config.get("goal", {}), target_config_path)
-            if broadcaster.last_goal:
-                await broadcaster.broadcast(broadcaster.last_goal)
-            broadcaster.init_tts(config.get("tts", {}))
-            sounds_json_path = src_dir / "sounds" / "sounds.json"
-            sounds_payload = None
-            if sounds_json_path.exists():
-                try:
-                    raw_sounds = json.loads(sounds_json_path.read_text(encoding="utf-8"))
-                    if isinstance(raw_sounds, dict) and isinstance(raw_sounds.get("sounds"), dict):
-                        sounds_payload = {
-                            "type": "sounds_update",
-                            "sounds": raw_sounds.get("sounds", {}),
-                            "masterVolume": float(raw_sounds.get("masterVolume", 0.7)),
-                        }
-                except Exception:
-                    pass
-            if sounds_payload is None:
-                sounds_data = get_sounds_catalog(src_dir)
-                sounds_payload = {
-                    "type": "sounds_update",
-                    "sounds": {
-                        k: {"file": f"../sounds/{v}", "volume": 0.8}
-                        for k, v in sounds_data.get("mapping", {}).items()
-                    },
-                    "masterVolume": sounds_data.get("masterVolume", 0.7),
-                }
-            await broadcaster.broadcast(sounds_payload)
-            broadcaster.last_chat_config = {
-                "type": "chat_config",
-                "fadeSeconds": int(config.get("twitch_chat", {}).get("fade_seconds", 45)),
-            }
-            await broadcaster.broadcast(broadcaster.last_chat_config)
-            broadcaster.init_appearance(config.get("appearance", {}))
-            if broadcaster.last_theme:
-                await broadcaster.broadcast(broadcaster.last_theme)
-            broadcaster.init_ending(
-                config.get("ending"), config.get("twitch_chat", {}).get("channel", "")
+            await apply_runtime_config(
+                config=config,
+                new_config=cfg,
+                broadcaster=broadcaster,
+                src_dir=src_dir,
+                target_config_path=target_config_path,
+                adapter_mgr=adapter_mgr,
+                adapter_states=adapter_states,
+                media_service=media_service,
+                media_coordinator=media_coordinator,
+                network_service=network_service,
+                changed_sections=None,
+                reload_sounds_from_disk=True,
             )
-            if broadcaster.last_ending_config:
-                await broadcaster.broadcast(broadcaster.last_ending_config)
-            if adapter_mgr:
-                await adapter_mgr.reload_if_changed(config)
-            if media_service:
-                await media_service.reconfigure(config.get("media", {}))
-                if media_coordinator:
-                    media_coordinator.auto_pause_enabled = bool(config.get("media", {}).get("auto_pause", True))
-            if network_service:
-                await network_service.reconfigure(config.get("network", {}))
-            net_status = network_service.get_public_status() if network_service else {}
-            await broadcaster.broadcast({
-                "type": "media_config",
-                "youtubeDomain": config.get("media", {}).get("youtube_domain", "youtube-nocookie.com"),
-                "playbackMode": net_status.get("playbackMode", config.get("network", {}).get("playback_mode", "auto")),
-                "ytDlpAvailable": bool(net_status.get("ytDlpAvailable", False)),
-                "transport": net_status.get("transport", config.get("network", {}).get("transport", "auto")),
-            })
 
         try:
             new_cfg, staged = prepare_backup_restore(data, project_root, target_config_path, src_dir)
@@ -171,17 +127,18 @@ def register_system_routes(
                 sys.path.insert(0, str(project_root))
             from obs.sync_scenes import get_default_obs_path, sync_collection
 
-            default_obs = get_default_obs_path()
-            if default_obs.exists():
-                obs_previous = default_obs.read_bytes()
-                obs_mode = default_obs.stat().st_mode & 0o777
+            obs_touched = False
             try:
                 await apply_runtime(new_cfg)
+                default_obs = get_default_obs_path()
                 if default_obs.exists():
-                    sync_collection(default_obs, dry_run=False, backup=True)
+                    obs_previous = default_obs.read_bytes()
+                    obs_mode = default_obs.stat().st_mode & 0o777
+                    obs_touched = True
+                    await asyncio.to_thread(sync_collection, default_obs, False, True)
             except Exception:
                 rollback_staged_restore(staged, previous, previous_modes)
-                if default_obs is not None:
+                if obs_touched and default_obs is not None:
                     if obs_previous is None:
                         default_obs.unlink(missing_ok=True)
                     else:

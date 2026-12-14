@@ -609,7 +609,7 @@ async function loadConfig() {
 
     // 1. Chat
     const tc = configData.twitch_chat || {};
-    modules.chat = tc.enabled !== false;
+    modules.chat = tc.enabled === true;
     setToggleState('btn-chat-toggle', modules.chat);
     document.getElementById('chat-channel').value = tc.channel || '';
     document.getElementById('chat-7tv-source').value = tc.seven_tv_source || 'direct';
@@ -621,7 +621,7 @@ async function loadConfig() {
 
     // 2. Twitch Events
     const tw = configData.twitch || {};
-    modules.twitch = tw.enabled !== false;
+    modules.twitch = tw.enabled === true;
     setToggleState('btn-twitch-toggle', modules.twitch);
     document.getElementById('twitch-client-id').value = tw.client_id || '';
     document.getElementById('twitch-client-secret').value = tw.client_secret || '';
@@ -639,7 +639,7 @@ async function loadConfig() {
 
     // 3. DonationAlerts
     const da = configData.donationalerts || {};
-    modules.da = da.enabled !== false;
+    modules.da = da.enabled === true;
     setToggleState('btn-da-toggle', modules.da);
     document.getElementById('da-client-id').value = da.client_id || '';
     document.getElementById('da-client-secret').value = da.client_secret || '';
@@ -649,14 +649,15 @@ async function loadConfig() {
 
     // 4. DonateX
     const dx = configData.donatex || {};
-    modules.dx = dx.enabled !== false;
+    modules.dx = dx.enabled === true;
     setToggleState('btn-dx-toggle', modules.dx);
-    document.getElementById('dx-token').value = dx.token || '';
-    maskedSecrets['dx-token'] = dx.token || '';
+    const dxTokenVal = dx.token || dx.api_key || '';
+    document.getElementById('dx-token').value = dxTokenVal;
+    maskedSecrets['dx-token'] = dxTokenVal;
 
     // 5. Goal
     const goal = configData.goal || {};
-    modules.goal = goal.enabled !== false;
+    modules.goal = goal.enabled === true;
     setToggleState('btn-goal-toggle', modules.goal);
     document.getElementById('goal-title').value = goal.title || 'Сбор на цель';
     document.getElementById('goal-currency').value = goal.currency || 'RUB';
@@ -719,7 +720,7 @@ async function loadConfig() {
     document.getElementById('tts-mode').value = ttsMode;
     document.getElementById('tts-reward-name').value = tts.reward_name || 'TTS';
     if (tts.voice) document.getElementById('tts-voice').value = tts.voice;
-    const spVal = tts.speed ? (String(tts.speed) === '1' ? '1.0' : String(tts.speed)) : '1.1';
+    const spVal = tts.speed ? (String(tts.speed) === '1' ? '1.0' : String(tts.speed)) : '1.0';
     document.getElementById('tts-speed').value = spVal;
     document.getElementById('tts-emotion').value = tts.emotion || 'neutral';
     const ttsVol = typeof tts.volume === 'number' ? Math.round(tts.volume * 100) : 80;
@@ -877,7 +878,10 @@ async function saveConfiguration() {
   if (daToken !== undefined) payload.donationalerts.access_token = daToken;
 
   const dxToken = getSecretValue('dx-token');
-  if (dxToken !== undefined) payload.donatex.token = dxToken;
+  if (dxToken !== undefined) {
+    payload.donatex.token = dxToken;
+    payload.donatex.api_key = '';
+  }
 
   try {
     const res = await SystemAPI.fetch(`${API_BASE}/api/config`, {

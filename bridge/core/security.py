@@ -105,11 +105,13 @@ def has_valid_api_key(request: web.Request) -> bool:
 
 @web.middleware
 async def auth_middleware(request, handler):
-    """Require strict same-origin Referer or Bearer API_KEY on sensitive endpoints."""
+    """Require strict same-origin Origin/Referer or Bearer API_KEY on sensitive endpoints."""
     is_protected_post = request.method == "POST" and request.path in PROTECTED_PATHS
     is_sensitive_get = request.method == "GET" and request.path in SENSITIVE_GET_PATHS
     if is_protected_post or is_sensitive_get:
-        is_same = is_same_origin(request, request.headers.get("Referer", "")) and not REQUIRE_API_KEY
+        same_referer = is_same_origin(request, request.headers.get("Referer", ""))
+        same_origin_hdr = is_same_origin(request, request.headers.get("Origin", ""))
+        is_same = (same_referer or same_origin_hdr) and not REQUIRE_API_KEY
         if not is_same and not has_valid_api_key(request):
             log.warning("Unauthorized %s to %s", request.method, request.path)
             return web.json_response({"error": "unauthorized"}, status=401)

@@ -3,6 +3,9 @@
 import sys
 from pathlib import Path
 
+from core.config_schema import get_with_defaults
+from services.seven_tv_service import get_cached_badges
+
 
 def collect_doctor_diagnostics(
     config: dict,
@@ -12,21 +15,29 @@ def collect_doctor_diagnostics(
     adapter_mgr=None,
     adapter_states=None,
     network_service=None,
+    config_path: Path | None = None,
 ) -> dict:
     """Collect runtime diagnostic health report for all system modules."""
-    server_cfg = config.get("server", {})
-    tc_cfg = config.get("twitch_chat", {})
-    tw_cfg = config.get("twitch", {})
-    da_cfg = config.get("donationalerts", {})
-    dx_cfg = config.get("donatex", {})
-    tts_cfg = config.get("tts", {})
-    goal_cfg = config.get("goal", {})
-
-    from adapters.twitch_chat import get_cached_badges
+    server_cfg = get_with_defaults(config, "server")
+    tc_cfg = get_with_defaults(config, "twitch_chat")
+    tw_cfg = get_with_defaults(config, "twitch")
+    da_cfg = get_with_defaults(config, "donationalerts")
+    dx_cfg = get_with_defaults(config, "donatex")
+    tts_cfg = get_with_defaults(config, "tts")
+    goal_cfg = get_with_defaults(config, "goal")
 
     cached_badges = get_cached_badges()
-    has_twitch_token = (project_root / "bridge" / ".twitch_token.json").exists()
-    has_da_token = (project_root / "bridge" / ".da_token.json").exists()
+    token_dir = config_path.parent if config_path is not None else (project_root / "bridge")
+    has_twitch_token = (token_dir / ".twitch_token.json").exists()
+    has_da_token = (token_dir / ".da_token.json").exists()
+
+    da_secret = str(da_cfg.get("client_secret", "")).strip()
+    da_raw_tok = str(da_cfg.get("access_token", "")).strip()
+    da_has_oauth_pair = bool(
+        str(da_cfg.get("client_id", "")).strip()
+        and (da_secret or (len(da_raw_tok) == 40 and not da_raw_tok.startswith("eyJ")))
+    )
+    da_has_manual_token = bool(da_raw_tok and (len(da_raw_tok) != 40 or da_raw_tok.startswith("eyJ")))
 
     sounds_dir = src_dir / "sounds"
     audio_exts = {".wav", ".mp3", ".ogg", ".flac"}
@@ -70,8 +81,8 @@ def collect_doctor_diagnostics(
         },
         "donationalerts": {
             "enabled": bool(da_cfg.get("enabled")),
-            "configured": bool(da_cfg.get("client_id")),
-            "authenticated": has_da_token or bool(da_cfg.get("access_token")),
+            "configured": da_has_oauth_pair or da_has_manual_token,
+            "authenticated": has_da_token or da_has_manual_token,
             "connected": statuses.get("donationalerts", {}).get("connected", False),
             "status": statuses.get("donationalerts", {}).get("status", "off"),
             "error": statuses.get("donationalerts", {}).get("error"),

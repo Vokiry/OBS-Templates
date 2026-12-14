@@ -10,10 +10,12 @@ from pathlib import Path
 
 from aiohttp import web
 
+from core.config_schema import CONFIG_SECTIONS
 from core.security import mask_secret
 from services import yandex_tts
 from services.file_service import atomic_write_bytes, atomic_write_text
-from services.sound_service import get_sounds_catalog, save_sounds_catalog
+from services.runtime_service import apply_runtime_config
+from services.sound_service import get_sounds_catalog
 from services.toml_service import serialize_toml
 
 log = logging.getLogger("bridge.routes.config")
@@ -32,6 +34,7 @@ def register_config_routes(
     media_service=None,
     media_coordinator=None,
     network_service=None,
+    adapter_states=None,
 ) -> None:
     """Register /api/config (GET/POST) and /api/sounds/upload endpoints."""
 
@@ -47,8 +50,9 @@ def register_config_routes(
 
     async def get_config_handler(request: web.Request) -> web.Response:
         sounds_info = get_sounds_catalog(src_dir)
-        has_twitch_token = (project_root / "bridge" / ".twitch_token.json").exists()
-        has_da_token = (project_root / "bridge" / ".da_token.json").exists()
+        token_dir = target_config_path.parent
+        has_twitch_token = (token_dir / ".twitch_token.json").exists()
+        has_da_token = (token_dir / ".da_token.json").exists()
         public_config = copy.deepcopy(config)
         for section, keys in SECRET_KEYS.items():
             for key in keys:
@@ -75,11 +79,7 @@ def register_config_routes(
 
         if not isinstance(payload, dict):
             return web.json_response({"error": "object expected"}, status=400)
-        section_names = (
-            "server", "twitch", "twitch_chat", "donationalerts", "donatex", "goal",
-            "tts", "appearance", "ending", "transitions", "media", "network",
-        )
-        if any(name in payload and not isinstance(payload[name], dict) for name in section_names):
+        if any(name in payload and not isinstance(payload[name], dict) for name in CONFIG_SECTIONS):
             return web.json_response({"error": "configuration sections must be objects"}, status=400)
 
         if "sounds" in payload:
@@ -90,7 +90,7 @@ def register_config_routes(
 
         # 1. Build candidate config without mutating live state yet
         candidate = copy.deepcopy(config)
-        for name in section_names:
+        for name in CONFIG_SECTIONS:
             if name in payload:
                 incoming = dict(payload[name])
                 # Preserve existing secret values when caller submits the masked placeholder
@@ -110,61 +110,22 @@ def register_config_routes(
             atomic_write_bytes(target_backup_path, target_config_path.read_bytes())
         atomic_write_text(target_config_path, toml_str)
 
-        # 3. Commit validated config to live state and broadcast updates
-        config.clear()
-        config.update(candidate)
-
-        if "twitch_chat" in payload:
-            fade_sec = int(config["twitch_chat"].get("fade_seconds", 45))
-            broadcaster.last_chat_config = {"type": "chat_config", "fadeSeconds": fade_sec}
-            await broadcaster.broadcast(broadcaster.last_chat_config)
-        if "goal" in payload:
-            broadcaster.init_goal(config["goal"], target_config_path)
-            if broadcaster.last_goal:
-                await broadcaster.broadcast(broadcaster.last_goal)
-        if "tts" in payload:
-            broadcaster.init_tts(config["tts"])
-        if "appearance" in payload:
-            broadcaster.init_appearance(config["appearance"])
-            if broadcaster.last_theme:
-                await broadcaster.broadcast(broadcaster.last_theme)
-        if "ending" in payload or "twitch_chat" in payload:
-            broadcaster.init_ending(
-                config.get("ending"), config.get("twitch_chat", {}).get("channel", "")
-            )
-            if broadcaster.last_ending_config:
-                await broadcaster.broadcast(broadcaster.last_ending_config)
-
-        # 4. Save sound mappings if provided
-        if "sounds" in payload and "mapping" in payload["sounds"]:
-            master_vol = payload["sounds"].get("masterVolume", 0.7)
-            sound_data = save_sounds_catalog(src_dir, payload["sounds"]["mapping"], master_volume=master_vol)
-            await broadcaster.broadcast(
-                {
-                    "type": "sounds_update",
-                    "sounds": sound_data.get("sounds", {}),
-                    "masterVolume": sound_data.get("masterVolume", master_vol),
-                }
-            )
-
-        # 5. Hot-reload adapters and media without restarting the server.
-        if adapter_mgr:
-            await adapter_mgr.reload_if_changed(config)
-        if "network" in payload and network_service:
-            await network_service.reconfigure(config.get("network", {}))
-        if ("media" in payload or "network" in payload):
-            if "media" in payload and media_service:
-                await media_service.reconfigure(config["media"])
-                if media_coordinator:
-                    media_coordinator.auto_pause_enabled = bool(config["media"].get("auto_pause", True))
-            net_status = network_service.get_public_status() if network_service else {}
-            await broadcaster.broadcast({
-                "type": "media_config",
-                "youtubeDomain": config.get("media", {}).get("youtube_domain", "youtube-nocookie.com"),
-                "playbackMode": net_status.get("playbackMode", config.get("network", {}).get("playback_mode", "auto")),
-                "ytDlpAvailable": bool(net_status.get("ytDlpAvailable", False)),
-                "transport": net_status.get("transport", config.get("network", {}).get("transport", "auto")),
-            })
+        # 3. Commit validated config to live state via shared runtime hot-apply service
+        changed = {name for name in CONFIG_SECTIONS if name in payload}
+        await apply_runtime_config(
+            config=config,
+            new_config=candidate,
+            broadcaster=broadcaster,
+            src_dir=src_dir,
+            target_config_path=target_config_path,
+            adapter_mgr=adapter_mgr,
+            adapter_states=adapter_states,
+            media_service=media_service,
+            media_coordinator=media_coordinator,
+            network_service=network_service,
+            changed_sections=changed,
+            sounds_payload=payload.get("sounds"),
+        )
 
         log.info("configuration saved via web settings panel (applied live)")
         return web.json_response({"ok": True})

@@ -76,24 +76,37 @@ def extract_real_donor(data: dict) -> str:
 
 
 class DonateXAdapter:
-    def __init__(self, token: str, broadcast):
+    def __init__(self, token: str, broadcast, runtime_state=None):
         self.token = token.strip()
         self.broadcast = broadcast
+        self.runtime_state = runtime_state
         self.widget_id = None
         self.music_ws = None
         self.current_donation_id = None
         self._recent_music_donations: dict[str, dict] = {}
-        self._active_music_by_yt: dict[str, str] = {}
+        self._active_music_by_yt: dict[str, tuple[str, float]] = {}
         self.headers = {
             "Authorization": f"Bearer {self.token}",
             "X-External-Token": self.token,
         }
+
+    def _set_state(self, connected: bool, error: str | None = None) -> None:
+        global is_connected, last_error
+        if self.runtime_state is not None:
+            self.runtime_state.connected = connected
+            self.runtime_state.error = error
+        else:
+            is_connected = connected
+            last_error = error
 
     def _prune_recent_donations(self) -> None:
         cutoff = time.monotonic() - 900.0
         for k, entry in list(self._recent_music_donations.items()):
             if entry.get("ts", 0.0) < cutoff:
                 self._recent_music_donations.pop(k, None)
+        for yt_key, (_did, ts) in list(self._active_music_by_yt.items()):
+            if ts < cutoff:
+                self._active_music_by_yt.pop(yt_key, None)
 
     def _remember_music_donation(
         self, youtube_id: str, user: str, amount: str, message: str, donation_id: str | None = None
@@ -218,6 +231,10 @@ class DonateXAdapter:
             except Exception as e:
                 log.debug("donatex: complete-playback error: %s", e)
 
+        if did:
+            for yt_k, (stored_did, _ts) in list(self._active_music_by_yt.items()):
+                if stored_did == str(did):
+                    self._active_music_by_yt.pop(yt_k, None)
         self.current_donation_id = None
         return success
 
@@ -236,7 +253,6 @@ class DonateXAdapter:
 
     async def run_donations_hub(self) -> None:
         """Connects to public-donations-hub for real-time donations & alerts."""
-        global is_connected, last_error
         try:
             while True:
                 try:
@@ -244,8 +260,7 @@ class DonateXAdapter:
                     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as session:
                         async with session.post(PUBLIC_HUB_NEGOTIATE, headers=self.headers) as resp:
                             if resp.status == 401:
-                                is_connected = False
-                                last_error = "401 Unauthorized"
+                                self._set_state(False, "401 Unauthorized")
                                 log.error(
                                     "donatex: 401 Unauthorized. Check External token in donatex.gg -> Settings -> Api"
                                 )
@@ -260,8 +275,7 @@ class DonateXAdapter:
                         async with session.ws_connect(ws_url, headers=self.headers, heartbeat=15) as ws:
                             await ws.send_str(json.dumps({"protocol": "json", "version": 1}) + RECORD_SEP)
                             await ws.receive_str()
-                            is_connected = True
-                            last_error = None
+                            self._set_state(True, None)
                             log.info("donatex: donations hub connected & listening for donations!")
 
                             buffer = ""
@@ -279,19 +293,18 @@ class DonateXAdapter:
                                 elif msg.type in (aiohttp.WSMsgType.CLOSED, aiohttp.WSMsgType.ERROR):
                                     break
 
-                    is_connected = False
+                    self._set_state(False, None)
                     log.warning("donatex donations hub closed cleanly, reconnecting in 10s...")
                     await asyncio.sleep(10)
 
                 except asyncio.CancelledError:
                     raise
                 except Exception as e:
-                    is_connected = False
-                    last_error = str(e)
+                    self._set_state(False, str(e))
                     log.warning("donatex donations hub error (%s), reconnecting in 10s...", e)
                     await asyncio.sleep(10)
         finally:
-            is_connected = False
+            self._set_state(False, self.runtime_state.error if self.runtime_state else last_error)
 
     async def run_music_hub(self) -> None:
         """Connects to music-widgets-hub to register widget presence and receive song orders."""
@@ -438,7 +451,8 @@ class DonateXAdapter:
             if youtube_id:
                 self._remember_music_donation(youtube_id, user, amount_str, message, donation_id=donation_id)
                 # If ReceiveNewSong already arrived for this video before DonationCreated, enrich it now
-                existing_did = self._active_music_by_yt.get(youtube_id)
+                existing_entry = self._active_music_by_yt.get(youtube_id)
+                existing_did = existing_entry[0] if existing_entry else None
                 if music_link and existing_did and not is_placeholder_donor(user):
                     await self.broadcast(
                         {
@@ -507,7 +521,7 @@ class DonateXAdapter:
                         pass
 
                 if self.current_donation_id:
-                    self._active_music_by_yt[yt_id] = str(self.current_donation_id)
+                    self._active_music_by_yt[yt_id] = (str(self.current_donation_id), time.monotonic())
 
                 log.info(
                     "donatex: ReceiveNewSong: %s (%s) by %s [donationId: %s]",
@@ -577,16 +591,32 @@ async def skip_donation() -> bool:
 
 
 async def run(config: dict, broadcast) -> None:
-    global active_adapter
+    global active_adapter, is_connected, last_error
+    rt = config.get("_runtime_state")
+    if rt is not None:
+        rt.connected = False
+        rt.error = None
+    else:
+        is_connected = False
+        last_error = None
+
     token = config.get("token") or config.get("api_key") or ""
     token = token.strip()
     if not token:
         log.warning("donatex: token is empty in config, adapter disabled")
         return
 
-    adapter = DonateXAdapter(token, broadcast)
-    active_adapter = adapter
+    adapter = DonateXAdapter(token, broadcast, runtime_state=rt)
+    if rt is not None:
+        rt.instance = adapter
+    else:
+        active_adapter = adapter
     try:
         await adapter.run()
     finally:
-        active_adapter = None
+        if rt is not None:
+            rt.instance = None
+            rt.connected = False
+        elif active_adapter is adapter:
+            active_adapter = None
+            is_connected = False

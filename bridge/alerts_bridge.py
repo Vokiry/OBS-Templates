@@ -22,6 +22,7 @@ from core.security import API_KEY, configure_allowed_host, set_api_key
 from server.app import MEDIA_SERVICE_KEY, NETWORK_SERVICE_KEY, build_app
 from services import yandex_tts
 from services.goal_service import parse_amount
+from services.network_service import NetworkService
 from services.sound_service import get_sounds_catalog, save_sounds_catalog
 from services.toml_service import serialize_toml, toml_escape
 
@@ -79,7 +80,8 @@ async def main() -> None:
     set_api_key(session_key, require_for_external=not is_loopback)
 
     broadcaster = Broadcaster()
-    adapter_mgr = AdapterManager(broadcaster.broadcast)
+    network_service = NetworkService(config)
+    adapter_mgr = AdapterManager(broadcaster.broadcast, network_service=network_service)
     await adapter_mgr.start_all(config)
 
     app = build_app(
@@ -88,6 +90,7 @@ async def main() -> None:
         enable_settings=args.settings,
         adapter_mgr=adapter_mgr,
         config_path=config_path,
+        network_service=network_service,
     )
     if args.settings:
         log.info("SETTINGS MODE ACTIVE: web dashboard at http://%s:%d/settings", host, port)

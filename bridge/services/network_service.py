@@ -804,6 +804,8 @@ class NetworkService:
 
         self._split_proxy: TlsSplitProxy | None = None
         self._chain_proxy: TlsSplitProxy | None = None
+        self._http_session_ipv4: aiohttp.ClientSession | None = None
+        self._http_session_any: aiohttp.ClientSession | None = None
         self._auto_effective_mode: str | None = None
         self._auto_mode_expires_at: float = 0.0
         self._auto_detected_proxy_url: str = ""
@@ -853,9 +855,30 @@ class NetworkService:
         if tasks:
             await asyncio.gather(*tasks, return_exceptions=True)
 
+    async def get_http_session(self, *, force_ipv4: bool | None = None) -> aiohttp.ClientSession:
+        """Return a lazily-initialized pooled aiohttp.ClientSession for outbound HTTP requests."""
+        use_ipv4 = self.force_ipv4 if force_ipv4 is None else bool(force_ipv4)
+        attr = "_http_session_ipv4" if use_ipv4 else "_http_session_any"
+        session: aiohttp.ClientSession | None = getattr(self, attr)
+        if session is None or session.closed:
+            connector = aiohttp.TCPConnector(
+                family=socket.AF_INET if use_ipv4 else 0,
+                limit=32,
+                ttl_dns_cache=300,
+            )
+            session = aiohttp.ClientSession(connector=connector)
+            setattr(self, attr, session)
+        return session
+
     async def stop(self) -> None:
-        """Stop the local userspace proxies and cancel in-flight extractions."""
+        """Stop the local userspace proxies, pooled HTTP sessions, and in-flight extractions."""
         await self._cancel_inflight()
+        for session_attr in ("_http_session_ipv4", "_http_session_any"):
+            session: aiohttp.ClientSession | None = getattr(self, session_attr)
+            if session is not None:
+                if not session.closed:
+                    await session.close()
+                setattr(self, session_attr, None)
         for proxy_attr in ("_split_proxy", "_chain_proxy"):
             proxy = getattr(self, proxy_attr)
             if proxy is not None:
