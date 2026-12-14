@@ -791,6 +791,7 @@ class ResolvedYouTubeStream:
     transport_used: str = "direct"
     proxy_url: str = ""
     expires_at: float = 0.0
+    available_at: float = 0.0
 
 
 class NetworkService:
@@ -1057,6 +1058,7 @@ class NetworkService:
                     transport_used=mode,
                     proxy_url=proxy_for_mode,
                     expires_at=time.monotonic() + STREAM_CACHE_TTL_SEC,
+                    available_at=float(info.get("available_at") or 0.0),
                 )
             except Exception as exc:
                 last_err = exc
@@ -1098,9 +1100,9 @@ class NetworkService:
     def _extract_via_python_ytdlp(
         yt_dlp_mod: Any, watch_url: str, proxy_url: str, force_ipv4: bool
     ) -> dict[str, Any]:
-        opts: dict[str, Any] = {
+        base_opts: dict[str, Any] = {
             "format": YTDLP_MUXED_FORMAT,
-            "extractor_args": {"youtube": {"player_client": ["android", "android_vr", "ios", "web"]}},
+            "remote_components": ["ejs:github"],
             "quiet": True,
             "no_warnings": True,
             "noplaylist": True,
@@ -1109,15 +1111,26 @@ class NetworkService:
             "retries": 1,
         }
         if proxy_url:
-            opts["proxy"] = proxy_url
+            base_opts["proxy"] = proxy_url
         if force_ipv4:
-            opts["source_address"] = "0.0.0.0"
+            base_opts["source_address"] = "0.0.0.0"
 
-        with yt_dlp_mod.YoutubeDL(opts) as ydl:
-            info = ydl.extract_info(watch_url, download=False)
-        if not isinstance(info, dict):
-            raise RuntimeError("yt-dlp returned empty info")
-        return NetworkService._parse_ytdlp_info(info)
+        # 1st pass: yt-dlp default YouTube clients (works reliably with yt-dlp-ejs + node/deno).
+        # 2nd pass: fallback to mobile clients if no JS runtime is installed on the host.
+        attempts = [
+            base_opts,
+            {**base_opts, "extractor_args": {"youtube": {"player_client": ["android", "ios", "web"]}}},
+        ]
+        last_err: Exception | None = None
+        for opts in attempts:
+            try:
+                with yt_dlp_mod.YoutubeDL(opts) as ydl:
+                    info = ydl.extract_info(watch_url, download=False)
+                if isinstance(info, dict):
+                    return NetworkService._parse_ytdlp_info(info)
+            except Exception as exc:
+                last_err = exc
+        raise RuntimeError(str(last_err or "yt-dlp returned empty info"))
 
     @staticmethod
     async def _extract_via_cli_ytdlp(
@@ -1131,8 +1144,8 @@ class NetworkService:
             "-j",
             "-f",
             YTDLP_MUXED_FORMAT,
-            "--extractor-args",
-            "youtube:player_client=android,android_vr,ios,web",
+            "--remote-components",
+            "ejs:github",
             "--socket-timeout",
             "12",
             "--retries",
@@ -1171,6 +1184,7 @@ class NetworkService:
         stream_url = str(info.get("url") or "").strip()
         ext = str(info.get("ext") or "mp4").lower()
         headers = dict(info.get("http_headers") or {})
+        available_at = float(info.get("available_at") or 0.0)
 
         if not stream_url:
             req_formats = info.get("requested_formats") or []
@@ -1178,9 +1192,18 @@ class NetworkService:
                 stream_url = str(req_formats[0].get("url") or "").strip()
                 ext = str(req_formats[0].get("ext") or ext).lower()
                 headers = dict(req_formats[0].get("http_headers") or headers)
+                available_at = max(
+                    available_at,
+                    float(req_formats[0].get("available_at") or 0.0),
+                )
 
         if not stream_url or not stream_url.startswith(("http://", "https://")):
             raise RuntimeError("no playable HTTP(S) stream URL found")
+
+        # YouTube sets sefc=1 (Server-Enforced First-Connect delay ~5s) on certain signed URLs;
+        # hitting GoogleVideo immediately returns HTTP 403 until the window elapses.
+        if available_at <= 0.0 and "sefc=1" in stream_url:
+            available_at = time.time() + 5.2
 
         content_type_map = {
             "mp4": "video/mp4",
@@ -1193,6 +1216,7 @@ class NetworkService:
             "title": str(info.get("title") or "").strip(),
             "duration": int(info.get("duration") or 0),
             "content_type": content_type_map.get(ext, "video/mp4"),
+            "available_at": available_at,
             "http_headers": {
                 str(k): str(v)
                 for k, v in headers.items()

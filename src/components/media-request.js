@@ -292,12 +292,12 @@
     video.src = `/api/media/stream/${encodeURIComponent(track.youtubeId)}`;
     video.play().catch(() => {});
 
-    // Guard against stalled stream extraction/buffering
+    // Guard against stalled stream extraction/buffering (includes YouTube sefc=1 5s activation wait)
     schedule(() => {
       if (!started && !failed && relayVideo === video && video.readyState < 2) {
         handleRelayFailure('startup timeout');
       }
-    }, 18000);
+    }, 25000);
   }
 
   function renderIframePlayer(track, generation, forcedDomain = null) {

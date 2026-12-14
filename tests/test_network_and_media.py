@@ -263,6 +263,27 @@ def test_requires_split_proxy_and_proxy_url_validation():
     assert is_valid_proxy_url("http://127.0.0.1") is False
 
 
+def test_parse_ytdlp_info_extracts_available_at_and_sefc():
+    from services.network_service import NetworkService
+
+    explicit = NetworkService._parse_ytdlp_info(
+        {
+            "url": "https://rr1.googlevideo.com/videoplayback?itag=18",
+            "ext": "mp4",
+            "available_at": 1799999999,
+        }
+    )
+    assert explicit["available_at"] == 1799999999.0
+
+    inferred = NetworkService._parse_ytdlp_info(
+        {
+            "url": "https://rr1.googlevideo.com/videoplayback?itag=18&sefc=1",
+            "ext": "mp4",
+        }
+    )
+    assert inferred["available_at"] > 0.0
+
+
 @pytest.mark.asyncio
 async def test_tls_split_proxy_http_connect_and_socks5_loopback():
     received_chunks: list[bytes] = []

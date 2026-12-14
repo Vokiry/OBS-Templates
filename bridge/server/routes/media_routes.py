@@ -4,6 +4,7 @@ import asyncio
 import logging
 import socket
 import sys
+import time
 
 import aiohttp
 from aiohttp import web
@@ -247,6 +248,11 @@ def register_media_routes(
             except Exception as exc:
                 log.warning("stream resolve failed for %s: %s", yt_id, exc)
                 return web.json_response({"error": f"stream unavailable: {exc}"}, status=502)
+
+            # Honor YouTube's server-enforced available_at / sefc=1 activation window (typically ~5s)
+            wait_sec = resolved.available_at - time.time()
+            if wait_sec > 0:
+                await asyncio.sleep(min(wait_sec + 0.15, 8.0))
 
             req_headers = dict(resolved.http_headers)
             range_hdr = request.headers.get("Range")
