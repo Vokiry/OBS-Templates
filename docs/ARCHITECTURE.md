@@ -9,16 +9,17 @@
 ```
 obs-templates/
 ├── src/
-│   ├── tokens/          # Дизайн-токены (Catppuccin Mocha / Classic, типографика, геометрия system24)
-│   ├── base/            # Базовые стили: fonts / reset / overlay
+│   ├── tokens/          # Дизайн-токены Vokiry Design System v1.0 (Swiss Obsidian / Glacial Harmony + пресеты)
+│   ├── base/            # Базовые стили: fonts / reset / overlay / swiss-obsidian
+│   ├── assets/brand/    # Фирменный знак L8 //V Orbital (vokiry-mark.svg, favicon.svg, mono-light)
 │   ├── components/      # Визуальные модули (chat, alerts, countdown, background, now-playing, media-request, tts)
-│   ├── overlays/        # Прозрачные browser sources (1920×1080) для OBS Studio
-│   ├── dock/            # Встроенная OBS док-панель управления (Stream Mode)
-│   ├── settings/        # Веб-панель конфигурации и аудиофайлов (Config Mode)
-│   ├── panels/          # Генератор графических Twitch-панелей (Config Mode)
+│   ├── overlays/        # Прозрачные browser sources (1920×1080, data-density="broadcast") для OBS Studio
+│   ├── dock/            # Встроенная OBS док-панель управления (Stream Mode, data-density="cockpit")
+│   ├── settings/        # Веб-панель конфигурации и аудиофайлов (Config Mode, Swiss Obsidian 1px matrix)
+│   ├── panels/          # Генератор графических Twitch-панелей (Config Mode, Canvas 2D)
 │   ├── transitions/     # Видео-маски переходов OBS Stinger (doom-melt, datamosh, scanline) и превью
 │   ├── sounds/          # Локальные аудиофайлы и sounds.json
-│   └── fonts/           # Локальные woff2 шрифты (IBM Plex Sans, IBM Plex Mono, Space Grotesk)
+│   └── fonts/           # Локальные woff2 шрифты (Unbounded, Geologica, JetBrains Mono — нативная кириллица)
 ├── bridge/              # Локальный асинхронный мост событий (Python, aiohttp, websockets)
 │   ├── alerts_bridge.py # Точка входа и CLI-раннер сервера
 │   ├── config.toml      # Локальная конфигурация пользователя
@@ -47,7 +48,7 @@ obs-templates/
 - **`/dock`** — веб-интерфейс панели управления для Custom Browser Docks в OBS.
 - **`/settings`** — графическая веб-панель настроек (доступна при запуске с флагом `--settings`).
 - **`/preview`** — витрина предпросмотра всех компактных (`?fit=1`) оверлеев и переключения тем (доступна с `--settings`).
-- **`/panels`** — генератор Twitch-панелей в стилистике system24 (доступен с флагом `--settings`).
+- **`/panels`** — генератор Twitch-панелей в стилистике Swiss Obsidian (доступен с флагом `--settings`).
 - **`/src/...`** — раздача оверлеев, стилей, компонентов, локальных шрифтов, переходов и звуков.
 - **`/events`** — WebSocket-шина (`ws://127.0.0.1:8787/events`). Поддерживает фильтрацию по топикам (`?topics=theme_update,goal_update,...`; без параметра клиент получает все события) и кэширование состояний (статус сцены, тема, DND, активный опрос, прогноз, смайлы, бейджи, цель, текущий трек, лирика) для мгновенной доставки новым оверлеям.
 - **`GET /health`** — JSON-статус работы сервера, количества подключённых оверлеев, активных адаптеров, темы, DND и режима настроек.

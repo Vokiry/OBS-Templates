@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-density="broadcast">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SYSTEM — donation goal</title>
+  <title>VOKIRY // Donation Goal</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/brand/favicon.svg">
   <link rel="stylesheet" href="../base/fonts.css">
   <link rel="stylesheet" href="../tokens/tokens.css">
   <link rel="stylesheet" href="../base/reset.css">
@@ -21,7 +22,7 @@
         <span class="goal__target" id="goal-target">/ 10,000 ₽</span>
       </div>
       <div class="goal__bar-wrap">
-        <span class="goal__ascii-bar" id="goal-bar">[----------------------------]</span>
+        <span class="goal__ascii-bar" id="goal-bar">[░░░░░░░░░░░░░░░░░░░░░░░░░░]</span>
         <span class="goal__percent" id="goal-pct">0.0%</span>
       </div>
     </div>
@@ -70,7 +71,7 @@
       const clampedPct = Math.max(0, Math.min(100, pct));
       const filledCount = Math.round((clampedPct / 100) * BAR_WIDTH);
       const emptyCount = Math.max(0, BAR_WIDTH - filledCount);
-      return `[${'#'.repeat(filledCount)}${'-'.repeat(emptyCount)}]`;
+      return `[${'█'.repeat(filledCount)}${'░'.repeat(emptyCount)}]`;
     }
 
     function updateDisplay(targetState) {

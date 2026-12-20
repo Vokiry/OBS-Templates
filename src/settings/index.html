@@ -1,28 +1,55 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-density="cockpit">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SYSTEM // Configuration</title>
+  <title>VOKIRY // Configuration</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/brand/favicon.svg">
   <link rel="stylesheet" href="../base/fonts.css">
   <link rel="stylesheet" href="../tokens/tokens.css">
   <link rel="stylesheet" href="../base/reset.css">
+  <link rel="stylesheet" href="../base/swiss-obsidian.css">
   <link rel="stylesheet" href="settings.css">
 </head>
-<body>
+<body class="vk-studio-canvas">
   <div class="settings-page">
     <!-- Header -->
-    <header class="settings-header">
-      <div class="settings-header__title">SYSTEM // CONFIGURATION</div>
-      <div class="settings-header__actions">
-        <a href="/panels" target="_blank" class="settings-link">[ TWITCH PANELS ]</a>
-        <a href="/dock" target="_blank" class="settings-link">[ OBS DOCK ]</a>
-        <span class="settings-link" id="server-status" style="color: var(--color-accent);">[ SERVER ONLINE ]</span>
-      </div>
-    </header>
+    <div class="vk-frame">
+      <svg class="vk-cross vk-cross--tl" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
+      <svg class="vk-cross vk-cross--tr" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
+      <svg class="vk-cross vk-cross--bl" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
+      <svg class="vk-cross vk-cross--br" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
+      <header class="settings-header vk-cell--hero">
+        <div class="settings-header__brand">
+          <svg class="settings-header__mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="26" height="26" fill="none" role="img" aria-label="Vokiry Mark">
+            <defs>
+              <linearGradient id="vokiry-glacial-settings" x1="15" y1="6" x2="32" y2="30" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="var(--vk-accent)"/>
+                <stop offset="55%" stop-color="var(--vk-accent-deep)"/>
+                <stop offset="100%" stop-color="var(--vk-soul)"/>
+              </linearGradient>
+            </defs>
+            <polygon points="3,6 9,6 17,30 11,30" fill="var(--vk-text-primary)"/>
+            <polygon points="19,6 24.5,6 17.85,25.95 15.1,17.7" fill="url(#vokiry-glacial-settings)"/>
+            <polygon points="27,6 33,6 25,30 19,30" fill="url(#vokiry-glacial-settings)"/>
+          </svg>
+          <div class="settings-header__title">VOKIRY // CONFIGURATION</div>
+        </div>
+        <div class="settings-header__actions">
+          <a href="/panels" target="_blank" class="settings-link">[ TWITCH PANELS ]</a>
+          <a href="/dock" target="_blank" class="settings-link">[ OBS DOCK ]</a>
+          <span class="settings-link settings-status-pill" id="server-status"><span class="vk-lamp vk-lamp--ok"></span><span>SERVER ONLINE</span></span>
+        </div>
+      </header>
+    </div>
 
     <!-- Module 00: Quick-Start & System Doctor (Widescreen Overview) -->
-    <section class="settings-card doctor-card" id="doctor-card">
+    <div class="vk-frame">
+      <svg class="vk-cross vk-cross--tl" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
+      <svg class="vk-cross vk-cross--tr" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
+      <svg class="vk-cross vk-cross--bl" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
+      <svg class="vk-cross vk-cross--br" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
+      <section class="settings-card doctor-card" id="doctor-card">
       <div class="settings-card__header">
         <span class="settings-card__label" style="color: var(--color-accent);">[ 00 // БЫСТРЫЙ СТАРТ И ДИАГНОСТИКА СИСТЕМЫ (SYSTEM DOCTOR) ]</span>
         <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
@@ -67,37 +94,45 @@
 
       <!-- Live Diagnostics Status Grid -->
       <div class="doctor-grid" id="doctor-status-grid">
-        <div class="doctor-badge" id="doc-server">● Сервер: 127.0.0.1:8787</div>
-        <div class="doctor-badge" id="doc-overlays">● Оверлеи OBS: 0 подключено</div>
-        <div class="doctor-badge" id="doc-chat">● Twitch Чат: Проверка...</div>
-        <div class="doctor-badge" id="doc-twitch">● Twitch Events: Проверка...</div>
-        <div class="doctor-badge" id="doc-da">● DonationAlerts: Проверка...</div>
-        <div class="doctor-badge" id="doc-dx">● DonateX: Проверка...</div>
-        <div class="doctor-badge" id="doc-sounds">● Звуковой тракт: 8 файлов</div>
-        <div class="doctor-badge" id="doc-tts">● Озвучка TTS: Проверка...</div>
-        <div class="doctor-badge" id="doc-media">● Медиаплеер: Проверка...</div>
-        <div class="doctor-badge" id="doc-network">● YouTube Relay: Проверка...</div>
+        <div class="doctor-badge" id="doc-server"><span class="vk-lamp vk-lamp--off"></span><span>Сервер: 127.0.0.1:8787</span></div>
+        <div class="doctor-badge" id="doc-overlays"><span class="vk-lamp vk-lamp--off"></span><span>Оверлеи OBS: 0 подключено</span></div>
+        <div class="doctor-badge" id="doc-chat"><span class="vk-lamp vk-lamp--off"></span><span>Twitch Чат: Проверка...</span></div>
+        <div class="doctor-badge" id="doc-twitch"><span class="vk-lamp vk-lamp--off"></span><span>Twitch Events: Проверка...</span></div>
+        <div class="doctor-badge" id="doc-da"><span class="vk-lamp vk-lamp--off"></span><span>DonationAlerts: Проверка...</span></div>
+        <div class="doctor-badge" id="doc-dx"><span class="vk-lamp vk-lamp--off"></span><span>DonateX: Проверка...</span></div>
+        <div class="doctor-badge" id="doc-sounds"><span class="vk-lamp vk-lamp--off"></span><span>Звуковой тракт: 8 файлов</span></div>
+        <div class="doctor-badge" id="doc-tts"><span class="vk-lamp vk-lamp--off"></span><span>Озвучка TTS: Проверка...</span></div>
+        <div class="doctor-badge" id="doc-media"><span class="vk-lamp vk-lamp--off"></span><span>Медиаплеер: Проверка...</span></div>
+        <div class="doctor-badge" id="doc-network"><span class="vk-lamp vk-lamp--off"></span><span>YouTube Relay: Проверка...</span></div>
       </div>
     </section>
+    </div>
 
 
-    <!-- 2-Column Responsive Dashboard Grid (system24 Widescreen 1440px) -->
+    <!-- 2-Column Responsive Dashboard Grid (Swiss Obsidian 1px Matrix) -->
     <div class="settings-grid">
       <!-- Left Column: Chat, Voice Synthesis & Screen Widgets -->
       <div class="settings-col">
         <div class="settings-col__title">// <span>SECTION A</span> : ЧАТ, ОЗВУЧКА И ВИДЖЕТЫ</div>
+        <div class="vk-frame">
+          <svg class="vk-cross vk-cross--tl" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
+          <svg class="vk-cross vk-cross--tr" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
+          <svg class="vk-cross vk-cross--bl" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
+          <svg class="vk-cross vk-cross--br" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
+          <div class="vk-matrix settings-col-matrix">
 
     <!-- Module 01: Theme & Visual Appearance -->
     <section class="settings-card" id="card-appearance">
       <div class="settings-card__header">
         <span class="settings-card__label">[ 01 // ТЕМА ОФОРМЛЕНИЯ И БРЕНДИНГ ]</span>
-        <span id="theme-active-tag" style="font-size: 10px; color: var(--color-accent); letter-spacing: var(--letter-spacing-mono); font-weight: 600;">● MOCHA-TEAL</span>
+        <span id="theme-active-tag" class="settings-status-pill" style="font-size: 10px; color: var(--color-accent); letter-spacing: var(--letter-spacing-mono); font-weight: 600;"><span class="vk-lamp vk-lamp--sky"></span><span>GLACIAL-HARMONY</span></span>
       </div>
       <div class="form-grid">
         <div class="form-group" style="flex: 2;">
           <label class="form-label" for="appearance-theme">Цветовая палитра оверлеев</label>
           <select id="appearance-theme" class="form-select">
-            <option value="mocha-teal">Catppuccin Mocha — Teal (Мятный бархат) ★</option>
+            <option value="glacial-harmony">Glacial Harmony (Vokiry Default: Sky / Mauve / Teal) ★</option>
+            <option value="mocha-teal">Catppuccin Mocha — Teal (Мятный бархат)</option>
             <option value="mocha-harmony">Catppuccin Mocha — Harmony (Смешанный: Mauve / Teal / Sky)</option>
             <option value="mocha-mauve">Catppuccin Mocha — Mauve (Лавандовый)</option>
             <option value="mocha-sky">Catppuccin Mocha — Sky (Небесно-голубой)</option>
@@ -333,12 +368,19 @@
         URL для оверлея в OBS: <code>/src/overlays/goal.html?pos=top-left&amp;fit=1</code> (или <code>&amp;variant=compact</code>)
       </div>
     </section>
-
+          </div>
+        </div>
       </div>
 
       <!-- Right Column: Sounds, Live Testing & Platform Integrations -->
       <div class="settings-col">
         <div class="settings-col__title">// <span>SECTION B</span> : ЗВУКИ, АЛЕРТЫ И ИНТЕГРАЦИИ</div>
+        <div class="vk-frame">
+          <svg class="vk-cross vk-cross--tl" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
+          <svg class="vk-cross vk-cross--tr" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
+          <svg class="vk-cross vk-cross--bl" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
+          <svg class="vk-cross vk-cross--br" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
+          <div class="vk-matrix settings-col-matrix">
     <!-- Module 05: Alert Sound Files Selection -->
     <section class="settings-card">
       <div class="settings-card__header">
@@ -619,7 +661,7 @@
     <section class="settings-card">
       <div class="settings-card__header">
         <span class="settings-card__label">[ 12 // YOUTUBE И ОБХОД БЛОКИРОВОК (USERSPACE) ]</span>
-        <span id="network-dpi-tag" style="font-size: 10px; color: var(--color-muted); letter-spacing: var(--letter-spacing-mono);">● READY</span>
+        <span id="network-dpi-tag" class="settings-status-pill" style="font-size: 10px; color: var(--color-muted); letter-spacing: var(--letter-spacing-mono);"><span class="vk-lamp vk-lamp--off"></span><span>READY</span></span>
       </div>
       <span class="form-hint">Воспроизведение заказов YouTube в OBS через встроенный HTML5-релей моста (<code>yt-dlp</code>) с userspace TLS-Split и поддержкой локальных прокси — без прав администратора.</span>
 
@@ -679,17 +721,18 @@
           <button type="button" class="btn-action" id="btn-yt-diagnose" style="flex: 1; min-width: 180px;" onclick="runYouTubeDiagnostic()">[ ПРОВЕРИТЬ YOUTUBE (3-TIER) ]</button>
           <button type="button" class="btn-action" style="flex: 1; min-width: 180px;" onclick="detectLocalProxiesUI()">[ НАЙТИ ЛОКАЛЬНЫЕ ПРОКСИ ]</button>
         </div>
-        <div id="network-diag-output" style="margin-top: 8px; font-size: 12px; color: var(--color-muted); display: none; padding: 10px; border: 1px dashed var(--color-border); background: var(--color-surface);"></div>
+        <div id="network-diag-output" class="vk-oled network-diag-output" style="display: none;"></div>
       </div>
     </section>
-
+          </div>
+        </div>
       </div>
     </div>
 
         <!-- Sticky Bottom Save Bar -->
     <div class="save-bar">
       <div class="save-bar__inner">
-        <button type="button" class="save-btn" onclick="saveConfiguration()">СОХРАНИТЬ НАСТРОЙКИ</button>
+        <button type="button" class="save-btn vk-btn--ink" onclick="saveConfiguration()">СОХРАНИТЬ НАСТРОЙКИ</button>
         <span class="save-status" id="save-status"></span>
       </div>
     </div>

@@ -4,6 +4,7 @@
   min-height: 0;
   background: var(--color-overlay);
   border: var(--border-width) solid var(--color-border);
+  box-shadow: inset 0 1px 0 var(--vk-specular-top);
   border-radius: var(--radius-panel);
   font-family: var(--font-interface);
   overflow: hidden;
@@ -33,17 +34,15 @@
 .activity-feed__header > span:first-child::before {
   content: "[";
   margin-right: 4px;
-  color: var(--color-muted);
-  opacity: 0.6;
-  transition: color var(--border-hover-transition), opacity var(--border-hover-transition);
+  color: var(--vk-text-faint);
+  transition: color var(--border-hover-transition);
 }
 
 .activity-feed__header > span:first-child::after {
   content: "]";
   margin-left: 4px;
-  color: var(--color-muted);
-  opacity: 0.6;
-  transition: color var(--border-hover-transition), opacity var(--border-hover-transition);
+  color: var(--vk-text-faint);
+  transition: color var(--border-hover-transition);
 }
 
 .activity-feed:hover .activity-feed__header {
@@ -53,7 +52,6 @@
 .activity-feed:hover .activity-feed__header > span:first-child::before,
 .activity-feed:hover .activity-feed__header > span:first-child::after {
   color: var(--color-accent);
-  opacity: 1;
 }
 
 .activity-feed__count {
@@ -63,14 +61,12 @@
 
 .activity-feed__count::before {
   content: "[ ";
-  color: var(--color-muted);
-  opacity: 0.6;
+  color: var(--vk-text-faint);
 }
 
 .activity-feed__count::after {
   content: " ]";
-  color: var(--color-muted);
-  opacity: 0.6;
+  color: var(--vk-text-faint);
 }
 
 .activity-feed__list {
@@ -109,17 +105,16 @@
 
 .activity-feed__tag::before {
   content: "[";
-  color: var(--color-muted);
-  opacity: 0.6;
+  color: var(--vk-text-faint);
 }
 
 .activity-feed__tag::after {
   content: "]";
-  color: var(--color-muted);
-  opacity: 0.6;
+  color: var(--vk-text-faint);
 }
 
 .activity-feed__text {
+  font-family: var(--font-chat);
   color: var(--color-text);
   white-space: nowrap;
   overflow: hidden;

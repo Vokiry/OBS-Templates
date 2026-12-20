@@ -123,7 +123,7 @@ function renderDndState() {
   if (!btn) return;
   btn.textContent = isDndActive ? 'DND: ON' : 'DND: OFF';
   btn.classList.toggle('dock__btn--active', isDndActive);
-  btn.style.color = isDndActive ? 'var(--color-warning, #E9B13C)' : '';
+  btn.style.color = isDndActive ? 'var(--vk-warning)' : '';
 }
 function toggleDND() {
   isDndActive = !isDndActive;
@@ -340,6 +340,20 @@ function formatUptime(startedAt) {
   return `${h}:${m}:${s}`;
 }
 
+function setDockTagLamp(el, lampKind, statusClass, text, title = null) {
+  if (!el) return;
+  el.classList.remove('is-ok', 'is-warn', 'is-error', 'is-off');
+  if (statusClass) el.classList.add(statusClass);
+  el.style.color = '';
+  el.textContent = '';
+  const lamp = document.createElement('span');
+  lamp.className = `vk-lamp vk-lamp--${lampKind}`;
+  const label = document.createElement('span');
+  label.textContent = text;
+  el.append(lamp, label);
+  if (title !== null) el.title = title;
+}
+
 function updateStatsDisplay() {
   const el = document.getElementById('stream-stats');
   if (!el) return;
@@ -352,7 +366,12 @@ function updateStatsDisplay() {
   const c = currentStreamStats.chatters;
   const audience = (c !== null && c !== undefined) ? `${v} [${c}]` : `${v}`;
   const uptime = formatUptime(currentStreamStats.started_at);
-  el.textContent = `[ LIVE // ${audience} // ${uptime} ]`;
+  el.textContent = '';
+  const lamp = document.createElement('span');
+  lamp.className = 'vk-lamp vk-lamp--live';
+  const txt = document.createElement('span');
+  txt.textContent = `[ LIVE // ${audience} // ${uptime} ]`;
+  el.append(lamp, txt);
   el.classList.add('is-live');
 }
 
@@ -377,23 +396,14 @@ async function pollHealth() {
           status = fallbackActive ? 'connected' : 'off';
         }
 
-        el.classList.remove('is-ok', 'is-warn', 'is-off');
-
         if (status === 'connected') {
-          el.textContent = '● ' + label;
-          el.classList.add('is-ok');
-          el.style.color = 'var(--color-accent, #63E6BE)';
-          el.title = `${label}: Подключено и работает`;
-        } else if (status === 'connecting' || status === 'error') {
-          el.textContent = '◌ ' + label;
-          el.classList.add('is-warn');
-          el.style.color = 'var(--color-warning, #E9B13C)';
-          el.title = `${label}: Не подключено (${err || 'ошибка сети / таймаут'})`;
+          setDockTagLamp(el, 'ok', 'is-ok', label, `${label}: Подключено и работает`);
+        } else if (status === 'error') {
+          setDockTagLamp(el, 'danger', 'is-error', label, `${label}: Ошибка (${err || 'ошибка сети / таймаут'})`);
+        } else if (status === 'connecting') {
+          setDockTagLamp(el, 'warn', 'is-warn', label, `${label}: Подключение...`);
         } else {
-          el.textContent = '○ ' + label;
-          el.classList.add('is-off');
-          el.style.color = 'var(--color-danger, #E5484D)';
-          el.title = `${label}: Отключено в настройках`;
+          setDockTagLamp(el, 'off', 'is-off', label, `${label}: Отключено в настройках`);
         }
       };
 
@@ -413,10 +423,7 @@ async function pollHealth() {
       }
 
       const badge = document.getElementById('bridge-status');
-      badge.textContent = '● ONLINE';
-      badge.classList.remove('is-off');
-      badge.classList.add('is-ok');
-      badge.style.color = 'var(--color-accent, #63E6BE)';
+      setDockTagLamp(badge, 'ok', 'is-ok', 'ONLINE');
 
       if (typeof data.dnd_active === 'boolean' && data.dnd_active !== isDndActive) {
         isDndActive = data.dnd_active;
@@ -445,20 +452,14 @@ async function pollHealth() {
       updateStatsDisplay();
       syncStatsTicker();
       const badge = document.getElementById('bridge-status');
-      badge.textContent = (res.status === 401 || res.status === 403) ? '○ AUTH ERR' : '○ ERR';
-      badge.classList.add('is-off');
-      badge.classList.remove('is-ok');
-      badge.style.color = 'var(--color-danger, #E5484D)';
+      setDockTagLamp(badge, 'danger', 'is-error', (res.status === 401 || res.status === 403) ? 'AUTH ERR' : 'ERR');
     }
   } catch (e) {
     currentStreamStats = null;
     updateStatsDisplay();
     syncStatsTicker();
     const badge = document.getElementById('bridge-status');
-    badge.textContent = '○ OFFLINE';
-    badge.classList.add('is-off');
-    badge.classList.remove('is-ok');
-    badge.style.color = 'var(--color-danger, #E5484D)';
+    setDockTagLamp(badge, 'danger', 'is-error', 'OFFLINE');
   }
 }
 

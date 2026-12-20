@@ -14,6 +14,7 @@ from pathlib import Path
 from aiohttp import WSMsgType, web
 
 from adapters import base
+from core.config_schema import DEFAULT_CONFIG
 from core.security import api_key_required, has_valid_api_key, is_same_origin
 from services import yandex_tts
 from services.file_service import atomic_write_text
@@ -50,7 +51,7 @@ class Broadcaster:
         self.adapter_mgr = None
 
         # Appearance, Theme & Ending Card
-        self.current_theme = "mocha-teal"
+        self.current_theme = DEFAULT_CONFIG["appearance"]["theme"]
         self.last_theme = None
         self.last_ending_config = None
 
@@ -116,7 +117,8 @@ class Broadcaster:
 
     def init_appearance(self, appearance_cfg: dict) -> None:
         """Initialize active visual theme preset."""
-        theme = str((appearance_cfg or {}).get("theme", "mocha-teal")).strip() or "mocha-teal"
+        default_theme = DEFAULT_CONFIG["appearance"]["theme"]
+        theme = str((appearance_cfg or {}).get("theme", default_theme)).strip() or default_theme
         self.current_theme = theme
         self.last_theme = {"type": "theme_update", "theme": theme}
 

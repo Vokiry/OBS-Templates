@@ -321,6 +321,12 @@ def test_appearance_theme_serialization():
     assert "[appearance]" in serialized
     assert 'theme = "mocha-harmony"' in serialized
 
+    default_serialized = serialize_toml({})
+    assert 'theme = "glacial-harmony"' in default_serialized
+
+    glacial_serialized = serialize_toml({"appearance": {"theme": "glacial-harmony"}})
+    assert 'theme = "glacial-harmony"' in glacial_serialized
+
 
 @pytest.mark.asyncio
 async def test_appearance_theme_api_and_broadcast(aiohttp_client, tmp_path):

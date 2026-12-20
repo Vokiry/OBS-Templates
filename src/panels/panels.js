@@ -6,14 +6,22 @@
 (() => {
   'use strict';
 
-  // Sync active theme preset from URL param or localStorage
-  try {
-    const params = new URLSearchParams(location.search);
-    const theme = params.get('theme') || localStorage.getItem('system_theme');
-    if (theme) {
-      document.documentElement.dataset.theme = theme;
-      if (document.body) document.body.dataset.theme = theme;
+  // Sync active theme preset from URL param, localStorage, and live bridge /health
+  const urlThemeParam = (() => {
+    try { return new URLSearchParams(location.search).get('theme'); } catch (e) { return null; }
+  })();
+  function applyPanelsTheme(theme, rerender = false) {
+    if (!theme) return;
+    document.documentElement.dataset.theme = theme;
+    if (document.body) document.body.dataset.theme = theme;
+    try { localStorage.setItem('system_theme', theme); } catch (e) {}
+    if (rerender && Array.isArray(panels)) {
+      panels.forEach(p => renderPreview(p));
     }
+  }
+  try {
+    const cached = urlThemeParam || localStorage.getItem('system_theme');
+    if (cached) applyPanelsTheme(cached, false);
   } catch (e) {}
 
   const STORAGE_KEY = 'system24_twitch_panels_v2';
@@ -92,7 +100,7 @@
       blocks: [
         { type: 'qa', q: 'Расскажи коротко о себе?', a: 'Здесь можно указать имя, город и формат канала.' },
         { type: 'qa', q: 'Во что играешь на стримах?', a: 'Variety: сюжетные игры, инди, шутеры и лайвкодинг.' },
-        { type: 'qa', q: 'Какие программы для стрима?', a: 'OBS Studio + SYSTEM Broadcast Templates.' },
+        { type: 'qa', q: 'Какие программы для стрима?', a: 'OBS Studio + VOKIRY Broadcast Templates.' },
         { type: 'qa', q: 'Когда следующий стрим?', a: 'Смотри панель расписания выше или анонсы в Telegram.' }
       ]
     }),
@@ -170,21 +178,80 @@
     const pick = (name, fallback) => cs.getPropertyValue(name).trim() || fallback;
     return {
       bg: pick('--color-surface', '#181825'),
-      border: pick('--color-border', 'rgba(205, 214, 244, 0.25)'),
-      borderFaint: pick('--color-border-faint', 'rgba(205, 214, 244, 0.10)'),
-      accent: pick('--color-accent', '#94e2d5'),
-      accentDim: pick('--color-accent-dim', 'rgba(148, 226, 213, 0.35)'),
+      oled: pick('--vk-surface-oled', '#0b0b13'),
+      border: pick('--color-border', 'rgba(205, 214, 244, 0.19)'),
+      borderFaint: pick('--color-border-faint', 'rgba(205, 214, 244, 0.095)'),
+      accent: pick('--color-accent', '#89dceb'),
+      accentDeep: pick('--vk-accent-deep', '#74c7ec'),
+      soul: pick('--vk-soul', '#cba6f7'),
+      telemetry: pick('--vk-telemetry', '#94e2d5'),
+      accentDim: pick('--color-accent-dim', 'rgba(137, 220, 235, 0.45)'),
       text: pick('--color-text', '#cdd6f4'),
       muted: pick('--color-muted', '#a6adc8'),
       headerTint: pick('--color-hover-tint', 'rgba(205, 214, 244, 0.04)'),
     };
   }
 
+  function drawVokiryMark(ctx, x, y, size, colors) {
+    const s = size / 36;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+
+    const grad = ctx.createLinearGradient(15, 6, 32, 30);
+    grad.addColorStop(0, colors.accent);
+    grad.addColorStop(0.55, colors.accentDeep);
+    grad.addColorStop(1, colors.soul);
+
+    // Left structural stem (\)
+    ctx.fillStyle = colors.text;
+    ctx.beginPath();
+    ctx.moveTo(3, 6);
+    ctx.lineTo(9, 6);
+    ctx.lineTo(17, 30);
+    ctx.lineTo(11, 30);
+    ctx.closePath();
+    ctx.fill();
+
+    // Inner parallel slash (/)
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(19, 6);
+    ctx.lineTo(24.5, 6);
+    ctx.lineTo(17.85, 25.95);
+    ctx.lineTo(15.1, 17.7);
+    ctx.closePath();
+    ctx.fill();
+
+    // Outer parallel slash (/)
+    ctx.beginPath();
+    ctx.moveTo(27, 6);
+    ctx.lineTo(33, 6);
+    ctx.lineTo(25, 30);
+    ctx.lineTo(19, 30);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawSpecularBeam(ctx, x, y, width, height, colors) {
+    const beam = ctx.createLinearGradient(x, y, x + width, y);
+    beam.addColorStop(0, colors.accent);
+    beam.addColorStop(0.5, colors.accentDeep);
+    beam.addColorStop(0.85, colors.soul);
+    beam.addColorStop(1, 'rgba(203, 166, 247, 0)');
+    ctx.fillStyle = beam;
+    ctx.fillRect(x, y, width, height);
+  }
+
   function renderCardToCanvas(panel, forceMode) {
     const mode = forceMode || panel.mode || globalMode;
     const scale = 2; // 2x Retina scale
     const width = 320;
-    const font = '"IBM Plex Mono", "JetBrains Mono", monospace';
+    const font = '"JetBrains Mono", ui-monospace, monospace';
+    const bodyFont = '"Geologica", sans-serif';
+    const displayFont = '"Unbounded", "Geologica", sans-serif';
     const colors = getThemeCanvasColors();
     const bg = colors.bg;
     const border = colors.border;
@@ -254,74 +321,79 @@
     ctx.strokeRect(0.5, 0.5, width - 1, height - 1);
 
     const title = (panel.title || 'UNTITLED').toUpperCase();
-    const tag = (panel.tag || 'SYS//24').toUpperCase();
+    const tag = (panel.tag || 'VOKIRY').toUpperCase();
 
     if (mode === 'banner') {
       const v = panel.bannerVariant || 'standard';
 
       if (v === 'mini') {
         // Mini Banner (320 × 50px)
+        drawSpecularBeam(ctx, 1, 1, width - 2, 1.5, colors);
         ctx.fillStyle = accent;
         ctx.fillRect(1, 1, 3, height - 2);
 
-        ctx.font = `700 14px ${font}`;
-        ctx.fillStyle = accent;
+        drawVokiryMark(ctx, 12, 16, 18, colors);
+
+        ctx.font = `700 13px ${displayFont}`;
+        ctx.fillStyle = text;
         ctx.textAlign = 'left';
-        ctx.fillText(`[ ${title} ]`, 14, 30);
+        ctx.fillText(title, 36, 30);
 
         ctx.font = `600 10px ${font}`;
         ctx.fillStyle = muted;
         ctx.textAlign = 'right';
-        ctx.fillText(tag, width - 14, 30);
+        ctx.fillText(`[ ${tag} ]`, width - 14, 30);
 
       } else if (v === 'hero') {
         // Hero Banner (320 × 110px)
-        ctx.fillStyle = accent;
-        ctx.fillRect(1, 1, width - 2, 3);
+        drawSpecularBeam(ctx, 1, 1, width - 2, 2, colors);
+        drawVokiryMark(ctx, 14, 13, 18, colors);
 
         ctx.font = `600 10px ${font}`;
         ctx.fillStyle = muted;
         ctx.textAlign = 'left';
-        ctx.fillText(`// SYSTEM24 // ${tag}`, 14, 26);
+        ctx.fillText(`VOKIRY // ${tag}`, 38, 26);
 
-        ctx.font = `700 22px ${font}`;
-        ctx.fillStyle = accent;
-        ctx.fillText(`[ ${title} ]`, 14, 62);
-
-        ctx.font = `400 11px ${font}`;
+        ctx.font = `700 20px ${displayFont}`;
         ctx.fillStyle = text;
+        ctx.fillText(title, 14, 62);
+
+        ctx.font = `400 11px ${bodyFont}`;
+        ctx.fillStyle = muted;
         ctx.fillText('CHANNEL SPECIFICATION & INFO', 14, 88);
 
-        ctx.fillStyle = muted;
-        ctx.textAlign = 'right';
-        ctx.fillText('■', width - 14, 62);
+        ctx.fillStyle = accent;
+        ctx.fillRect(width - 20, 52, 6, 6);
 
         ctx.fillStyle = accent;
         ctx.fillRect(1, height - 5, 5, 4);
+        ctx.fillStyle = colors.soul;
         ctx.fillRect(width - 6, height - 5, 5, 4);
 
       } else {
         // Standard Banner (320 × 80px)
-        ctx.fillStyle = accent;
-        ctx.fillRect(1, 1, width - 2, 2);
+        drawSpecularBeam(ctx, 1, 1, width - 2, 1.5, colors);
+        drawVokiryMark(ctx, 14, 12, 16, colors);
 
         ctx.font = `600 10px ${font}`;
         ctx.fillStyle = muted;
         ctx.textAlign = 'left';
-        ctx.fillText(`// SYSTEM24 // ${tag}`, 14, 25);
+        ctx.fillText(`VOKIRY // ${tag}`, 36, 24);
 
-        ctx.font = `700 19px ${font}`;
-        ctx.fillStyle = accent;
-        ctx.fillText(`[ ${title} ]`, 14, 53);
+        ctx.font = `700 17px ${displayFont}`;
+        ctx.fillStyle = text;
+        ctx.fillText(title, 14, 54);
 
-        ctx.font = `600 11px ${font}`;
+        ctx.font = `600 10px ${font}`;
         ctx.fillStyle = muted;
         ctx.textAlign = 'right';
-        ctx.fillText(tag, width - 14, 25);
-        ctx.fillText('■', width - 14, 53);
+        ctx.fillText(`[ ${tag} ]`, width - 14, 24);
+        ctx.fillStyle = accent;
+        ctx.fillRect(width - 20, 46, 6, 6);
 
         ctx.fillStyle = accent;
         ctx.fillRect(1, height - 4, 4, 3);
+        ctx.fillStyle = colors.soul;
         ctx.fillRect(width - 5, height - 4, 4, 3);
       }
 
@@ -329,11 +401,13 @@
       // Full Card Layout
       ctx.fillStyle = colors.headerTint;
       ctx.fillRect(1, 1, width - 2, 36);
+      drawSpecularBeam(ctx, 1, 1, width - 2, 1.5, colors);
+      drawVokiryMark(ctx, 12, 11, 16, colors);
 
       ctx.font = `700 13px ${font}`;
       ctx.fillStyle = accent;
       ctx.textAlign = 'left';
-      ctx.fillText(`[ ${title} ]`, 14, 23);
+      ctx.fillText(`[ ${title} ]`, 34, 23);
 
       ctx.font = `600 10px ${font}`;
       ctx.fillStyle = muted;
@@ -355,14 +429,14 @@
           if (lines.length === 0) lines.push('');
           for (const line of lines) {
             if (block.style === 'lead') {
-              ctx.font = `700 13px ${font}`;
+              ctx.font = `700 13.5px ${bodyFont}`;
               ctx.fillStyle = text;
             } else if (block.style === 'dim') {
-              ctx.font = `400 11px ${font}`;
+              ctx.font = `400 11.5px ${bodyFont}`;
               ctx.fillStyle = muted;
               ctx.globalAlpha = 0.72;
             } else {
-              ctx.font = `400 12px ${font}`;
+              ctx.font = `400 12.5px ${bodyFont}`;
               ctx.fillStyle = muted;
             }
             ctx.fillText(line, 14, y);
@@ -371,25 +445,26 @@
           }
 
         } else if (block.type === 'kv') {
-          ctx.font = `500 12px ${font}`;
+          ctx.font = `500 11.5px ${font}`;
           ctx.fillStyle = muted;
           ctx.fillText(block.key || 'KEY', 14, y);
 
           ctx.textAlign = 'right';
+          ctx.font = `600 12px ${font}`;
           ctx.fillStyle = block.highlight ? accent : text;
           ctx.fillText(block.value || '—', width - 14, y);
           ctx.textAlign = 'left';
           y += 24;
 
         } else if (block.type === 'qa') {
-          // Question
-          ctx.font = `700 12px ${font}`;
+          // Question (Geologica bold)
+          ctx.font = `700 12px ${bodyFont}`;
           ctx.fillStyle = accent;
           ctx.fillText(`Q: ${block.q || 'Вопрос?'}`, 14, y);
           y += 20;
 
-          // Answer
-          ctx.font = `400 12px ${font}`;
+          // Answer (Geologica regular — 70% readable body copy)
+          ctx.font = `400 12px ${bodyFont}`;
           ctx.fillStyle = text;
           ctx.fillText(`   ${block.a || 'Ответ...'}`, 14, y);
           y += 26;
@@ -402,13 +477,13 @@
             else if (block.bullet === 'num') prefix = `${String(idx + 1).padStart(2, '0')}.`;
             else if (block.bullet === 'check') prefix = '[✓]';
 
-            ctx.font = `700 12px ${font}`;
+            ctx.font = `700 11.5px ${font}`;
             ctx.fillStyle = accent;
             ctx.fillText(prefix, 14, y);
 
-            ctx.font = `400 12px ${font}`;
+            ctx.font = `400 12.5px ${bodyFont}`;
             ctx.fillStyle = text;
-            const indent = block.bullet === 'num' ? 44 : (block.bullet === 'check' ? 42 : 32);
+            const indent = block.bullet === 'num' ? 42 : (block.bullet === 'check' ? 42 : 30);
             ctx.fillText(item, indent, y);
             y += 22;
           });
@@ -440,7 +515,7 @@
           ctx.fillStyle = accent;
           ctx.fillText('→', 14, y);
 
-          ctx.font = `600 12px ${font}`;
+          ctx.font = `600 12.5px ${bodyFont}`;
           ctx.fillStyle = text;
           ctx.fillText(block.label || 'Link', 32, y);
 
@@ -478,14 +553,14 @@
           ctx.textAlign = 'left';
           y += 18;
 
-          // ASCII progress bar [######------] 50%
+          // Brandbook Unicode ASCII progress bar [████████░░░░] 67%
           const barW = 20;
           const filled = Math.round((pct / 100) * barW);
           const empty = Math.max(0, barW - filled);
-          const ascii = `[${'#'.repeat(filled)}${'-'.repeat(empty)}]`;
+          const ascii = `[${'█'.repeat(filled)}${'░'.repeat(empty)}]`;
 
           ctx.font = `700 11px ${font}`;
-          ctx.fillStyle = accent;
+          ctx.fillStyle = colors.telemetry;
           ctx.fillText(ascii, 14, y);
 
           ctx.textAlign = 'right';
@@ -546,8 +621,8 @@
 
   function generateAllMarkdown() {
     const parts = [
-      '# TWITCH CHANNEL PROFILE // SYSTEM24 PANELS',
-      'Generated via SYSTEM OBS Templates twitch-panels module\n'
+      '# TWITCH CHANNEL PROFILE // VOKIRY PANELS',
+      'Generated via VOKIRY OBS Templates twitch-panels module\n'
     ];
 
     panels.forEach((p, idx) => {
@@ -607,7 +682,7 @@
       return {
         id,
         title: text(source.title, 'UNTITLED').slice(0, 200),
-        tag: text(source.tag, 'SYS//24').slice(0, 100),
+        tag: text(source.tag, 'VOKIRY').slice(0, 100),
         mode: ['card', 'banner'].includes(source.mode) ? source.mode : 'card',
         bannerVariant: ['mini', 'standard', 'hero'].includes(source.bannerVariant) ? source.bannerVariant : 'standard',
         blocks: Array.isArray(source.blocks) ? source.blocks.map(normalizeBlock).filter(Boolean) : []
@@ -894,7 +969,7 @@
     document.getElementById('dock-panel-count').textContent = panels.length;
 
     if (panels.length === 0) {
-      editorList.innerHTML = `<div style="color:var(--color-muted); font-size:12px; padding:32px 0;">
+      editorList.innerHTML = `<div style="background: var(--vk-grad-cell); box-shadow: inset 0 1px 0 var(--vk-specular-top); color: var(--color-muted); font-size: 12px; padding: 28px 20px;">
         No panels configured. Click one of the buttons above to add a panel or restore standard templates.
       </div>`;
     }
@@ -1152,5 +1227,20 @@
     resetToDefaults();
   } else {
     renderAll();
+  }
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => {
+      panels.forEach(p => renderPreview(p));
+    });
+  }
+  if (!urlThemeParam && window.fetch) {
+    fetch('/health')
+      .then(r => (r.ok ? r.json() : null))
+      .then(data => {
+        if (data && data.theme && document.documentElement.dataset.theme !== data.theme) {
+          applyPanelsTheme(data.theme, true);
+        }
+      })
+      .catch(() => {});
   }
 })();

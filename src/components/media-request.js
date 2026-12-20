@@ -256,7 +256,7 @@
     video.controls = true;
     video.preload = 'auto';
     video.volume = 1.0;
-    video.style.cssText = 'width: 100%; height: 100%; background: #000; display: block; object-fit: contain;';
+    video.style.cssText = 'width: 100%; height: 100%; background: var(--vk-surface-oled, #0b0b13); display: block; object-fit: contain;';
 
     let started = false;
     let failed = false;

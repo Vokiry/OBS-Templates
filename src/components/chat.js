@@ -653,11 +653,11 @@
   const demoMode = params.get('demo');
   if (demoMode) {
     const DEMO_CHAT = [
-      ['streamer', 'welcome everyone to the stream! RainTime', '#63E6BE', [], 'message', { badges: [{ set: 'broadcaster', version: '1' }] }],
-      ['alice', 'hey chat! PogChamp', '#38BDF8', [], 'message', { badges: [{ set: 'moderator', version: '1' }] }],
-      ['bob', 'look at this https://media.tenor.com/2l3mQ2s3h38AAAAC/cat-jam.gif LUL', '#F472B6', [], 'message', { badges: [{ set: 'vip', version: '1' }, { set: 'subscriber', version: '12' }] }],
-      ['carol', 'hype for the stream! OMEGALUL', '#A78BFA', [], 'message', { badges: [{ set: 'subscriber', version: '1' }] }],
-      ['dave', 'greetings from berlin', '#E8EEF2', [], 'message', { badges: [] }],
+      ['streamer', 'welcome everyone to the stream! RainTime', '#f38ba8', [], 'message', { badges: [{ set: 'broadcaster', version: '1' }] }],
+      ['alice', 'hey chat! PogChamp', '#89dceb', [], 'message', { badges: [{ set: 'moderator', version: '1' }] }],
+      ['bob', 'look at this https://media.tenor.com/2l3mQ2s3h38AAAAC/cat-jam.gif LUL', '#cba6f7', [], 'message', { badges: [{ set: 'vip', version: '1' }, { set: 'subscriber', version: '12' }] }],
+      ['carol', 'hype for the stream! OMEGALUL', '#94e2d5', [], 'message', { badges: [{ set: 'subscriber', version: '1' }] }],
+      ['dave', 'greetings from berlin', '#cdd6f4', [], 'message', { badges: [] }],
     ];
     let i = 0;
     setInterval(() => {

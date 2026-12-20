@@ -1,0 +1,247 @@
+/* ==========================================================================
+   VOKIRY DESIGN SYSTEM — SWISS OBSIDIAN ARCHITECTURAL PRIMITIVES v1.0
+   Shared layout & tactile chrome for cockpit tools (/settings, /dock, /panels,
+   /preview, /transitions/preview) and reactive overlay widgets.
+   Zero CPU-heavy CSS blur filters for Linux CEF OSR performance.
+   ========================================================================== */
+
+.vk-studio-canvas {
+  background:
+    radial-gradient(ellipse 68% 34% at 22% 0%, rgba(var(--vk-accent-rgb), 0.085), transparent 68%),
+    radial-gradient(ellipse 46% 30% at 88% 6%, rgba(var(--vk-soul-rgb), 0.06), transparent 68%),
+    radial-gradient(circle 0.8px at 1px 1px, rgba(var(--vk-text-rgb), 0.055) 1px, transparent 0),
+    var(--vk-surface-canvas);
+  background-size: auto, auto, 24px 24px, auto;
+  color: var(--vk-text-primary);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background: rgba(var(--vk-accent-rgb), 0.28);
+  color: var(--vk-text-primary);
+}
+
+/* --------------------------------------------------------------------------
+   1. Architectural Swiss 1px Frame, 4-Corner Crosshairs (+) & Matrix
+   -------------------------------------------------------------------------- */
+.vk-frame {
+  position: relative;
+  border: var(--vk-border-w, 1px) solid var(--vk-seam-strong);
+  background: var(--vk-seam);
+  border-radius: 0;
+}
+
+.vk-cross {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  color: var(--vk-text-dim);
+  pointer-events: none;
+  z-index: 15;
+  transition: color var(--vk-dur-fast, 140ms) var(--vk-ease, ease);
+}
+
+.vk-cross--tl { top: -6px; left: -6px; }
+.vk-cross--tr { top: -6px; right: -6px; }
+.vk-cross--bl { bottom: -6px; left: -6px; }
+.vk-cross--br { bottom: -6px; right: -6px; }
+
+.vk-frame:hover > .vk-cross--tl,
+.vk-frame:hover > .vk-cross--tr {
+  color: var(--vk-accent);
+}
+
+.vk-frame:hover > .vk-cross--bl,
+.vk-frame:hover > .vk-cross--br {
+  color: var(--vk-soul);
+}
+
+.vk-matrix {
+  display: grid;
+  gap: 1px;
+  background: var(--vk-seam);
+}
+
+.vk-cell {
+  position: relative;
+  background: var(--vk-grad-cell);
+  box-shadow: inset 0 1px 0 var(--vk-specular-top);
+  padding: var(--vk-cell-pad, 14px);
+}
+
+.vk-cell--hero {
+  position: relative;
+  background: var(--vk-grad-hero);
+  box-shadow: inset 0 1px 0 rgba(var(--vk-text-rgb), 0.09);
+  padding: var(--vk-cell-pad, 14px);
+}
+
+.vk-cell--hero::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1.5px;
+  background: var(--vk-grad-beam);
+  pointer-events: none;
+}
+
+/* --------------------------------------------------------------------------
+   2. Recessed OLED Well (L-1) & Primary Inverted Ink Action
+   -------------------------------------------------------------------------- */
+.vk-oled {
+  background: var(--vk-surface-oled);
+  border: var(--vk-border-w, 1px) solid var(--vk-seam);
+  box-shadow: var(--vk-shadow-oled);
+  border-radius: 0;
+}
+
+.vk-btn--ink {
+  background: var(--vk-text-primary);
+  border: 1px solid var(--vk-text-primary);
+  color: var(--vk-text-on-accent);
+  font-family: var(--vk-font-mono);
+  font-weight: 700;
+  letter-spacing: var(--vk-track-mono, 0.07em);
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    background var(--vk-dur-fast, 140ms) var(--vk-ease, ease),
+    border-color var(--vk-dur-fast, 140ms) var(--vk-ease, ease),
+    color var(--vk-dur-fast, 140ms) var(--vk-ease, ease),
+    box-shadow var(--vk-dur-fast, 140ms) var(--vk-ease, ease),
+    transform 100ms ease;
+}
+
+.vk-btn--ink:hover {
+  background: var(--vk-accent);
+  border-color: var(--vk-accent);
+  color: var(--vk-text-on-accent);
+  box-shadow: var(--vk-glow-accent);
+}
+
+.vk-btn--ink:active {
+  transform: translateY(1px);
+}
+
+.vk-btn--ink:focus-visible {
+  outline: 2px solid var(--vk-accent);
+  outline-offset: 2px;
+}
+
+/* --------------------------------------------------------------------------
+   3. Square 6x6px Status Diodes (No macOS circles)
+   -------------------------------------------------------------------------- */
+.vk-lamp {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 0;
+  background: var(--vk-text-faint);
+  vertical-align: middle;
+}
+
+.vk-lamp--ok {
+  background: var(--vk-success);
+  box-shadow: 0 0 6px rgba(var(--vk-success-rgb), 0.45);
+}
+
+.vk-lamp--sky {
+  background: var(--vk-accent);
+  box-shadow: 0 0 6px rgba(var(--vk-accent-rgb), 0.5);
+}
+
+.vk-lamp--warn {
+  background: var(--vk-warning);
+  box-shadow: 0 0 6px rgba(var(--vk-warning-rgb), 0.45);
+}
+
+.vk-lamp--danger {
+  background: var(--vk-danger);
+  box-shadow: 0 0 6px rgba(var(--vk-danger-rgb), 0.5);
+}
+
+.vk-lamp--live {
+  background: var(--vk-danger);
+  box-shadow: 0 0 8px rgba(var(--vk-danger-rgb), 0.65);
+  animation: vk-lamp-heartbeat 1.8s ease-in-out infinite;
+}
+
+.vk-lamp--off {
+  background: var(--vk-text-faint);
+  box-shadow: none;
+}
+
+/* --------------------------------------------------------------------------
+   4. Gradient Progress Meter & Calm-Reactive Audio Spectrum (0% idle CPU)
+   -------------------------------------------------------------------------- */
+.vk-progress {
+  width: 100%;
+  height: 4px;
+  background: var(--vk-surface-control);
+  overflow: hidden;
+}
+
+.vk-progress__fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--vk-accent) 0%, var(--vk-soul) 100%);
+  transition: width var(--vk-dur-normal, 220ms) var(--vk-ease, ease);
+}
+
+.vk-spectrum {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2.5px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.vk-spectrum span {
+  width: 2.5px;
+  height: 100%;
+  background: var(--vk-surface-control-hover);
+  transform-origin: bottom;
+  transform: scaleY(0.18);
+  transition: transform var(--vk-dur-normal, 220ms) var(--vk-ease, ease), background var(--vk-dur-normal, 220ms) ease;
+}
+
+.vk-spectrum.is-playing span {
+  background: var(--vk-accent);
+  animation: vk-eq-bar var(--d, 0.85s) ease-in-out infinite;
+}
+
+.vk-spectrum.is-playing span:nth-child(3n) {
+  background: var(--vk-soul);
+}
+
+.vk-spectrum.is-playing span:nth-child(4n) {
+  background: var(--vk-telemetry);
+}
+
+.vk-spectrum span:nth-child(1) { --d: 0.72s; animation-delay: 0.04s; }
+.vk-spectrum span:nth-child(2) { --d: 0.96s; animation-delay: 0.16s; }
+.vk-spectrum span:nth-child(3) { --d: 0.64s; animation-delay: 0.25s; }
+.vk-spectrum span:nth-child(4) { --d: 1.05s; animation-delay: 0.10s; }
+.vk-spectrum span:nth-child(5) { --d: 0.78s; animation-delay: 0.30s; }
+.vk-spectrum span:nth-child(6) { --d: 0.68s; animation-delay: 0.06s; }
+
+@keyframes vk-lamp-heartbeat {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.32; }
+}
+
+@keyframes vk-eq-bar {
+  0%   { transform: scaleY(0.18); }
+  45%  { transform: scaleY(1); }
+  100% { transform: scaleY(0.32); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vk-lamp--live,
+  .vk-spectrum.is-playing span {
+    animation: none !important;
+  }
+}

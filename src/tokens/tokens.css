@@ -1,253 +1,459 @@
-:root {
-  /* Default Theme: Catppuccin Mocha — Teal */
-  --theme-id: "mocha-teal";
+/* ==========================================================================
+   VOKIRY DESIGN SYSTEM — CANONICAL TOKENS v1.0 (OBS-Templates Broadcast)
+   Aesthetic: Swiss Obsidian (0px Architectural Matrix × Recessed OLED)
+   Default Palette: Glacial Harmony (Catppuccin Mocha · Sky + Mauve + Teal)
+   ========================================================================== */
 
-  /* RGB Channels (for theme-accurate alpha tints without hardcoded Classic fallbacks) */
-  --base-rgb: 17, 17, 27;
-  --surface-rgb: 24, 24, 37;
-  --accent-rgb: 148, 226, 213;
-  --accent-secondary-rgb: 137, 220, 235;
-  --accent-tertiary-rgb: 203, 166, 247;
-  --warning-rgb: 249, 226, 175;
-  --danger-rgb: 243, 139, 168;
-  --text-rgb: 205, 214, 244;
+:root,
+[data-theme="glacial-harmony"] {
+  --vk-theme-id: "glacial-harmony";
+  --theme-id: "glacial-harmony";
+  color-scheme: dark;
 
-  /* Color — роли цветов (Default: Catppuccin Mocha Teal) */
-  --color-base: #11111b;
-  --color-surface: #181825;
-  --color-surface-raised: #313244;
-  --color-surface-header: rgba(var(--surface-rgb), 0.72);
-  --color-surface-inset: rgba(var(--base-rgb), 0.62);
-  --color-accent: #94e2d5;
-  --color-accent-dim: rgba(var(--accent-rgb), 0.35);
-  --color-accent-tint: rgba(var(--accent-rgb), 0.12);
-  --color-accent-subtle: rgba(var(--accent-rgb), 0.06);
-  --color-accent-secondary: #89dceb;
-  --color-accent-tertiary: #cba6f7;
-  --color-outcome-blue: #89dceb;
-  --color-outcome-pink: #f5c2e7;
-  --color-text: #cdd6f4;
-  --color-muted: #a6adc8;
-  --color-success: #a6e3a1;
-  --color-warning: #f9e2af;
-  --color-warning-tint: rgba(var(--warning-rgb), 0.12);
-  --color-danger: #f38ba8;
-  --color-danger-tint: rgba(var(--danger-rgb), 0.12);
-  --color-hover-tint: rgba(var(--text-rgb), 0.04);
-  --color-border: rgba(var(--text-rgb), 0.25);
-  --color-border-faint: rgba(var(--text-rgb), 0.10);
-  --color-border-hover: rgba(var(--accent-rgb), 0.50);
-  --color-overlay: rgba(var(--surface-rgb), 0.88);
-  --color-overlay-soft: rgba(var(--base-rgb), 0.65);
-  --label-color: var(--color-muted);
-  --label-hover-color: var(--color-accent);
+  /* ------------------------------------------------------------------------
+     1. RGB Channels (theme-accurate alpha tints without hardcoded values)
+     ------------------------------------------------------------------------ */
+  --vk-oled-rgb:      11, 11, 19;
+  --vk-crust-rgb:     17, 17, 27;
+  --vk-mantle-rgb:    24, 24, 37;
+  --vk-base-rgb:      30, 30, 46;
+  --vk-surface0-rgb:  49, 50, 68;
+  --vk-surface1-rgb:  69, 71, 90;
+  --vk-text-rgb:      205, 214, 244;
 
-  /* Typography */
-  --font-display: "Space Grotesk", "IBM Plex Mono", "JetBrains Mono", ui-monospace, monospace;
-  --font-interface: "IBM Plex Mono", "JetBrains Mono", ui-monospace, monospace;
-  --font-chat: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --vk-accent-rgb:    137, 220, 235; /* Sky #89dceb */
+  --vk-accent2-rgb:   116, 199, 236; /* Sapphire #74c7ec */
+  --vk-soul-rgb:      203, 166, 247; /* Mauve #cba6f7 */
+  --vk-telemetry-rgb: 148, 226, 213; /* Teal #94e2d5 */
+  --vk-success-rgb:   166, 227, 161; /* Green #a6e3a1 */
+  --vk-warning-rgb:   249, 226, 175; /* Yellow #f9e2af */
+  --vk-danger-rgb:    243, 139, 168; /* Red #f38ba8 */
 
-  --text-xs: 12px;
-  --text-sm: 14px;
-  --text-md: 16px;
-  --text-lg: 20px;
-  --text-xl: 26px;
-  --text-2xl: 36px;
-  --text-3xl: 52px;
-  --text-hero: 84px;
+  /* Backward-compatible RGB channels */
+  --base-rgb:             var(--vk-crust-rgb);
+  --surface-rgb:          var(--vk-mantle-rgb);
+  --accent-rgb:           var(--vk-accent-rgb);
+  --accent-secondary-rgb: var(--vk-telemetry-rgb);
+  --accent-tertiary-rgb:  var(--vk-soul-rgb);
+  --warning-rgb:          var(--vk-warning-rgb);
+  --danger-rgb:           var(--vk-danger-rgb);
+  --text-rgb:             var(--vk-text-rgb);
 
-  --text-weight-normal: 400;
-  --text-weight-medium: 500;
+  /* ------------------------------------------------------------------------
+     2. 6-Layer Mocha Surface Elevation Ladder (90% of visual budget)
+     ------------------------------------------------------------------------ */
+  --vk-surface-oled:          #0b0b13; /* L-1: Recessed displays, lyrics, logs, inputs */
+  --vk-surface-canvas:        #11111b; /* L0:  Crust — outer chassis / canvas */
+  --vk-surface-panel:         #181825; /* L1:  Mantle — standard grid cells, chrome */
+  --vk-surface-elevated:      #1e1e2e; /* L2:  Base — hero cells, active overlays */
+  --vk-surface-control:       #313244; /* L3:  Surface0 — keycaps, tracks, controls */
+  --vk-surface-control-hover: #45475a; /* L4:  Surface1 — hovered controls */
+
+  /* Translucent Broadcast / Overlay Surfaces (0.93 broadcast alpha) */
+  --vk-surface-overlay:       rgba(var(--vk-crust-rgb), 0.93);
+  --vk-surface-header:        rgba(var(--vk-mantle-rgb), 0.86);
+  --vk-surface-glass:         rgba(var(--vk-mantle-rgb), 0.88);
+
+  /* Machined Surface Gradients (zero heavy blur; 100% CEF OSR friendly) */
+  --vk-grad-cell:       linear-gradient(180deg, #1b1b2a 0%, #151521 100%);
+  --vk-grad-cell-hover: linear-gradient(180deg, #212133 0%, #171725 100%);
+  --vk-grad-hero:
+    radial-gradient(ellipse 82% 62% at 15% 0%, rgba(var(--vk-accent-rgb), 0.085), transparent 65%),
+    radial-gradient(ellipse 65% 55% at 92% 100%, rgba(var(--vk-soul-rgb), 0.065), transparent 65%),
+    linear-gradient(180deg, rgba(30, 30, 46, 0.95) 0%, rgba(17, 17, 27, 0.95) 100%);
+  --vk-grad-keycap:     linear-gradient(180deg, rgba(var(--vk-surface0-rgb), 0.62) 0%, rgba(var(--vk-base-rgb), 0.86) 100%);
+  --vk-grad-beam:       linear-gradient(90deg, var(--vk-accent) 0%, rgba(var(--vk-accent-rgb), 0.56) 45%, rgba(var(--vk-soul-rgb), 0.62) 80%, transparent 100%);
+  --vk-grad-brand:      linear-gradient(135deg, var(--vk-accent) 0%, var(--vk-accent-deep) 55%, var(--vk-soul) 100%);
+
+  /* ------------------------------------------------------------------------
+     3. Text Hierarchy (WCAG AA+ on dark Mocha surfaces)
+     ------------------------------------------------------------------------ */
+  --vk-text-primary:   #cdd6f4;
+  --vk-text-secondary: #bac2de;
+  --vk-text-muted:     #a6adc8;
+  --vk-text-dim:       #7f849c;
+  --vk-text-faint:     #6c7086;
+  --vk-text-on-accent: #11111b;
+
+  /* ------------------------------------------------------------------------
+     4. Glacial Harmony Accents & Semantic Roles
+     ------------------------------------------------------------------------ */
+  --vk-accent:           #89dceb; /* Sky — primary signal */
+  --vk-accent-deep:      #74c7ec; /* Sapphire — mid beam */
+  --vk-accent-tint:      rgba(var(--vk-accent-rgb), 0.12);
+  --vk-accent-subtle:    rgba(var(--vk-accent-rgb), 0.07);
+  --vk-accent-border:    rgba(var(--vk-accent-rgb), 0.45);
+
+  --vk-soul:             #cba6f7; /* Mauve — Harmony soul */
+  --vk-soul-tint:        rgba(var(--vk-soul-rgb), 0.12);
+  --vk-soul-subtle:      rgba(var(--vk-soul-rgb), 0.07);
+  --vk-soul-border:      rgba(var(--vk-soul-rgb), 0.42);
+
+  --vk-telemetry:        #94e2d5; /* Teal — telemetry / goals / hardware */
+  --vk-telemetry-tint:   rgba(var(--vk-telemetry-rgb), 0.11);
+
+  --vk-success:          #a6e3a1;
+  --vk-success-tint:     rgba(var(--vk-success-rgb), 0.12);
+  --vk-warning:          #f9e2af;
+  --vk-warning-tint:     rgba(var(--vk-warning-rgb), 0.12);
+  --vk-danger:           #f38ba8;
+  --vk-danger-tint:      rgba(var(--vk-danger-rgb), 0.12);
+
+  /* ------------------------------------------------------------------------
+     5. Hairline Seams (19% outer / 9.5% inner), Specular & OLED Depth
+     ------------------------------------------------------------------------ */
+  --vk-seam:           rgba(var(--vk-text-rgb), 0.095);
+  --vk-seam-strong:    rgba(var(--vk-text-rgb), 0.19);
+  --vk-seam-hover:     rgba(var(--vk-accent-rgb), 0.48);
+  --vk-specular-top:   rgba(var(--vk-text-rgb), 0.065);
+  --vk-hover-wash:     rgba(var(--vk-text-rgb), 0.04);
+
+  --vk-shadow-oled:     inset 0 2px 10px rgba(0, 0, 0, 0.72), 0 1px 0 rgba(var(--vk-text-rgb), 0.04);
+  --vk-shadow-elevated: 0 14px 36px rgba(5, 5, 11, 0.56);
+  --vk-glow-accent:     0 0 22px rgba(var(--vk-accent-rgb), 0.22);
+
+  /* ------------------------------------------------------------------------
+     6. Typography — Native Cyrillic Self-Hosted Trio
+     ------------------------------------------------------------------------ */
+  --vk-font-display: 'Unbounded', 'Geologica', sans-serif;
+  --vk-font-sans:    'Geologica', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --vk-font-mono:    'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --vk-track-display: -0.04em;
+  --vk-track-heading: -0.025em;
+  --vk-track-mono:     0.07em;
+
+  --font-display:   var(--vk-font-display);
+  --font-chat:      var(--vk-font-sans);
+  --font-interface: var(--vk-font-mono);
+
+  --text-xs:   12px;
+  --text-sm:   14px;
+  --text-md:   16px;
+  --text-lg:   20px;
+  --text-xl:   26px;
+  --text-2xl:  36px;
+  --text-3xl:  52px;
+  --text-hero: 80px;
+
+  --text-weight-normal:   400;
+  --text-weight-medium:   500;
   --text-weight-semibold: 600;
-  --text-weight-bold: 700;
+  --text-weight-bold:     700;
 
-  --letter-spacing-mono: 0.08em;
-  --letter-spacing-display: -0.02em;
+  --letter-spacing-mono:    0.07em;
+  --letter-spacing-display: -0.04em;
 
-  /* Geometry */
-  --radius-panel: 0px;
-  --radius-small: 0px;
-  --radius-pill: 0px;
-  --border-width: 1px;
-  --border-thickness: 1px;
-  --divider-thickness: 3px;
+  /* ------------------------------------------------------------------------
+     7. Geometry & Spatial Rhythm (4px base grid, strict 0px Swiss Obsidian)
+     ------------------------------------------------------------------------ */
+  --vk-radius:       0px;
+  --vk-border-w:     1px;
+  --vk-rail-w:       3px;
+  --vk-cell-pad:     16px;
+  --vk-safe-area:    32px;
+  --vk-touch-min:    44px;
+
+  --radius-panel:            0px;
+  --radius-small:            0px;
+  --radius-pill:             0px;
+  --radius-none:             0px;
+  --border-width:            1px;
+  --border-thickness:        1px;
+  --divider-thickness:       3px;
   --border-hover-transition: 0.2s ease;
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 20px;
-  --space-6: 24px;
-  --space-8: 32px;
-  --space-10: 40px;
-  --space-12: 48px;
+
+  --space-1:   4px;
+  --space-2:   8px;
+  --space-3:   12px;
+  --space-4:   16px;
+  --space-5:   20px;
+  --space-6:   24px;
+  --space-8:   32px;
+  --space-10:  40px;
+  --space-12:  48px;
   --safe-area: 32px;
 
-  /* Motion */
-  --anim-fast: 160ms;
-  --anim-normal: 260ms;
-  --anim-scene: 420ms;
-  --anim-ease: cubic-bezier(0.33, 1, 0.68, 1);
+  /* ------------------------------------------------------------------------
+     8. Motion — Calm & Reactive
+     ------------------------------------------------------------------------ */
+  --vk-dur-fast:   140ms;
+  --vk-dur-normal: 220ms;
+  --vk-dur-scene:  380ms;
+  --vk-ease:       cubic-bezier(0.33, 1, 0.68, 1);
+  --vk-pulse:      2.8s;
+
+  --anim-fast:      140ms;
+  --anim-normal:    220ms;
+  --anim-scene:     380ms;
+  --anim-ease:      cubic-bezier(0.33, 1, 0.68, 1);
   --alert-duration: 4200ms;
-  --pulse-speed: 2.8s;
+  --pulse-speed:    2.8s;
 
-  /* States — семантика состояний эфира */
-  --state-offline: var(--color-muted);
+  /* ------------------------------------------------------------------------
+     9. Backward-Compatibility --color-* Aliases (OBS-Templates)
+     ------------------------------------------------------------------------ */
+  --color-base:             var(--vk-surface-canvas);
+  --color-surface:          var(--vk-surface-panel);
+  --color-surface-elevated: var(--vk-surface-elevated);
+  --color-surface-raised:   var(--vk-surface-control);
+  --color-surface-header:   var(--vk-surface-header);
+  --color-surface-inset:    var(--vk-surface-oled);
+  --color-overlay:          var(--vk-surface-overlay);
+  --color-overlay-soft:     rgba(var(--vk-crust-rgb), 0.76);
+
+  --color-accent:           var(--vk-accent);
+  --color-accent-dim:       var(--vk-accent-border);
+  --color-accent-tint:      var(--vk-accent-tint);
+  --color-accent-subtle:    var(--vk-accent-subtle);
+  --color-accent-secondary: var(--vk-telemetry);
+  --color-accent-tertiary:  var(--vk-soul);
+  --color-outcome-blue:     #89dceb;
+  --color-outcome-pink:     #f5c2e7;
+
+  --color-text:             var(--vk-text-primary);
+  --color-muted:            var(--vk-text-muted);
+  --color-dim:              var(--vk-text-dim);
+  --color-success:          var(--vk-success);
+  --color-warning:          var(--vk-warning);
+  --color-warning-tint:     var(--vk-warning-tint);
+  --color-danger:           var(--vk-danger);
+  --color-danger-tint:      var(--vk-danger-tint);
+  --color-hover-tint:       var(--vk-hover-wash);
+
+  --color-border:           var(--vk-seam-strong);
+  --color-border-faint:     var(--vk-seam);
+  --color-border-hover:     var(--vk-seam-hover);
+  --label-color:            var(--vk-text-muted);
+  --label-hover-color:      var(--vk-accent);
+
+  /* States — Broadcast State Semantics */
+  --state-offline:  var(--color-muted);
   --state-starting: var(--color-warning);
-  --state-intro: var(--color-accent);
-  --state-main: var(--color-accent);
+  --state-intro:    var(--color-accent);
+  --state-main:     var(--color-accent);
   --state-chatting: var(--color-accent);
-  --state-focus: var(--color-accent);
-  --state-brb: var(--color-warning);
-  --state-ending: var(--color-muted);
+  --state-focus:    var(--color-accent);
+  --state-brb:      var(--color-warning);
+  --state-ending:   var(--color-muted);
 
-  /* Layers */
+  /* Z-Index Layers */
   --z-background: 0;
-  --z-content: 10;
-  --z-ui: 20;
-  --z-alert: 30;
+  --z-content:    10;
+  --z-ui:         20;
+  --z-alert:      30;
   --z-transition: 40;
 }
 
 /* ==========================================================================
-   THEME PRESETS (Catppuccin Mocha + SYSTEM Classic)
+   ALTERNATE THEME PRESETS (All Legacy OBS-Templates Presets Preserved)
    ========================================================================== */
 
 /* 1. Catppuccin Mocha — Teal */
 [data-theme="mocha-teal"],
 [data-theme="teal"] {
+  --vk-theme-id: "mocha-teal";
   --theme-id: "mocha-teal";
-  --base-rgb: 17, 17, 27;
-  --surface-rgb: 24, 24, 37;
-  --accent-rgb: 148, 226, 213;
+  --vk-accent-rgb:        148, 226, 213;
+  --vk-accent2-rgb:       137, 220, 235;
+  --vk-soul-rgb:          203, 166, 247;
+  --vk-telemetry-rgb:     137, 220, 235;
+  --accent-rgb:           148, 226, 213;
   --accent-secondary-rgb: 137, 220, 235;
-  --accent-tertiary-rgb: 203, 166, 247;
-  --warning-rgb: 249, 226, 175;
-  --danger-rgb: 243, 139, 168;
-  --text-rgb: 205, 214, 244;
-  --color-base: #11111b;
-  --color-surface: #181825;
-  --color-surface-raised: #313244;
-  --color-accent: #94e2d5;
+  --accent-tertiary-rgb:  203, 166, 247;
+
+  --vk-accent:            #94e2d5;
+  --vk-accent-deep:       #89dceb;
+  --vk-soul:              #cba6f7;
+  --vk-telemetry:         #89dceb;
+  --color-accent:           #94e2d5;
   --color-accent-secondary: #89dceb;
-  --color-accent-tertiary: #cba6f7;
-  --color-outcome-blue: #89dceb;
-  --color-outcome-pink: #f5c2e7;
-  --color-text: #cdd6f4;
-  --color-muted: #a6adc8;
-  --color-success: #a6e3a1;
-  --color-warning: #f9e2af;
-  --color-danger: #f38ba8;
+  --color-accent-tertiary:  #cba6f7;
+  --color-accent-dim:       rgba(148, 226, 213, 0.45);
+  --color-accent-tint:      rgba(148, 226, 213, 0.12);
+  --color-accent-subtle:    rgba(148, 226, 213, 0.07);
+  --color-border-hover:     rgba(148, 226, 213, 0.48);
+  --vk-grad-beam:           linear-gradient(90deg, #94e2d5 0%, rgba(148, 226, 213, 0.56) 45%, rgba(203, 166, 247, 0.62) 80%, transparent 100%);
 }
 
 /* 2. Catppuccin Mocha — Harmony (Mixed: Mauve Brand / Teal Goals / Sky Info) */
 [data-theme="mocha-harmony"],
 [data-theme="harmony"] {
+  --vk-theme-id: "mocha-harmony";
   --theme-id: "mocha-harmony";
-  --base-rgb: 17, 17, 27;
-  --surface-rgb: 24, 24, 37;
-  --accent-rgb: 203, 166, 247;
+  --vk-accent-rgb:        203, 166, 247;
+  --vk-accent2-rgb:       148, 226, 213;
+  --vk-soul-rgb:          137, 220, 235;
+  --vk-telemetry-rgb:     148, 226, 213;
+  --accent-rgb:           203, 166, 247;
   --accent-secondary-rgb: 148, 226, 213;
-  --accent-tertiary-rgb: 137, 220, 235;
-  --warning-rgb: 249, 226, 175;
-  --danger-rgb: 243, 139, 168;
-  --text-rgb: 205, 214, 244;
-  --color-base: #11111b;
-  --color-surface: #181825;
-  --color-surface-raised: #313244;
-  --color-accent: #cba6f7;
+  --accent-tertiary-rgb:  137, 220, 235;
+
+  --vk-accent:            #cba6f7;
+  --vk-accent-deep:       #94e2d5;
+  --vk-soul:              #89dceb;
+  --vk-telemetry:         #94e2d5;
+  --color-accent:           #cba6f7;
   --color-accent-secondary: #94e2d5;
-  --color-accent-tertiary: #89dceb;
-  --color-outcome-blue: #89dceb;
-  --color-outcome-pink: #f5c2e7;
-  --color-text: #cdd6f4;
-  --color-muted: #a6adc8;
-  --color-success: #a6e3a1;
-  --color-warning: #f9e2af;
-  --color-danger: #f38ba8;
+  --color-accent-tertiary:  #89dceb;
+  --color-accent-dim:       rgba(203, 166, 247, 0.45);
+  --color-accent-tint:      rgba(203, 166, 247, 0.12);
+  --color-accent-subtle:    rgba(203, 166, 247, 0.07);
+  --color-border-hover:     rgba(203, 166, 247, 0.48);
+  --vk-grad-beam:           linear-gradient(90deg, #cba6f7 0%, rgba(203, 166, 247, 0.56) 45%, rgba(137, 220, 235, 0.62) 80%, transparent 100%);
 }
 
 /* 3. Catppuccin Mocha — Mauve (Deep Lavender) */
 [data-theme="mocha-mauve"],
 [data-theme="mauve"] {
+  --vk-theme-id: "mocha-mauve";
   --theme-id: "mocha-mauve";
-  --base-rgb: 17, 17, 27;
-  --surface-rgb: 24, 24, 37;
-  --accent-rgb: 203, 166, 247;
+  --vk-accent-rgb:        203, 166, 247;
+  --vk-accent2-rgb:       180, 190, 254;
+  --vk-soul-rgb:          245, 194, 231;
+  --vk-telemetry-rgb:     180, 190, 254;
+  --accent-rgb:           203, 166, 247;
   --accent-secondary-rgb: 180, 190, 254;
-  --accent-tertiary-rgb: 245, 194, 231;
-  --warning-rgb: 249, 226, 175;
-  --danger-rgb: 243, 139, 168;
-  --text-rgb: 205, 214, 244;
-  --color-base: #11111b;
-  --color-surface: #181825;
-  --color-surface-raised: #313244;
-  --color-accent: #cba6f7;
+  --accent-tertiary-rgb:  245, 194, 231;
+
+  --vk-accent:            #cba6f7;
+  --vk-accent-deep:       #b4befe;
+  --vk-soul:              #f5c2e7;
+  --vk-telemetry:         #b4befe;
+  --color-accent:           #cba6f7;
   --color-accent-secondary: #b4befe;
-  --color-accent-tertiary: #f5c2e7;
-  --color-outcome-blue: #89dceb;
-  --color-outcome-pink: #f5c2e7;
-  --color-text: #cdd6f4;
-  --color-muted: #a6adc8;
-  --color-success: #a6e3a1;
-  --color-warning: #f9e2af;
-  --color-danger: #f38ba8;
+  --color-accent-tertiary:  #f5c2e7;
+  --color-accent-dim:       rgba(203, 166, 247, 0.45);
+  --color-accent-tint:      rgba(203, 166, 247, 0.12);
+  --color-accent-subtle:    rgba(203, 166, 247, 0.07);
+  --color-border-hover:     rgba(203, 166, 247, 0.48);
+  --vk-grad-beam:           linear-gradient(90deg, #cba6f7 0%, rgba(180, 190, 254, 0.56) 45%, rgba(245, 194, 231, 0.62) 80%, transparent 100%);
 }
 
-/* 4. Catppuccin Mocha — Sky (Glacial Ice) */
+/* 4. Catppuccin Mocha — Sky (Glacial Ice Monochromatic) */
 [data-theme="mocha-sky"],
 [data-theme="sky"] {
+  --vk-theme-id: "mocha-sky";
   --theme-id: "mocha-sky";
-  --base-rgb: 17, 17, 27;
-  --surface-rgb: 24, 24, 37;
-  --accent-rgb: 137, 220, 235;
+  --vk-accent-rgb:        137, 220, 235;
+  --vk-accent2-rgb:       116, 199, 236;
+  --vk-soul-rgb:          116, 199, 236;
+  --vk-telemetry-rgb:     148, 226, 213;
+  --accent-rgb:           137, 220, 235;
   --accent-secondary-rgb: 116, 199, 236;
-  --accent-tertiary-rgb: 148, 226, 213;
-  --warning-rgb: 249, 226, 175;
-  --danger-rgb: 243, 139, 168;
-  --text-rgb: 205, 214, 244;
-  --color-base: #11111b;
-  --color-surface: #181825;
-  --color-surface-raised: #313244;
-  --color-accent: #89dceb;
+  --accent-tertiary-rgb:  148, 226, 213;
+
+  --vk-accent:            #89dceb;
+  --vk-accent-deep:       #74c7ec;
+  --vk-soul:              #74c7ec;
+  --vk-telemetry:         #94e2d5;
+  --color-accent:           #89dceb;
   --color-accent-secondary: #74c7ec;
-  --color-accent-tertiary: #94e2d5;
-  --color-outcome-blue: #89dceb;
-  --color-outcome-pink: #f5c2e7;
-  --color-text: #cdd6f4;
-  --color-muted: #a6adc8;
-  --color-success: #a6e3a1;
-  --color-warning: #f9e2af;
-  --color-danger: #f38ba8;
+  --color-accent-tertiary:  #94e2d5;
+  --color-accent-dim:       rgba(137, 220, 235, 0.45);
+  --color-accent-tint:      rgba(137, 220, 235, 0.12);
+  --color-accent-subtle:    rgba(137, 220, 235, 0.07);
+  --color-border-hover:     rgba(137, 220, 235, 0.48);
+  --vk-grad-beam:           linear-gradient(90deg, #89dceb 0%, rgba(116, 199, 236, 0.56) 55%, rgba(148, 226, 213, 0.5) 85%, transparent 100%);
 }
 
 /* 5. SYSTEM Classic (Original Terminal) */
 [data-theme="classic"],
 [data-theme="system-classic"] {
+  --vk-theme-id: "classic";
   --theme-id: "classic";
-  --base-rgb: 11, 15, 20;
-  --surface-rgb: 21, 28, 36;
-  --accent-rgb: 99, 230, 190;
+  --vk-oled-rgb:          7, 10, 14;
+  --vk-crust-rgb:         11, 15, 20;
+  --vk-mantle-rgb:        21, 28, 36;
+  --vk-base-rgb:          27, 36, 46;
+  --vk-surface0-rgb:      34, 46, 58;
+  --vk-text-rgb:          232, 238, 242;
+  --vk-accent-rgb:        99, 230, 190;
+  --vk-accent2-rgb:       56, 189, 248;
+  --vk-soul-rgb:          192, 132, 252;
+  --vk-telemetry-rgb:     56, 189, 248;
+  --vk-success-rgb:       74, 222, 128;
+  --vk-warning-rgb:       233, 177, 60;
+  --vk-danger-rgb:        229, 72, 77;
+
+  --base-rgb:             11, 15, 20;
+  --surface-rgb:          21, 28, 36;
+  --accent-rgb:           99, 230, 190;
   --accent-secondary-rgb: 56, 189, 248;
-  --accent-tertiary-rgb: 192, 132, 252;
-  --warning-rgb: 233, 177, 60;
-  --danger-rgb: 229, 72, 77;
-  --text-rgb: 232, 238, 242;
-  --color-base: #0B0F14;
-  --color-surface: #151C24;
-  --color-surface-raised: #1B242E;
-  --color-accent: #63E6BE;
+  --accent-tertiary-rgb:  192, 132, 252;
+  --warning-rgb:          233, 177, 60;
+  --danger-rgb:           229, 72, 77;
+  --text-rgb:             232, 238, 242;
+
+  --vk-surface-oled:          #070a0e;
+  --vk-surface-canvas:        #0B0F14;
+  --vk-surface-panel:         #151C24;
+  --vk-surface-elevated:      #1B242E;
+  --vk-surface-control:       #222E3A;
+  --vk-surface-control-hover: #2C3A48;
+  --vk-surface-overlay:       rgba(11, 15, 20, 0.90);
+  --vk-surface-header:        rgba(21, 28, 36, 0.84);
+
+  --vk-grad-cell:         linear-gradient(180deg, #182029 0%, #121820 100%);
+  --vk-grad-cell-hover:   linear-gradient(180deg, #1E2834 0%, #151C24 100%);
+  --vk-accent:            #63E6BE;
+  --vk-accent-deep:       #38bdf8;
+  --vk-soul:              #c084fc;
+  --vk-telemetry:         #38bdf8;
+  --vk-text-primary:      #E8EEF2;
+  --vk-text-secondary:    #C5D0DA;
+  --vk-text-muted:        #7E8B96;
+  --vk-text-dim:          #6E7B86;
+  --vk-text-faint:        #56626E;
+  --vk-text-on-accent:    #0B0F14;
+  --vk-success:           #4ade80;
+  --vk-warning:           #E9B13C;
+  --vk-danger:            #E5484D;
+  --vk-seam:              rgba(232, 238, 242, 0.12);
+  --vk-seam-strong:       rgba(232, 238, 242, 0.25);
+  --vk-seam-hover:        rgba(99, 230, 190, 0.50);
+  --vk-grad-beam:         linear-gradient(90deg, #63E6BE 0%, rgba(56, 189, 248, 0.56) 55%, rgba(192, 132, 252, 0.55) 85%, transparent 100%);
+  --vk-grad-hero:         linear-gradient(180deg, rgba(21, 28, 36, 0.94) 0%, rgba(11, 15, 20, 0.94) 100%);
+
+  --color-base:             #0B0F14;
+  --color-surface:          #151C24;
+  --color-surface-elevated: #1B242E;
+  --color-surface-raised:   #1B242E;
+  --color-surface-inset:    #070a0e;
+  --color-accent:           #63E6BE;
   --color-accent-secondary: #38bdf8;
-  --color-accent-tertiary: #c084fc;
-  --color-outcome-blue: #38bdf8;
-  --color-outcome-pink: #f472b6;
-  --color-text: #E8EEF2;
-  --color-muted: #7E8B96;
-  --color-success: #4ade80;
-  --color-warning: #E9B13C;
-  --color-danger: #E5484D;
-  --color-border: rgba(232, 238, 242, 0.35);
-  --color-border-faint: rgba(232, 238, 242, 0.12);
-  --color-overlay: rgba(11, 15, 20, 0.80);
-  --color-overlay-soft: rgba(11, 15, 20, 0.55);
+  --color-accent-tertiary:  #c084fc;
+  --color-accent-dim:       rgba(99, 230, 190, 0.42);
+  --color-accent-tint:      rgba(99, 230, 190, 0.12);
+  --color-accent-subtle:    rgba(99, 230, 190, 0.06);
+  --color-outcome-blue:     #38bdf8;
+  --color-outcome-pink:     #f472b6;
+  --color-text:             #E8EEF2;
+  --color-muted:            #7E8B96;
+  --color-success:          #4ade80;
+  --color-warning:          #E9B13C;
+  --color-warning-tint:     rgba(233, 177, 60, 0.12);
+  --color-danger:           #E5484D;
+  --color-danger-tint:      rgba(229, 72, 77, 0.12);
+  --color-border:           rgba(232, 238, 242, 0.25);
+  --color-border-faint:     rgba(232, 238, 242, 0.12);
+  --color-border-hover:     rgba(99, 230, 190, 0.50);
+  --color-overlay:          var(--vk-surface-overlay);
+  --color-overlay-soft:     rgba(11, 15, 20, 0.65);
+}
+
+/* ==========================================================================
+   CONTEXT DENSITY MODES (Broadcast 1080p Overlays / Cockpit Web Tools)
+   ========================================================================== */
+[data-density="editorial"] {
+  --vk-cell-pad: 24px;
+}
+
+[data-density="broadcast"] {
+  --vk-cell-pad: 16px;
+  --vk-surface-overlay: rgba(var(--vk-crust-rgb), 0.93);
+}
+
+[data-density="cockpit"] {
+  --vk-cell-pad: 14px;
 }

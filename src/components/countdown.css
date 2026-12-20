@@ -7,18 +7,22 @@
 }
 
 .countdown__value {
+  font-family: var(--font-display);
   font-size: var(--text-hero);
   font-weight: var(--text-weight-bold);
-  letter-spacing: var(--letter-spacing-mono);
+  letter-spacing: var(--vk-track-display);
+  line-height: 1.0;
   color: var(--color-text);
   font-variant-numeric: tabular-nums;
 }
 
 .countdown__label {
+  font-family: var(--font-interface);
   font-size: var(--text-sm);
+  font-weight: var(--text-weight-semibold);
   letter-spacing: var(--letter-spacing-mono);
-  text-transform: lowercase;
-  color: var(--color-muted);
+  text-transform: uppercase;
+  color: var(--vk-text-dim);
 }
 
 .countdown__label::before {

@@ -165,3 +165,55 @@ def test_wave3_frontend_hygiene_and_dead_files_removed():
         if path.name != "tokens.css":
             assert "rgba(99, 230, 190" not in content, f"hardcoded Classic accent rgba in {path}"
             assert "rgba(11, 15, 20" not in content, f"hardcoded Classic base rgba in {path}"
+
+
+def test_vokiry_brandbook_compliance_hygiene():
+    """Verify Vokiry Design System v1.0 (Swiss Obsidian / Glacial Harmony) invariants across src/."""
+    # 1. Brand SVG assets and all woff2 fonts referenced by fonts.css exist on disk
+    for asset in ("favicon.svg", "vokiry-mark.svg", "vokiry-mark-mono-light.svg"):
+        assert (SRC_DIR / "assets" / "brand" / asset).exists(), f"Missing brand asset: {asset}"
+
+    fonts_css = (SRC_DIR / "base" / "fonts.css").read_text("utf-8")
+    font_refs = sorted(set(re.findall(r"url\(\.\./(fonts/[^)]+\.woff2)\)", fonts_css)))
+    assert len(font_refs) >= 40
+    for rel_font in font_refs:
+        assert (SRC_DIR / rel_font).exists(), f"Missing font file referenced in fonts.css: {rel_font}"
+
+    # 2. Zero forbidden legacy fonts, fake telemetry, or diagonal 45deg stripes in src/
+    for path in SRC_DIR.rglob("*"):
+        if not path.is_file() or path.suffix not in {".html", ".css", ".js"}:
+            continue
+        content = path.read_text("utf-8")
+        assert "Space Grotesk" not in content, f"Legacy Space Grotesk found in {path}"
+        assert "IBM Plex" not in content, f"Legacy IBM Plex found in {path}"
+        assert "0x7F45" not in content, f"Fake hex telemetry 0x7F45 found in {path}"
+        assert "CH_01" not in content, f"Fake telemetry CH_01 found in {path}"
+        assert "repeating-linear-gradient(45deg" not in content, f"Forbidden 45deg stripe found in {path}"
+
+    # 3. Broadcast density + favicon on every OBS overlay
+    for html_path in sorted((SRC_DIR / "overlays").glob("*.html")):
+        content = html_path.read_text("utf-8")
+        assert 'data-density="broadcast"' in content, f"{html_path.name} missing data-density=broadcast"
+        assert "favicon.svg" in content, f"{html_path.name} missing favicon.svg"
+
+    # 4. Cockpit density + Swiss Obsidian primitives + favicon on every web tool page
+    cockpit_pages = [
+        SRC_DIR / "settings" / "index.html",
+        SRC_DIR / "dock" / "index.html",
+        SRC_DIR / "panels" / "index.html",
+        SRC_DIR / "preview" / "index.html",
+        SRC_DIR / "transitions" / "preview.html",
+    ]
+    for page in cockpit_pages:
+        content = page.read_text("utf-8")
+        assert 'data-density="cockpit"' in content, f"{page} missing data-density=cockpit"
+        assert "swiss-obsidian.css" in content, f"{page} missing swiss-obsidian.css"
+        assert "favicon.svg" in content, f"{page} missing favicon.svg"
+
+    # 5. Hero-only 1.5px top beam discipline: secondary overlays must not use --vk-grad-beam
+    for comp in ("chat.css", "goal.css", "alerts.css", "tts.css"):
+        css = (SRC_DIR / "components" / comp).read_text("utf-8")
+        assert "--vk-grad-beam" not in css, f"Non-hero overlay {comp} must not render top hero beam"
+    for hero in ("now-playing.css", "ending-card.css"):
+        css = (SRC_DIR / "components" / hero).read_text("utf-8")
+        assert "--vk-grad-beam" in css, f"Hero overlay {hero} missing --vk-grad-beam"

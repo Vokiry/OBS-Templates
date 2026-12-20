@@ -1,4 +1,4 @@
-/* SYSTEM Broadcast Templates — Donation Goal Widget (system24 TUI style) */
+/* VOKIRY Broadcast Templates — Donation Goal Widget (Swiss Obsidian · Telemetry Teal) */
 
 .goal {
   position: relative;
@@ -10,7 +10,8 @@
   padding: 12px 14px 10px;
   background: var(--color-overlay);
   border: var(--border-width) solid var(--color-border);
-  border-top: 2px solid var(--color-accent);
+  border-left: var(--vk-rail-w, 3px) solid var(--vk-telemetry);
+  box-shadow: inset 0 1px 0 var(--vk-specular-top);
   border-radius: var(--radius-panel);
   font-family: var(--font-interface);
   color: var(--color-text);
@@ -27,7 +28,14 @@
 }
 
 .goal.is-completed {
-  border-color: var(--color-accent);
+  border-color: var(--vk-success);
+  border-left-color: var(--vk-success);
+}
+
+.goal.is-completed .goal__title,
+.goal.is-completed .goal__ascii-bar,
+.goal.is-completed .goal__percent {
+  color: var(--vk-success);
 }
 
 .goal__header {
@@ -42,7 +50,7 @@
 }
 
 .goal__title {
-  color: var(--color-accent);
+  color: var(--vk-telemetry);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -82,13 +90,13 @@
 .goal__ascii-bar {
   flex: 1;
   font-family: var(--font-interface);
-  color: var(--color-accent);
+  color: var(--vk-telemetry);
   white-space: nowrap;
-  letter-spacing: 1px;
+  letter-spacing: 0.5px;
 }
 
 .goal__percent {
-  color: var(--color-accent);
+  color: var(--vk-telemetry);
   font-weight: var(--text-weight-bold);
   min-width: 42px;
   text-align: right;

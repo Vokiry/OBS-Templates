@@ -3,30 +3,30 @@
   inset: 0;
   z-index: var(--z-background);
   background:
-    radial-gradient(ellipse 62% 48% at 50% 38%, rgba(var(--accent-rgb), 0.08), transparent 72%),
-    radial-gradient(ellipse 40% 35% at 15% 82%, rgba(var(--accent-secondary-rgb), 0.045), transparent 70%),
+    radial-gradient(ellipse 64% 44% at 24% 0%, rgba(var(--vk-accent-rgb), 0.085), transparent 68%),
+    radial-gradient(ellipse 48% 36% at 88% 92%, rgba(var(--vk-soul-rgb), 0.065), transparent 68%),
     linear-gradient(rgba(var(--text-rgb), 0.032) 1px, transparent 1px),
     linear-gradient(90deg, rgba(var(--text-rgb), 0.032) 1px, transparent 1px),
     var(--color-base);
   background-size: auto, auto, 64px 64px, 64px 64px, auto;
 }
 
-/* Crisp 4-corner TUI technical frame (zero CPU animation cost) */
+/* Crisp 4-corner Swiss Obsidian technical frame (0% idle CPU) */
 .hud {
   position: absolute;
   inset: var(--safe-area);
   z-index: var(--z-content);
   pointer-events: none;
-  border: 1px solid rgba(var(--text-rgb), 0.06);
+  border: 1px solid var(--vk-seam);
 }
 
 .hud::before,
 .hud::after {
   content: "";
   position: absolute;
-  width: 24px;
-  height: 24px;
-  border: 2px solid var(--color-border-hover);
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid var(--color-border-hover);
 }
 
 .hud::before {
@@ -41,6 +41,7 @@
   right: -1px;
   border-left: none;
   border-top: none;
+  border-color: var(--vk-soul-border);
 }
 
 .hud__corners {
@@ -53,9 +54,9 @@
 .hud__corners::after {
   content: "";
   position: absolute;
-  width: 24px;
-  height: 24px;
-  border: 2px solid var(--color-border-hover);
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid var(--color-border-hover);
 }
 
 .hud__corners::before {
@@ -70,13 +71,14 @@
   left: -1px;
   border-right: none;
   border-top: none;
+  border-color: var(--vk-soul-border);
 }
 
 /* ==========================================================================
-   Visual Effects Variants (Toggleable via ?fx=scanlines|telemetry|vhs|off)
+   Visual Effects Variants (Static, 0% idle CPU; toggleable via ?fx=...)
    ========================================================================== */
 
-/* Variant 1: Retro CRT Scanlines */
+/* Variant 1: Subtle CRT Scanlines */
 .fx--scanlines::after {
   content: "";
   position: absolute;
@@ -86,8 +88,8 @@
   background:
     repeating-linear-gradient(
       0deg,
-      rgba(0, 0, 0, 0.24) 0px,
-      rgba(0, 0, 0, 0.24) 1px,
+      rgba(0, 0, 0, 0.22) 0px,
+      rgba(0, 0, 0, 0.22) 1px,
       transparent 1px,
       transparent 3px
     ),
@@ -95,26 +97,15 @@
   background-size: 100% 3px, 100% 100%;
 }
 
-/* Variant 2: Cyber-Grid Telemetry & Coordinates */
+/* Variant 2: Swiss Dot-Matrix Grid (zero fake telemetry text) */
 .fx--telemetry .hud::before,
-.fx--telemetry .hud::after,
-.fx--telemetry .hud__corners::before,
-.fx--telemetry .hud__corners::after {
+.fx--telemetry .hud__corners::before {
   border-color: var(--color-accent);
 }
 
-.fx--telemetry::before {
-  content: "[ SYS.IO // TUI.V2 // CH_01 ]";
-  position: absolute;
-  bottom: calc(var(--safe-area) + 8px);
-  left: calc(var(--safe-area) + 12px);
-  z-index: var(--z-content);
-  font-family: var(--font-interface);
-  font-size: 11px;
-  letter-spacing: var(--letter-spacing-mono);
-  color: var(--color-accent);
-  opacity: 0.6;
-  pointer-events: none;
+.fx--telemetry .hud::after,
+.fx--telemetry .hud__corners::after {
+  border-color: var(--vk-soul);
 }
 
 .fx--telemetry::after {
@@ -124,12 +115,12 @@
   z-index: var(--z-background);
   pointer-events: none;
   background:
-    radial-gradient(circle 1.5px at center, var(--color-accent-dim) 1px, transparent 1px);
-  background-size: 64px 64px;
-  opacity: 0.45;
+    radial-gradient(circle 1.2px at center, var(--color-accent-dim) 1px, transparent 1px);
+  background-size: 48px 48px;
+  opacity: 0.35;
 }
 
-/* Variant 3: Analog Film Grain & Deep Vignette */
+/* Variant 3: Analog Deep Vignette */
 .fx--vhs::after,
 .fx--vhs-grain::after {
   content: "";
@@ -138,60 +129,4 @@
   z-index: var(--z-transition);
   pointer-events: none;
   background: radial-gradient(ellipse at center, transparent 58%, rgba(0, 0, 0, 0.7) 100%);
-}
-
-/* ==========================================================================
-   Dynamic Animations (CPU-conscious: compositor-friendly opacity/transform only)
-   Toggleable via ?anim=drift|pulse|matrix|none
-   ========================================================================== */
-
-@keyframes bg-radial-breathe {
-  0%, 100% {
-    opacity: 0.45;
-  }
-  50% {
-    opacity: 0.95;
-  }
-}
-
-@keyframes bg-ticker-fade {
-  0%, 100% { opacity: 0.08; }
-  50% { opacity: 0.22; }
-}
-
-/* 1. Subtle Ambient Pulse (replaces CPU-heavy 1080p background-position drift) */
-.anim--drift .bg::before,
-.anim--pulse .bg::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(ellipse 65% 50% at 50% 40%, rgba(var(--accent-rgb), 0.10), transparent 70%);
-  animation: bg-radial-breathe 8s ease-in-out infinite;
-  pointer-events: none;
-}
-
-/* 2. Subtle Monospace Technical Ticker (on .bg::after so it never collides with .fx--telemetry::before) */
-.anim--matrix .bg::after {
-  content: "SYS.ONLINE // 0x7F45 // TUI.V2 // LIVE_BUS // OK // SYNC_OK";
-  position: absolute;
-  left: calc(var(--safe-area) + 10px);
-  top: 140px;
-  bottom: 140px;
-  width: 14px;
-  writing-mode: vertical-rl;
-  font-family: var(--font-interface);
-  font-size: 10px;
-  letter-spacing: 0.22em;
-  color: var(--color-accent);
-  opacity: 0.14;
-  pointer-events: none;
-  animation: bg-ticker-fade 5s ease-in-out infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .anim--drift .bg::before,
-  .anim--pulse .bg::before,
-  .anim--matrix .bg::after {
-    animation: none;
-  }
 }

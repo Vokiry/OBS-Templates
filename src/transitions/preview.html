@@ -1,12 +1,14 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-density="cockpit">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SYSTEM — Transition Mask Preview</title>
+  <title>VOKIRY // Transition Mask Preview</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/brand/favicon.svg">
   <link rel="stylesheet" href="../base/fonts.css">
   <link rel="stylesheet" href="../tokens/tokens.css">
   <link rel="stylesheet" href="../base/reset.css">
+  <link rel="stylesheet" href="../base/swiss-obsidian.css">
   <style>
     html,
     body {
@@ -16,122 +18,264 @@
     }
 
     body {
-      background: var(--color-base);
       color: var(--color-text);
       font-family: var(--font-interface);
-      padding: 2rem;
+      padding: 24px 28px 48px;
+      min-height: 100vh;
     }
-    h1 {
-      font-size: 1rem;
-      letter-spacing: 0.05em;
-      margin-bottom: 1.5rem;
-      color: var(--color-muted);
-    }
-    .controls {
+
+    .tr-shell {
+      max-width: 960px;
+      margin: 0 auto;
       display: flex;
-      gap: 1rem;
-      align-items: center;
-      margin-bottom: 1.5rem;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .tr-header {
+      display: flex;
       flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 18px;
     }
-    label {
-      font-size: 0.875rem;
-      color: var(--color-muted);
+
+    .tr-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
     }
-    select {
-      background: var(--color-surface);
+
+    .tr-title {
+      font-family: var(--font-display);
+      font-size: 16px;
+      font-weight: var(--text-weight-bold);
+      letter-spacing: var(--vk-track-display);
       color: var(--color-text);
-      border: 1px solid var(--color-border);
-      font-family: inherit;
-      font-size: 0.875rem;
-      padding: 0.35rem 0.6rem;
     }
-    button {
-      background: var(--color-accent);
-      color: var(--color-base);
-      border: none;
-      padding: 0.5rem 1rem;
-      font-family: inherit;
-      font-size: 0.875rem;
-      cursor: pointer;
+
+    .tr-sub {
+      font-size: 11px;
+      letter-spacing: var(--letter-spacing-mono);
+      color: var(--vk-text-dim);
+      text-transform: uppercase;
     }
-    button:hover { opacity: 0.9; }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-      gap: 1rem;
+
+    .tr-matrix {
+      grid-template-columns: 1fr;
     }
-    .card {
-      background: var(--color-surface);
-      border: 1px solid var(--color-border);
-      padding: 1rem;
+
+    .tr-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      background: var(--vk-grad-cell);
+      box-shadow: inset 0 1px 0 var(--vk-specular-top);
+      padding: 14px 18px;
+    }
+
+    .tr-label {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: var(--letter-spacing-mono);
+      text-transform: uppercase;
+      color: var(--vk-text-dim);
+    }
+
+    .tr-select {
+      background: var(--vk-surface-oled);
+      color: var(--color-text);
+      border: 1px solid var(--color-border-faint);
+      box-shadow: var(--vk-shadow-oled);
+      font-family: var(--font-chat);
+      font-size: 13px;
+      padding: 6px 12px;
+      outline: none;
+    }
+
+    .tr-select:focus {
+      border-color: var(--color-accent);
+    }
+
+    .tr-dur {
+      font-size: 12px;
+      color: var(--color-accent);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: var(--letter-spacing-mono);
+    }
+
+    .tr-play {
+      margin-left: auto;
+      font-size: 11px;
+      padding: 7px 16px;
+    }
+
+    .tr-stage {
+      background: var(--vk-grad-cell);
+      box-shadow: inset 0 1px 0 var(--vk-specular-top);
+      padding: 18px;
       display: flex;
       flex-direction: column;
       align-items: center;
+      gap: 12px;
     }
-    .card h2 {
-      font-size: 0.875rem;
-      margin: 0 0 0.5rem 0;
-      color: var(--color-muted);
-      letter-spacing: 0.05em;
-    }
-    .card video {
+
+    .tr-stage__head {
       width: 100%;
-      max-width: 480px;
-      height: auto;
-      background: repeating-linear-gradient(
-        45deg,
-        var(--color-base) 0,
-        var(--color-base) 10px,
-        var(--color-surface) 10px,
-        var(--color-surface) 20px
-      );
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      letter-spacing: var(--letter-spacing-mono);
+      text-transform: uppercase;
+      color: var(--color-muted);
     }
-    .muted {
-      opacity: 0.6;
+
+    .tr-stage__tag {
+      color: var(--color-accent);
+      font-weight: 600;
+    }
+
+    .tr-video-frame {
+      position: relative;
+      width: 100%;
+      max-width: 640px;
+      padding: 6px;
+      background:
+        linear-gradient(rgba(var(--vk-text-rgb), 0.045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(var(--vk-text-rgb), 0.045) 1px, transparent 1px),
+        var(--vk-surface-oled);
+      background-size: 16px 16px;
+      border: 1px solid var(--color-border-faint);
+      box-shadow: var(--vk-shadow-oled);
+    }
+
+    .tr-video-frame::before,
+    .tr-video-frame::after {
+      content: "";
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      border: 1.5px solid var(--color-accent);
+      pointer-events: none;
+    }
+
+    .tr-video-frame::before {
+      top: -1px;
+      left: -1px;
+      border-right: none;
+      border-bottom: none;
+    }
+
+    .tr-video-frame::after {
+      bottom: -1px;
+      right: -1px;
+      border-left: none;
+      border-top: none;
+      border-color: var(--vk-soul);
+    }
+
+    .tr-video-frame video {
+      width: 100%;
+      height: auto;
+      display: block;
+      background: var(--vk-surface-oled);
     }
   </style>
 </head>
-<body>
-  <h1>SYSTEM · Transition Mask Preview</h1>
-
-  <div class="controls">
-    <label>Effect:</label>
-    <select id="effect">
-      <option value="doom-melt">Doom Melt (800 ms)</option>
-      <option value="datamosh">Datamosh (600 ms)</option>
-      <option value="scanline">Scanline (400 ms)</option>
-    </select>
-    <label>Duration:</label>
-    <span id="dur" class="muted">—</span>
-    <button id="play">▶ Play</button>
-  </div>
-
-  <div class="grid">
-    <div class="card">
-      <h2>Doom Melt</h2>
-      <video id="vid-doom-melt" src="../transitions/doom-melt.mp4" muted playsinline></video>
+<body class="vk-studio-canvas">
+  <div class="tr-shell">
+    <div class="vk-frame">
+      <svg class="vk-cross vk-cross--tl" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
+      <svg class="vk-cross vk-cross--tr" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
+      <svg class="vk-cross vk-cross--bl" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
+      <svg class="vk-cross vk-cross--br" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
+      <header class="tr-header vk-cell--hero">
+        <div class="tr-brand">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="22" height="22" fill="none" role="img" aria-label="Vokiry Mark">
+            <defs>
+              <linearGradient id="vokiry-glacial-tr" x1="15" y1="6" x2="32" y2="30" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="var(--vk-accent)"/>
+                <stop offset="55%" stop-color="var(--vk-accent-deep)"/>
+                <stop offset="100%" stop-color="var(--vk-soul)"/>
+              </linearGradient>
+            </defs>
+            <polygon points="3,6 9,6 17,30 11,30" fill="var(--vk-text-primary)"/>
+            <polygon points="19,6 24.5,6 17.85,25.95 15.1,17.7" fill="url(#vokiry-glacial-tr)"/>
+            <polygon points="27,6 33,6 25,30 19,30" fill="url(#vokiry-glacial-tr)"/>
+          </svg>
+          <div class="tr-title">VOKIRY // TRANSITION MASK PREVIEW</div>
+        </div>
+        <span class="tr-sub">OBS STINGER · TRACK MATTE MASK</span>
+      </header>
     </div>
-    <div class="card">
-      <h2>Datamosh</h2>
-      <video id="vid-datamosh" src="../transitions/datamosh.mp4" muted playsinline></video>
-    </div>
-    <div class="card">
-      <h2>Scanline</h2>
-      <video id="vid-scanline" src="../transitions/scanline.mp4" muted playsinline></video>
+
+    <div class="vk-frame">
+      <svg class="vk-cross vk-cross--tl" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
+      <svg class="vk-cross vk-cross--tr" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
+      <svg class="vk-cross vk-cross--bl" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
+      <svg class="vk-cross vk-cross--br" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
+      <div class="vk-matrix tr-matrix">
+        <div class="tr-controls">
+          <label class="tr-label" for="effect">[ EFFECT ]</label>
+          <select id="effect" class="tr-select">
+            <option value="doom-melt">Doom Melt (800 ms)</option>
+            <option value="datamosh">Datamosh (600 ms)</option>
+            <option value="scanline">Scanline (400 ms)</option>
+          </select>
+          <span class="tr-label">[ DURATION ]</span>
+          <span id="dur" class="tr-dur">—</span>
+          <button id="play" class="tr-play vk-btn--ink">▶ PLAY MASK</button>
+        </div>
+
+        <div class="tr-stage" data-card="doom-melt">
+          <div class="tr-stage__head"><span class="tr-stage__tag">[ DOOM MELT ]</span><span>800 MS · TRACK MATTE</span></div>
+          <div class="tr-video-frame">
+            <video id="vid-doom-melt" src="../transitions/doom-melt.mp4" muted playsinline></video>
+          </div>
+        </div>
+        <div class="tr-stage" data-card="datamosh">
+          <div class="tr-stage__head"><span class="tr-stage__tag">[ DATAMOSH ]</span><span>600 MS · TRACK MATTE</span></div>
+          <div class="tr-video-frame">
+            <video id="vid-datamosh" src="../transitions/datamosh.mp4" muted playsinline></video>
+          </div>
+        </div>
+        <div class="tr-stage" data-card="scanline">
+          <div class="tr-stage__head"><span class="tr-stage__tag">[ SCANLINE ]</span><span>400 MS · TRACK MATTE</span></div>
+          <div class="tr-video-frame">
+            <video id="vid-scanline" src="../transitions/scanline.mp4" muted playsinline></video>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 
   <script>
     (() => {
+      const applyPageTheme = (theme) => {
+        if (!theme) return;
+        document.documentElement.dataset.theme = theme;
+        if (document.body) document.body.dataset.theme = theme;
+      };
+      let urlTheme = null;
       try {
         const params = new URLSearchParams(location.search);
-        const theme = params.get('theme') || localStorage.getItem('system_theme');
-        if (theme) {
-          document.documentElement.dataset.theme = theme;
-          if (document.body) document.body.dataset.theme = theme;
-        }
+        urlTheme = params.get('theme');
+        applyPageTheme(urlTheme || localStorage.getItem('system_theme'));
       } catch (e) {}
+      if (!urlTheme && window.fetch) {
+        fetch('/health')
+          .then(r => (r.ok ? r.json() : null))
+          .then(data => {
+            if (data && data.theme) {
+              applyPageTheme(data.theme);
+              try { localStorage.setItem('system_theme', data.theme); } catch (e) {}
+            }
+          })
+          .catch(() => {});
+      }
 
       const select = document.getElementById('effect');
       const dur = document.getElementById('dur');
@@ -152,12 +296,12 @@
         dur.textContent = durations[effect];
         Object.values(videos).forEach(v => {
           v.pause();
-          const card = v.closest('.card');
-          if (card) card.style.display = 'none';
+          const stage = v.closest('.tr-stage');
+          if (stage) stage.style.display = 'none';
         });
         const target = videos[effect];
-        const targetCard = target.closest('.card');
-        if (targetCard) targetCard.style.display = 'flex';
+        const targetStage = target.closest('.tr-stage');
+        if (targetStage) targetStage.style.display = 'flex';
         target.currentTime = 0;
         target.play().catch(() => {});
       }

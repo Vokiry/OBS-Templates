@@ -39,5 +39,13 @@ def register_static_routes(app: web.Application, src_dir: Path, enable_settings:
         app.router.add_get("/settings", settings_redirect)
         app.router.add_get("/preview", preview_redirect)
 
+    favicon_path = src_dir / "assets" / "brand" / "favicon.svg"
+    if favicon_path.exists():
+        async def _favicon(_request: web.Request):
+            return web.FileResponse(favicon_path, headers={"Content-Type": "image/svg+xml"})
+
+        app.router.add_get("/favicon.svg", _favicon)
+        app.router.add_get("/favicon.ico", _favicon)
+
     if src_dir.exists():
         app.router.add_static("/src", path=str(src_dir))

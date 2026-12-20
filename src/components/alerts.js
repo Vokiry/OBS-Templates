@@ -2,8 +2,8 @@ const SPIN_FRAMES = ['|', '/', '-', '\\'];
 const TYPE_INTERVAL_MS = 24;
 const SPIN_INTERVAL_MS = 90;
 const BAR_WIDTH = 12;
-const BAR_FILLED = '#';
-const BAR_EMPTY = '-';
+const BAR_FILLED = '█';
+const BAR_EMPTY = '░';
 const EXIT_FALLBACK_MS = 600;
 const NEXT_DELAY_MS = 150;
 

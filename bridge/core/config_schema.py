@@ -24,7 +24,14 @@ CONFIG_SECTIONS: tuple[str, ...] = (
 VALID_SEVEN_TV_SOURCES: tuple[str, ...] = ("direct", "mirror", "auto")
 VALID_TTS_MODES: tuple[str, ...] = ("off", "all", "rewards")
 VALID_TTS_EMOTIONS: tuple[str, ...] = ("neutral", "good", "evil")
-VALID_THEMES: tuple[str, ...] = ("mocha-teal", "mocha-harmony", "mocha-mauve", "mocha-sky", "classic")
+VALID_THEMES: tuple[str, ...] = (
+    "glacial-harmony",
+    "mocha-teal",
+    "mocha-harmony",
+    "mocha-mauve",
+    "mocha-sky",
+    "classic",
+)
 VALID_TRANSITION_EFFECTS: tuple[str, ...] = ("doom-melt", "datamosh", "scanline")
 VALID_YOUTUBE_DOMAINS: tuple[str, ...] = ("youtube.com", "youtube-nocookie.com")
 
@@ -78,7 +85,7 @@ DEFAULT_CONFIG: dict[str, dict] = {
         "vip_voices": {},
     },
     "appearance": {
-        "theme": "mocha-teal",
+        "theme": "glacial-harmony",
     },
     "ending": {
         "message": "thanks for watching",

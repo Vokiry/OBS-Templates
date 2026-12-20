@@ -80,10 +80,11 @@ blacklist = []
 # top_moderator = "robot"
 
 # 7. ВНЕШНИЙ ВИД И ТЕМА ОФОРМЛЕНИЯ
-# Пресеты: "mocha-teal" (Мятный Catppuccin Mocha) | "mocha-harmony" (Смешанный: Mauve / Teal / Sky) |
-#          "mocha-mauve" (Лавандовый Mocha) | "mocha-sky" (Небесно-голубой Mocha) | "classic" (SYSTEM Оригинал)
+# Пресеты: "glacial-harmony" (Vokiry Default: Sky / Mauve / Teal) | "mocha-teal" (Мятный Mocha) |
+#          "mocha-harmony" (Смешанный: Mauve / Teal / Sky) | "mocha-mauve" (Лавандовый Mocha) |
+#          "mocha-sky" (Небесно-голубой Mocha) | "classic" (SYSTEM Оригинал)
 [appearance]
-theme = "mocha-teal"
+theme = "glacial-harmony"
 
 # 7b. ЭКРАН ЗАВЕРШЕНИЯ ЭФИРА (ENDING CARD)
 [ending]

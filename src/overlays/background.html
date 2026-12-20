@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-density="broadcast">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SYSTEM — background</title>
+  <title>VOKIRY // Background</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/brand/favicon.svg">
   <link rel="stylesheet" href="../tokens/tokens.css">
   <link rel="stylesheet" href="../base/reset.css">
   <link rel="stylesheet" href="../components/background.css">
@@ -22,35 +23,9 @@
         if (cleanFx) document.body.classList.add('fx--' + cleanFx);
       }
 
-      const explicitAnim = params.get('anim');
-      if (explicitAnim && explicitAnim !== 'off' && explicitAnim !== 'none') {
-        const cleanAnim = explicitAnim.trim().replace(/[^a-z0-9_-]/gi, '');
-        if (cleanAnim) document.body.classList.add('anim--' + cleanAnim);
-      }
-
-      function applyStateAnim(state) {
-        if (explicitAnim) return;
-        document.body.classList.remove('anim--drift', 'anim--pulse', 'anim--matrix');
-        const s = (state || '').toLowerCase();
-        if (s === 'starting') {
-          document.body.classList.add('anim--drift', 'anim--matrix');
-        } else if (s === 'brb' || s === 'ending') {
-          document.body.classList.add('anim--pulse');
-        }
-      }
-
-      const stateParam = params.get('state');
-      if (stateParam) {
-        applyStateAnim(stateParam);
-      }
-
+      // Calm & Reactive: static 0% idle CPU background, live theme updates only
       SystemWS.connect({
         topics: ['theme_update', 'status'],
-        onMessage: (data) => {
-          if (data.type === 'status' && data.state && !explicitAnim) {
-            applyStateAnim(data.state);
-          }
-        },
       });
     })();
   </script>

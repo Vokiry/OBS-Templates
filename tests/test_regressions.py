@@ -295,7 +295,7 @@ async def test_backup_runtime_failure_rolls_back_files_and_config(aiohttp_client
     assert response.status == 500
     assert config_path.read_text() == original_text
     assert old_config == {"server": {"host": "127.0.0.1", "port": 8787}}
-    assert broadcaster.current_theme == "mocha-teal"
+    assert broadcaster.current_theme == "glacial-harmony"
     assert manager.calls == 2
 
 

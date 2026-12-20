@@ -216,7 +216,8 @@ def serialize_toml(cfg: dict) -> str:
 
     # 7. APPEARANCE & THEME PRESET
     lines.append("[appearance]")
-    lines.append(f'theme = "{toml_escape(cfg.get("appearance", {}).get("theme", "mocha-teal"))}"')
+    default_theme = DEFAULT_CONFIG["appearance"]["theme"]
+    lines.append(f'theme = "{toml_escape(cfg.get("appearance", {}).get("theme", default_theme))}"')
     lines.append("")
 
     # 7b. ENDING CARD

@@ -123,123 +123,67 @@ SYSTEM OFFLINE
 
 Разные сцены могут иметь разную плотность и компоновку, но не должны выглядеть как проекты разных дизайнеров.
 
-## Палитра
+## Палитра (`Glacial Harmony` · бюджет 90 / 7 / 2 / 1)
 
-Палитру определить через роли цветов:
+Основа — **Catppuccin Mocha** с 6-ступенчатой лестницей поверхностей (`L-1 OLED` → `L4 Surface1`) и строгим цветовым бюджетом: **90%** тёмные нейтралы, **7%** тинты и тонкие швы (`19%` / `9.5%`), **2%** главный сигнал `Sky`, **1%** душа `Mauve`.
 
-```text
-BASE      — основной тёмный фон
-SURFACE   — панели и карточки
-ACCENT    — активные элементы и события
-TEXT      — основной текст
-MUTED     — вторичная информация
-DANGER    — ошибки и предупреждения
-```
-
-Актуальная палитра по умолчанию (**Catppuccin Mocha — Teal**, пресет `mocha-teal`; также доступны `mocha-harmony`, `mocha-mauve`, `mocha-sky` и оригинальная `classic`):
+Актуальная палитра по умолчанию — **`glacial-harmony`** (также доступны пресеты `mocha-sky`, `mocha-teal`, `mocha-harmony`, `mocha-mauve` и `classic`):
 
 ```text
-BASE:      #11111B  (classic: #0B0F14)
-SURFACE:   #181825  (classic: #151C24)
-ACCENT:    #94E2D5  (classic: #63E6BE)
-TEXT:      #CDD6F4  (classic: #E8EEF2)
-MUTED:     #A6ADC8  (classic: #7E8B96)
-WARNING:   #F9E2AF  (classic: #E9B13C)
-DANGER:    #F38BA8  (classic: #E5484D)
+L-1 OLED WELL: #0B0B13  (--vk-surface-oled: лирика, инпуты, медиа-фреймы, логи)
+L0  CANVAS:    #11111B  (--vk-surface-canvas / --color-base)
+L1  PANEL:     #181825  (--vk-surface-panel / --color-surface)
+L2  ELEVATED:  #1E1E2E  (--vk-surface-elevated: hero-карточки, активные оверлеи)
+L3  CONTROL:   #313244  (--vk-surface-control: keycaps, треки ползунков)
+L4  HOVER:     #45475A  (--vk-surface-control-hover)
+
+ACCENT (2%):   #89DCEB  (Sky — главный сигнал, фокус, прогресс, верхние +)
+DEEP SIGNAL:   #74C7EC  (Sapphire — середина градиента луча и знака //V)
+SOUL (1%):     #CBA6F7  (Mauve — душа Harmony, хвост луча, нижние +, VIP/TTS)
+TELEMETRY:     #94E2D5  (Teal — цели донатов, аудио/аппаратные метрики)
+SUCCESS:       #A6E3A1  (Green — строго «в норме / подключено / онлайн»)
+WARNING:       #F9E2AF  (Yellow — строго донаты, пауза/BRB, предупреждения)
+DANGER / LIVE: #F38BA8  (Red — строго статус активного эфира LIVE и ошибки)
+
+TEXT PRIMARY:  #CDD6F4  | SECONDARY: #BAC2DE | MUTED: #A6ADC8
+TEXT DIM:      #7F849C  | FAINT:     #6C7086
 ```
 
-Основной акцентный цвет должен использоваться экономно:
+**Запрет «светофора» и правило 1 луча:** на одном экране активны не более 2 акцентных цветов (`Sky` + дозированный `Mauve`). Верхний `1.5px` градиентный луч `Sky → Mauve` (`--vk-grad-beam`) ставится строго на **1 главный hero-модуль** на экране (`now-playing`, `ending-card`, шапка веб-инструмента), а не на каждую карточку.
 
-- активный статус;
-- прогресс-бар;
-- подсветка текущей сцены;
-- важные уведомления;
-- интерактивные элементы;
-- фирменные детали.
+## Типографика (нативная кириллица без фоллбэков)
 
-Не использовать несколько ярких акцентных цветов одновременно без необходимости.
-
-## Типографика
-
-Использовать специализированный набор шрифтов под разные роли:
+Вся система работает на едином локальном трио `.woff2` (`src/base/fonts.css`) — полный отказ от `Space Grotesk` (без кириллицы) и `IBM Plex`:
 
 ```text
-Brand / display font:
-Space Grotesk (крупные заголовки, заставки, экран окончания)
+Display (--vk-font-display / --font-display):
+Unbounded (500–700, tracking -0.04em) — только крупные акценты: Countdown, Ending Card, заголовки брендинга
 
-Interface / TUI widgets / data font:
-IBM Plex Mono (служебные данные, таймеры, опросы, ASCII-бары, док)
+UI & Body (--vk-font-sans / --font-chat):
+Geologica (400–700, tracking -0.025em / 0) — 70% текста: Twitch-чат, названия треков, лирика, тексты алертов/TTS/панелей, формы настроек
 
-Chat / conversational font:
-IBM Plex Sans (пропорциональный текст сообщений и никнеймов с нативной кириллицей)
+TUI & Data (--vk-font-mono / --font-interface):
+JetBrains Mono (400–700, tracking +0.07em, tabular-nums) — метки [ bracketed ], таймеры, ASCII-бары [████░░░░], статусы, док
 ```
 
-### Display font
-
-Используется для:
-
-- крупных заголовков;
-- названия канала;
-- заставок;
-- финальных экранов;
-- важных сообщений.
-
-### Monospace font
-
-Используется для:
+## Формы и интерфейсные правила (`Swiss Obsidian`)
 
 ```text
-LIVE
-NOW PLAYING
-SCENE: MAIN
-STATUS: ONLINE
-02:41
+Panel radius:      0 px (строго 0px без clip-path скосов и круглых macOS-точек)
+Border width:      1 px (внешняя рамка --vk-seam-strong 19%, внутренние швы --vk-seam 9.5%)
+Semantic rail:     3 px (левая сигнальная полоса на алертах, цели, TTS, media-request)
+Status diodes:     6×6 px квадратные (.vk-lamp), без пульсации в простое (0% idle CPU)
+Hero beam:         1.5 px (Sky → Mauve, максимум 1 на экран)
+Broadcast alpha:   0.93 (data-density="broadcast", без backdrop-filter: blur())
+Internal spacing:  4 px базовая сетка (14–16 px broadcast / 12–14 px cockpit)
+Animation:         140–380 ms, cubic-bezier(0.33, 1, 0.68, 1) («Спокойствие и реакция»)
 ```
 
-Моноширинным шрифтом не следует оформлять весь текст. Он нужен для усиления образа интерфейса и визуального выделения технических данных.
+Канонические токены и общие `Swiss Obsidian` примитивы (`.vk-frame`, `.vk-cross` `+`-прицелы, `.vk-matrix`, `.vk-oled`, `.vk-btn--ink`, `.vk-lamp`, `.vk-spectrum`) описаны в [`src/tokens/tokens.css`](../src/tokens/tokens.css) и [`src/base/swiss-obsidian.css`](../src/base/swiss-obsidian.css).
 
-## Формы и интерфейсные правила
+### Функциональная честность («Никаких зашитых карманов»)
 
-Предварительные правила:
-
-```text
-Panel radius:      0 px (system24 unrounded style)
-Border width:      1 px
-Border opacity:    35%
-Internal spacing:  12 px
-Animation duration: 180–320 ms
-```
-
-Необходимо выбрать и последовательно применять:
-
-- прямые углы или небольшой радиус;
-- тонкие контуры или плотные панели;
-- заливку или прозрачность;
-- толщину границ;
-- отступы;
-- положение служебных элементов.
-
-Все значения следует позднее вынести в отдельные design tokens.
-
-Пример:
-
-```css
-:root {
-  --color-base: #11111b;
-  --color-surface: #181825;
-  --color-accent: #94e2d5;
-  --color-text: #cdd6f4;
-  --color-muted: #a6adc8;
-  --color-warning: #f9e2af;
-  --color-danger: #f38ba8;
-
-  --radius-panel: 0px;
-  --border-width: 1px;
-  --space-1: 4px;
-  --anim-fast: 180ms;
-  --anim-normal: 280ms;
-}
-```
+Каждый индикатор, счётчик и строка телеметрии обязаны питаться от живого источника (`Twitch API`, `OBS WebSocket`, `MPRIS`, `bridge`). Бутафорские hex-строки (`0x7F45`), статичные «online»-бейджи, диагональная штриховка `45deg` и холостые анимации в покое запрещены.
 
 ## Состояния эфира
 

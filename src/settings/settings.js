@@ -40,6 +40,7 @@ const modules = {
 };
 
 const THEME_PREVIEWS = {
+  'glacial-harmony': { base: '#11111b', surface: '#181825', accent: '#89dceb', secondary: '#cba6f7', label: 'GLACIAL-HARMONY' },
   'mocha-teal': { base: '#11111b', surface: '#181825', accent: '#94e2d5', secondary: '#89dceb', label: 'MOCHA-TEAL' },
   'mocha-harmony': { base: '#11111b', surface: '#181825', accent: '#cba6f7', secondary: '#94e2d5', label: 'MOCHA-HARMONY' },
   'mocha-mauve': { base: '#11111b', surface: '#181825', accent: '#cba6f7', secondary: '#b4befe', label: 'MOCHA-MAUVE' },
@@ -47,12 +48,33 @@ const THEME_PREVIEWS = {
   'classic': { base: '#0B0F14', surface: '#151C24', accent: '#63E6BE', secondary: '#38bdf8', label: 'SYSTEM-CLASSIC' }
 };
 
-function applyThemeUI(themeKey) {
-  const info = THEME_PREVIEWS[themeKey] || THEME_PREVIEWS['mocha-teal'];
+function setLampPill(el, lampKind, text) {
+  if (!el) return;
+  el.textContent = '';
+  const lamp = document.createElement('span');
+  lamp.className = `vk-lamp vk-lamp--${lampKind}`;
+  const label = document.createElement('span');
+  label.textContent = text;
+  el.append(lamp, label);
+}
+
+function setDoctorBadge(id, lampKind, badgeClass, text, title = '') {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.className = `doctor-badge ${badgeClass}`;
+  el.title = title;
+  setLampPill(el, lampKind, text);
+}
+
+function applyThemeUI(themeKey, persist = false) {
+  const info = THEME_PREVIEWS[themeKey] || THEME_PREVIEWS['glacial-harmony'];
   document.documentElement.dataset.theme = themeKey;
   if (document.body) document.body.dataset.theme = themeKey;
+  if (persist) {
+    try { localStorage.setItem('system_theme', themeKey); } catch (e) {}
+  }
   const tag = document.getElementById('theme-active-tag');
-  if (tag) tag.textContent = '● ' + info.label;
+  setLampPill(tag, 'sky', info.label);
   const sBase = document.getElementById('swatch-base');
   const sSurf = document.getElementById('swatch-surface');
   const sAcc = document.getElementById('swatch-accent');
@@ -66,8 +88,9 @@ function applyThemeUI(themeKey) {
 function setServerStatus(online, label) {
   const el = document.getElementById('server-status');
   if (!el) return;
-  el.textContent = label || (online ? '[ SERVER ONLINE ]' : '[ SERVER OFFLINE ]');
-  el.style.color = online ? 'var(--color-accent)' : 'var(--color-danger)';
+  const cleanLabel = (label || (online ? 'SERVER ONLINE' : 'SERVER OFFLINE')).replace(/^\[|\]$/g, '').trim();
+  setLampPill(el, online ? 'ok' : 'danger', cleanLabel);
+  el.style.color = online ? 'var(--vk-success)' : 'var(--vk-danger)';
 }
 
 function setSelectWithFallback(selectEl, value, suffix = '') {
@@ -371,7 +394,7 @@ async function sendTestChatMessage() {
       statusEl.className = 'test-status-line is-pending';
     }
     const userNick = document.getElementById('chat-channel')?.value.trim() || 'Streamer';
-    const accentColor = getComputedStyle(document.documentElement).getPropertyValue('--color-accent').trim() || '#94e2d5';
+    const accentColor = getComputedStyle(document.documentElement).getPropertyValue('--color-accent').trim() || '#89dceb';
     const res = await SystemAPI.fetch(`${API_BASE}/notify`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -439,196 +462,128 @@ async function runSystemDoctor() {
     setServerStatus(true);
 
     // 1. Server
-    const srvEl = document.getElementById('doc-server');
-    if (srvEl) {
-      srvEl.textContent = `● Сервер: ${d.server?.host}:${d.server?.port} [ OK ]`;
-      srvEl.className = 'doctor-badge is-ok';
-    }
+    setDoctorBadge('doc-server', 'ok', 'is-ok', `Сервер: ${d.server?.host}:${d.server?.port} [ OK ]`);
 
     // 2. Overlays
-    const ovlEl = document.getElementById('doc-overlays');
-    if (ovlEl) {
-      const cnt = d.overlays?.count || 0;
-      ovlEl.textContent = `● Оверлеи OBS: ${cnt} подключено`;
-      ovlEl.className = cnt > 0 ? 'doctor-badge is-ok' : 'doctor-badge is-warn';
-    }
+    const cnt = d.overlays?.count || 0;
+    setDoctorBadge(
+      'doc-overlays',
+      cnt > 0 ? 'ok' : 'warn',
+      cnt > 0 ? 'is-ok' : 'is-warn',
+      `Оверлеи OBS: ${cnt} подключено`
+    );
 
     // 3. Twitch Chat
-    const chatEl = document.getElementById('doc-chat');
-    if (chatEl) {
-      const tc = d.twitch_chat || {};
-      chatEl.title = '';
-      if (!tc.enabled) {
-        chatEl.textContent = '○ Чат: Выключен';
-        chatEl.className = 'doctor-badge is-off';
-      } else if (!tc.channel) {
-        chatEl.textContent = '○ Чат: Не указан канал';
-        chatEl.className = 'doctor-badge is-warn';
-      } else if (tc.connected) {
-        chatEl.textContent = `● Чат: #${tc.channel} (${tc.emotes_count || 0} 7TV) [ OK ]`;
-        chatEl.className = 'doctor-badge is-ok';
-      } else if (tc.error) {
-        chatEl.textContent = `◌ Чат: Ошибка подключения`;
-        chatEl.className = 'doctor-badge is-warn';
-        chatEl.title = tc.error;
-      } else {
-        chatEl.textContent = `◌ Чат: Подключение к #${tc.channel}...`;
-        chatEl.className = 'doctor-badge is-warn';
-      }
+    const tc = d.twitch_chat || {};
+    if (!tc.enabled) {
+      setDoctorBadge('doc-chat', 'off', 'is-off', 'Чат: Выключен');
+    } else if (!tc.channel) {
+      setDoctorBadge('doc-chat', 'warn', 'is-warn', 'Чат: Не указан канал');
+    } else if (tc.connected) {
+      setDoctorBadge('doc-chat', 'ok', 'is-ok', `Чат: #${tc.channel} (${tc.emotes_count || 0} 7TV) [ OK ]`);
+    } else if (tc.error) {
+      setDoctorBadge('doc-chat', 'danger', 'is-error', 'Чат: Ошибка подключения', tc.error);
+    } else {
+      setDoctorBadge('doc-chat', 'warn', 'is-warn', `Чат: Подключение к #${tc.channel}...`);
     }
 
     // 4. Twitch Events
-    const twEl = document.getElementById('doc-twitch');
-    if (twEl) {
-      const tw = d.twitch || {};
-      twEl.title = '';
-      if (!tw.enabled) {
-        twEl.textContent = '○ Twitch Events: Выключен';
-        twEl.className = 'doctor-badge is-off';
-      } else if (tw.connected) {
-        twEl.textContent = '● Twitch Events: Подключен [ OK ]';
-        twEl.className = 'doctor-badge is-ok';
-      } else if (tw.error) {
-        twEl.textContent = '◌ Twitch Events: Ошибка';
-        twEl.className = 'doctor-badge is-warn';
-        twEl.title = tw.error;
-      } else if (tw.authenticated) {
-        twEl.textContent = '◌ Twitch Events: Подключение...';
-        twEl.className = 'doctor-badge is-warn';
-      } else if (tw.configured) {
-        twEl.textContent = '○ Twitch Events: Требуется вход';
-        twEl.className = 'doctor-badge is-warn';
-      } else {
-        twEl.textContent = '○ Twitch Events: Не настроен';
-        twEl.className = 'doctor-badge is-off';
-      }
+    const tw = d.twitch || {};
+    if (!tw.enabled) {
+      setDoctorBadge('doc-twitch', 'off', 'is-off', 'Twitch Events: Выключен');
+    } else if (tw.connected) {
+      setDoctorBadge('doc-twitch', 'ok', 'is-ok', 'Twitch Events: Подключен [ OK ]');
+    } else if (tw.error) {
+      setDoctorBadge('doc-twitch', 'danger', 'is-error', 'Twitch Events: Ошибка', tw.error);
+    } else if (tw.authenticated) {
+      setDoctorBadge('doc-twitch', 'warn', 'is-warn', 'Twitch Events: Подключение...');
+    } else if (tw.configured) {
+      setDoctorBadge('doc-twitch', 'warn', 'is-warn', 'Twitch Events: Требуется вход');
+    } else {
+      setDoctorBadge('doc-twitch', 'off', 'is-off', 'Twitch Events: Не настроен');
     }
 
     // 5. DonationAlerts
-    const daEl = document.getElementById('doc-da');
-    if (daEl) {
-      const da = d.donationalerts || {};
-      daEl.title = '';
-      if (!da.enabled) {
-        daEl.textContent = '○ DonationAlerts: Выключен';
-        daEl.className = 'doctor-badge is-off';
-      } else if (da.connected) {
-        daEl.textContent = '● DonationAlerts: Подключен [ OK ]';
-        daEl.className = 'doctor-badge is-ok';
-      } else if (da.error) {
-        daEl.textContent = '◌ DA: Ошибка сети / таймаут';
-        daEl.className = 'doctor-badge is-warn';
-        daEl.title = da.error;
-      } else if (da.authenticated) {
-        daEl.textContent = '◌ DA: Подключение...';
-        daEl.className = 'doctor-badge is-warn';
-      } else if (da.configured) {
-        daEl.textContent = '○ DA: Нажмите Подключить';
-        daEl.className = 'doctor-badge is-warn';
-      } else {
-        daEl.textContent = '○ DonationAlerts: Не настроен';
-        daEl.className = 'doctor-badge is-off';
-      }
+    const da = d.donationalerts || {};
+    if (!da.enabled) {
+      setDoctorBadge('doc-da', 'off', 'is-off', 'DonationAlerts: Выключен');
+    } else if (da.connected) {
+      setDoctorBadge('doc-da', 'ok', 'is-ok', 'DonationAlerts: Подключен [ OK ]');
+    } else if (da.error) {
+      setDoctorBadge('doc-da', 'danger', 'is-error', 'DA: Ошибка сети / таймаут', da.error);
+    } else if (da.authenticated) {
+      setDoctorBadge('doc-da', 'warn', 'is-warn', 'DA: Подключение...');
+    } else if (da.configured) {
+      setDoctorBadge('doc-da', 'warn', 'is-warn', 'DA: Нажмите Подключить');
+    } else {
+      setDoctorBadge('doc-da', 'off', 'is-off', 'DonationAlerts: Не настроен');
     }
 
     // 6. DonateX
-    const dxEl = document.getElementById('doc-dx');
-    if (dxEl) {
-      const dx = d.donatex || {};
-      dxEl.title = '';
-      if (!dx.enabled) {
-        dxEl.textContent = '○ DonateX: Выключен';
-        dxEl.className = 'doctor-badge is-off';
-      } else if (dx.connected) {
-        dxEl.textContent = '● DonateX: Подключен [ OK ]';
-        dxEl.className = 'doctor-badge is-ok';
-      } else if (dx.error) {
-        dxEl.textContent = '◌ DonateX: Ошибка сети';
-        dxEl.className = 'doctor-badge is-warn';
-        dxEl.title = dx.error;
-      } else if (dx.configured) {
-        dxEl.textContent = '◌ DonateX: Подключение...';
-        dxEl.className = 'doctor-badge is-warn';
-      } else {
-        dxEl.textContent = '○ DonateX: Не настроен';
-        dxEl.className = 'doctor-badge is-off';
-      }
+    const dx = d.donatex || {};
+    if (!dx.enabled) {
+      setDoctorBadge('doc-dx', 'off', 'is-off', 'DonateX: Выключен');
+    } else if (dx.connected) {
+      setDoctorBadge('doc-dx', 'ok', 'is-ok', 'DonateX: Подключен [ OK ]');
+    } else if (dx.error) {
+      setDoctorBadge('doc-dx', 'danger', 'is-error', 'DonateX: Ошибка сети', dx.error);
+    } else if (dx.configured) {
+      setDoctorBadge('doc-dx', 'warn', 'is-warn', 'DonateX: Подключение...');
+    } else {
+      setDoctorBadge('doc-dx', 'off', 'is-off', 'DonateX: Не настроен');
     }
 
     // 7. Sounds
-    const sndEl = document.getElementById('doc-sounds');
-    if (sndEl) {
-      const snd = d.sounds || {};
-      const rawVol = Number(snd.master_volume);
-      const volPct = Math.round((Number.isFinite(rawVol) ? rawVol : 0.7) * 100);
-      sndEl.textContent = `● Звуки: ${snd.count} шт. [ ${volPct}% ]`;
-      sndEl.className = 'doctor-badge is-ok';
-    }
+    const snd = d.sounds || {};
+    const rawVol = Number(snd.master_volume);
+    const volPct = Math.round((Number.isFinite(rawVol) ? rawVol : 0.7) * 100);
+    setDoctorBadge('doc-sounds', 'ok', 'is-ok', `Звуки: ${snd.count} шт. [ ${volPct}% ]`);
 
     // 8. TTS
-    const ttsEl = document.getElementById('doc-tts');
-    if (ttsEl) {
-      const tts = d.tts || {};
-      if (tts.mode !== 'off') {
-        ttsEl.textContent = `● TTS: [ ${tts.mode.toUpperCase()} ] (${tts.voice})`;
-        ttsEl.className = 'doctor-badge is-ok';
-      } else {
-        ttsEl.textContent = '○ TTS: Выключен';
-        ttsEl.className = 'doctor-badge is-off';
-      }
+    const tts = d.tts || {};
+    if (tts.mode !== 'off') {
+      setDoctorBadge('doc-tts', 'ok', 'is-ok', `TTS: [ ${tts.mode.toUpperCase()} ] (${tts.voice})`);
+    } else {
+      setDoctorBadge('doc-tts', 'off', 'is-off', 'TTS: Выключен');
     }
 
     // 9. Media & Lyrics
-    const mediaEl = document.getElementById('doc-media');
-    if (mediaEl) {
-      const med = d.media || {};
-      if (med.enabled) {
-        if (med.status === 'Playing') {
-          const lrcTag = med.has_lyrics ? ' [LRC: ✓]' : '';
-          const pName = med.player ? med.player.toUpperCase() : 'MEDIA';
-          mediaEl.textContent = `● Медиа: [ ${pName} ] ${med.track}${lrcTag}`;
-          mediaEl.className = 'doctor-badge is-ok';
-        } else if (med.status === 'Paused') {
-          mediaEl.textContent = `◌ Медиа: [ ${(med.player || 'MEDIA').toUpperCase()} ] ПАУЗА`;
-          mediaEl.className = 'doctor-badge is-warn';
-        } else {
-          mediaEl.textContent = `◌ Медиа: [ ${(med.player || 'ОЖИДАНИЕ').toUpperCase()} ] НЕТ ТРЕКА`;
-          mediaEl.className = 'doctor-badge is-warn';
-        }
+    const med = d.media || {};
+    if (med.enabled) {
+      if (med.status === 'Playing') {
+        const lrcTag = med.has_lyrics ? ' [LRC: ✓]' : '';
+        const pName = med.player ? med.player.toUpperCase() : 'MEDIA';
+        setDoctorBadge('doc-media', 'ok', 'is-ok', `Медиа: [ ${pName} ] ${med.track}${lrcTag}`);
+      } else if (med.status === 'Paused') {
+        setDoctorBadge('doc-media', 'warn', 'is-warn', `Медиа: [ ${(med.player || 'MEDIA').toUpperCase()} ] ПАУЗА`);
       } else {
-        mediaEl.textContent = '○ Медиа: Выключен';
-        mediaEl.className = 'doctor-badge is-off';
+        setDoctorBadge('doc-media', 'warn', 'is-warn', `Медиа: [ ${(med.player || 'ОЖИДАНИЕ').toUpperCase()} ] НЕТ ТРЕКА`);
       }
+    } else {
+      setDoctorBadge('doc-media', 'off', 'is-off', 'Медиа: Выключен');
     }
 
     // 10. YouTube Network & Relay
-    const netEl = document.getElementById('doc-network');
     const dpiTag = document.getElementById('network-dpi-tag');
-    if (netEl || dpiTag) {
-      const net = d.network || {};
-      const transportLabel = String(net.transport || 'auto').toUpperCase();
-      const dpiTools = Array.isArray(net.systemDpiBypass?.tools) ? net.systemDpiBypass.tools : [];
-      if (netEl) {
-        if (net.ytDlpAvailable) {
-          const dpiHint = dpiTools.length ? ` + ${dpiTools[0]}` : '';
-          netEl.textContent = `● YouTube Relay: ${transportLabel} [ yt-dlp ✓${dpiHint} ]`;
-          netEl.className = 'doctor-badge is-ok';
-        } else {
-          netEl.textContent = `◌ YouTube: ${transportLabel} (iframe, yt-dlp не найден)`;
-          netEl.className = 'doctor-badge is-warn';
-        }
-      }
-      if (dpiTag) {
-        if (dpiTools.length) {
-          dpiTag.textContent = `● DPI BYPASS: ${dpiTools.join(', ').toUpperCase()}`;
-          dpiTag.style.color = 'var(--color-accent)';
-        } else if (net.tlsSplitRunning) {
-          dpiTag.textContent = '● TLS-SPLIT ACTIVE';
-          dpiTag.style.color = 'var(--color-accent)';
-        } else {
-          dpiTag.textContent = `● ${transportLabel}`;
-          dpiTag.style.color = 'var(--color-muted)';
-        }
+    const net = d.network || {};
+    const transportLabel = String(net.transport || 'auto').toUpperCase();
+    const dpiTools = Array.isArray(net.systemDpiBypass?.tools) ? net.systemDpiBypass.tools : [];
+    if (net.ytDlpAvailable) {
+      const dpiHint = dpiTools.length ? ` + ${dpiTools[0]}` : '';
+      setDoctorBadge('doc-network', 'ok', 'is-ok', `YouTube Relay: ${transportLabel} [ yt-dlp ✓${dpiHint} ]`);
+    } else {
+      setDoctorBadge('doc-network', 'warn', 'is-warn', `YouTube: ${transportLabel} (iframe, yt-dlp не найден)`);
+    }
+    if (dpiTag) {
+      if (dpiTools.length) {
+        setLampPill(dpiTag, 'ok', `DPI BYPASS: ${dpiTools.join(', ').toUpperCase()}`);
+        dpiTag.style.color = 'var(--vk-success)';
+      } else if (net.tlsSplitRunning) {
+        setLampPill(dpiTag, 'sky', 'TLS-SPLIT ACTIVE');
+        dpiTag.style.color = 'var(--color-accent)';
+      } else {
+        setLampPill(dpiTag, 'off', transportLabel);
+        dpiTag.style.color = 'var(--vk-text-dim)';
       }
     }
   } catch (e) {
@@ -653,12 +608,12 @@ async function loadConfig() {
 
     // 0. Appearance & Theme
     const appCfg = configData.appearance || {};
-    const curTheme = appCfg.theme || 'mocha-teal';
+    const curTheme = appCfg.theme || 'glacial-harmony';
     const themeSel = document.getElementById('appearance-theme');
     if (themeSel) {
       themeSel.value = curTheme;
     }
-    applyThemeUI(curTheme);
+    applyThemeUI(curTheme, true);
 
     // 0b. Ending Card
     const endCfg = configData.ending || {};
@@ -898,7 +853,7 @@ async function saveConfiguration() {
       masterVolume: Math.max(0, Math.min(100, parseIntOr(document.getElementById('alerts-volume').value, 70))) / 100
     },
     appearance: {
-      theme: document.getElementById('appearance-theme')?.value || 'mocha-teal'
+      theme: document.getElementById('appearance-theme')?.value || 'glacial-harmony'
     },
     ending: {
       message: document.getElementById('ending-message')?.value.trim() || 'thanks for watching',
@@ -1033,7 +988,7 @@ async function detectLocalProxiesUI() {
       const row = document.createElement('div');
       row.style.cssText = 'display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 4px;';
       const label = document.createElement('span');
-      label.textContent = `● ${p.label} — ${p.url}`;
+      label.textContent = `> ${p.label} — ${p.url}`;
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'btn-action';
@@ -1050,8 +1005,8 @@ async function detectLocalProxiesUI() {
 
     if (dpiTools.length) {
       const dpiRow = document.createElement('div');
-      dpiRow.style.cssText = 'margin-top: 6px; color: var(--color-accent);';
-      dpiRow.textContent = `● Обнаружен системный DPI-обход: ${dpiTools.join(', ')}`;
+      dpiRow.style.cssText = 'margin-top: 6px; color: var(--vk-success);';
+      dpiRow.textContent = `[✓] Обнаружен системный DPI-обход: ${dpiTools.join(', ')}`;
       out.appendChild(dpiRow);
     }
   } catch (err) {

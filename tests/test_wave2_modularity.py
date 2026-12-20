@@ -133,7 +133,7 @@ async def test_security_origin_auth_stream_mode_gating_and_no_wildcard_stream_co
     set_api_key("wave2-key", require_for_external=False)
     b = Broadcaster()
     app_stream = build_app(b, {"server": {"host": "127.0.0.1", "port": 8787}}, enable_settings=False)
-    assert b.last_theme == {"type": "theme_update", "theme": "mocha-teal"}
+    assert b.last_theme == {"type": "theme_update", "theme": "glacial-harmony"}
 
     async with TestClient(TestServer(app_stream)) as client:
         headers = {"Authorization": "Bearer wave2-key"}

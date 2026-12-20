@@ -1,13 +1,15 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-density="broadcast">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <title>SYSTEM — Now Playing & Lyrics</title>
+  <title>VOKIRY // Now Playing & Lyrics</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/brand/favicon.svg">
   <link rel="stylesheet" href="../base/fonts.css">
   <link rel="stylesheet" href="../tokens/tokens.css">
   <link rel="stylesheet" href="../base/reset.css">
+  <link rel="stylesheet" href="../base/swiss-obsidian.css">
   <link rel="stylesheet" href="../base/overlay.css">
   <link rel="stylesheet" href="../components/now-playing.css">
 </head>
@@ -17,7 +19,12 @@
       <!-- Header -->
       <div class="np-header">
         <span class="np-player-tag" id="np-player">[ NOW PLAYING // MEDIA ]</span>
-        <span class="np-status-tag is-playing" id="np-status">PLAYING</span>
+        <div class="np-header-right">
+          <div class="vk-spectrum" id="np-spectrum" aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span><span></span>
+          </div>
+          <span class="np-status-tag is-playing" id="np-status">PLAYING</span>
+        </div>
       </div>
 
       <!-- Main Track Row -->
@@ -33,9 +40,14 @@
         </div>
       </div>
 
+      <!-- Thin Sky->Mauve Progress Bar -->
+      <div class="vk-progress np-progress" id="np-progress">
+        <div class="vk-progress__fill" id="np-progress-fill" style="width: 0%;"></div>
+      </div>
+
       <!-- Timeline & ASCII Progress Bar -->
       <div class="np-timeline" id="np-timeline">
-        <span class="np-ascii-bar" id="np-bar">[--------------------]</span>
+        <span class="np-ascii-bar" id="np-bar">[░░░░░░░░░░░░░░░░░░░░]</span>
         <span class="np-time" id="np-time">00:00 / 00:00</span>
       </div>
 
@@ -56,12 +68,14 @@
       const params = new URLSearchParams(location.search);
       const card = document.getElementById('np-card');
       const playerEl = document.getElementById('np-player');
+      const spectrumEl = document.getElementById('np-spectrum');
       const statusEl = document.getElementById('np-status');
       const coverEl = document.getElementById('np-cover');
       const fallbackEl = document.getElementById('np-fallback');
       const titleEl = document.getElementById('np-title');
       const artistEl = document.getElementById('np-artist');
       const albumEl = document.getElementById('np-album');
+      const progressFillEl = document.getElementById('np-progress-fill');
       const barEl = document.getElementById('np-bar');
       const timeEl = document.getElementById('np-time');
       const lyricsBox = document.getElementById('np-lyrics-box');
@@ -120,14 +134,14 @@
           const tick = Math.floor((performance.now() / 250) % BAR_WIDTH);
           let bar = '[';
           for (let i = 0; i < BAR_WIDTH; i++) {
-            bar += (i === tick || i === (tick + 1) % BAR_WIDTH) ? '#' : '-';
+            bar += (i === tick || i === (tick + 1) % BAR_WIDTH) ? '█' : '░';
           }
           return bar + ']';
         }
         const pct = Math.max(0, Math.min(1, currMs / totalMs));
         const filled = Math.round(pct * BAR_WIDTH);
         const empty = Math.max(0, BAR_WIDTH - filled);
-        return `[${'#'.repeat(filled)}${'-'.repeat(empty)}]`;
+        return `[${'█'.repeat(filled)}${'░'.repeat(empty)}]`;
       }
 
       function updateCardVisibility() {
@@ -264,6 +278,7 @@
       // Demand-driven 250ms ticker: runs ONLY while actively playing (0% CPU when paused/stopped)
       let lastBarText = '';
       let lastTimeText = '';
+      let lastPctStr = '';
       let tickerTimer = null;
 
       function renderPlaybackFrame() {
@@ -271,6 +286,17 @@
         const now = performance.now();
         const elapsed = (state.status === 'Playing') ? (now - lastPacketTime) : 0;
         const currentPosMs = Math.max(0, state.position_ms + elapsed);
+
+        if (progressFillEl) {
+          const pctVal = (state.duration_ms && state.duration_ms > 0)
+            ? Math.max(0, Math.min(100, (currentPosMs / state.duration_ms) * 100))
+            : 100;
+          const pctStr = `${pctVal.toFixed(1)}%`;
+          if (pctStr !== lastPctStr) {
+            lastPctStr = pctStr;
+            progressFillEl.style.width = pctStr;
+          }
+        }
 
         const nextBar = renderAsciiBar(currentPosMs, state.duration_ms);
         if (nextBar !== lastBarText) {
@@ -329,6 +355,10 @@
         } else {
           statusEl.classList.add('is-paused');
           statusEl.textContent = 'PAUSED';
+        }
+
+        if (spectrumEl) {
+          spectrumEl.classList.toggle('is-playing', Boolean(state.available && state.status === 'Playing'));
         }
 
         updateCover(state.cover_url, state.has_cover);
@@ -403,10 +433,12 @@
                 source: 'donatex'
               });
             } else if (data.mode === 'local') {
-              if (data.track) applyNowPlaying(data.track);
-              else {
+              if (data.track) {
+                applyNowPlaying(data.track);
+              } else {
                 state.available = false;
                 state.status = 'Stopped';
+                if (spectrumEl) spectrumEl.classList.remove('is-playing');
                 updateCardVisibility();
                 syncTicker();
               }

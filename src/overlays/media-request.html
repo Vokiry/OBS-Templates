@@ -1,24 +1,26 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-density="broadcast">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <title>SYSTEM — media request</title>
+  <title>VOKIRY // Media Request</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/brand/favicon.svg">
   <link rel="stylesheet" href="../base/fonts.css">
   <link rel="stylesheet" href="../tokens/tokens.css">
   <link rel="stylesheet" href="../base/reset.css">
   <link rel="stylesheet" href="../base/overlay.css">
   <style>
     .media-card {
+      position: relative;
       display: flex;
       flex-direction: column;
       width: 480px;
       max-width: 100%;
       background: var(--color-overlay);
       border: var(--border-width) solid var(--color-border);
-      border-top: 2px solid var(--color-accent);
-      border-left: 3px solid var(--color-accent);
+      border-left: var(--vk-rail-w, 3px) solid var(--color-accent);
+      box-shadow: inset 0 1px 0 var(--vk-specular-top);
       border-radius: var(--radius-panel);
       padding: var(--space-3);
       font-family: var(--font-interface);
@@ -66,9 +68,9 @@
     .media-card__queue {
       font-size: 10px;
       padding: 1px 6px;
-      background: var(--color-accent-tint);
-      border: 1px solid var(--color-accent);
-      color: var(--color-accent);
+      background: var(--vk-soul-subtle);
+      border: 1px solid var(--vk-soul-border);
+      color: var(--vk-soul);
       margin-left: var(--space-2);
     }
 
@@ -76,10 +78,38 @@
       position: relative;
       width: 100%;
       padding-top: 56.25%; /* 16:9 Aspect Ratio */
-      background: #000;
+      background: var(--vk-surface-oled);
       border: 1px solid var(--color-border-faint);
+      box-shadow: var(--vk-shadow-oled);
       overflow: hidden;
       margin-bottom: var(--space-2);
+      box-sizing: border-box;
+    }
+
+    .media-card__player::before,
+    .media-card__player::after {
+      content: "";
+      position: absolute;
+      width: 9px;
+      height: 9px;
+      border: 1.5px solid var(--color-accent);
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    .media-card__player::before {
+      top: 0;
+      left: 0;
+      border-right: none;
+      border-bottom: none;
+    }
+
+    .media-card__player::after {
+      bottom: 0;
+      right: 0;
+      border-left: none;
+      border-top: none;
+      border-color: var(--vk-soul);
     }
 
     .media-card__player-inner {
@@ -97,9 +127,10 @@
     }
 
     .media-card__message {
+      font-family: var(--font-chat);
       font-size: var(--text-sm);
       color: var(--color-text);
-      line-height: 1.4;
+      line-height: 1.45;
       max-height: 60px;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -112,11 +143,31 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
       font-size: 11px;
       color: var(--color-muted);
       border-top: 1px dashed var(--color-border-faint);
-      padding-top: 4px;
+      padding-top: 6px;
       margin-top: 2px;
+    }
+
+    #media-track-title {
+      font-family: var(--font-chat);
+      font-size: 12.5px;
+      font-weight: var(--text-weight-medium);
+      color: var(--vk-text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+
+    #media-duration {
+      font-family: var(--font-interface);
+      font-size: 10.5px;
+      letter-spacing: var(--letter-spacing-mono);
+      color: var(--color-accent);
+      flex-shrink: 0;
     }
   </style>
 </head>

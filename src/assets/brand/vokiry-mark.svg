@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" fill="none" role="img" aria-label="Vokiry Mark">
+  <defs>
+    <linearGradient id="vokiry-glacial" x1="15" y1="6" x2="32" y2="30" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#89dceb"/>
+      <stop offset="55%" stop-color="#74c7ec"/>
+      <stop offset="100%" stop-color="#cba6f7"/>
+    </linearGradient>
+  </defs>
+  <!-- Left structural stem (\) -->
+  <polygon points="3,6 9,6 17,30 11,30" fill="#cdd6f4"/>
+  <!-- Inner parallel slash (/) -->
+  <polygon points="19,6 24.5,6 17.85,25.95 15.1,17.7" fill="url(#vokiry-glacial)"/>
+  <!-- Outer parallel slash (/) -->
+  <polygon points="27,6 33,6 25,30 19,30" fill="url(#vokiry-glacial)"/>
+</svg>

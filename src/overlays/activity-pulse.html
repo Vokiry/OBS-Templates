@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-density="broadcast">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SYSTEM — activity pulse</title>
+  <title>VOKIRY // Activity Pulse</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/brand/favicon.svg">
   <link rel="stylesheet" href="../base/fonts.css">
   <link rel="stylesheet" href="../tokens/tokens.css">
   <link rel="stylesheet" href="../base/reset.css">
@@ -12,16 +13,43 @@
 </head>
 <body>
   <div class="overlay">
-    <span class="activity-pulse">
+    <span class="activity-pulse" id="activity-pulse">
       <span class="activity-pulse__dot"></span>
       <span class="activity-pulse__line"></span>
-      online
+      <span class="activity-pulse__label" id="activity-pulse-label">standby</span>
     </span>
   </div>
   <script src="../components/api-client.js"></script>
   <script src="overlay.js"></script>
   <script>
-    SystemWS.connect({ topics: ['theme_update'] });
+    (() => {
+      const el = document.getElementById('activity-pulse');
+      const label = document.getElementById('activity-pulse-label');
+      const LIVE_STATES = new Set(['intro', 'main', 'chatting', 'focus']);
+
+      function applyState(state) {
+        const s = String(state || 'offline').toLowerCase();
+        const isLive = LIVE_STATES.has(s);
+        const isWarn = s === 'brb' || s === 'starting';
+        el.classList.toggle('is-live', isLive);
+        el.classList.toggle('is-warn', isWarn);
+        if (label) {
+          label.textContent = isLive ? 'live' : (s === 'brb' ? 'brb' : (s === 'starting' ? 'starting' : 'standby'));
+        }
+      }
+
+      const initState = new URLSearchParams(location.search).get('state');
+      if (initState) applyState(initState);
+
+      SystemWS.connect({
+        topics: ['theme_update', 'status'],
+        onMessage: (data) => {
+          if (data.type === 'status' && data.state) {
+            applyState(data.state);
+          }
+        },
+      });
+    })();
   </script>
 </body>
 </html>
