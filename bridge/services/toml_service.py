@@ -1,6 +1,7 @@
 """TOML serialization, validation, and escaping service."""
 
 import math
+import re
 
 from core.config_schema import (
     CONFIG_SECTIONS,
@@ -10,6 +11,7 @@ from core.config_schema import (
     VALID_TRANSITION_EFFECTS,
     VALID_TTS_EMOTIONS,
     VALID_TTS_MODES,
+    VALID_TTS_PROVIDERS,
     VALID_YOUTUBE_DOMAINS,
 )
 from services import yandex_tts
@@ -18,6 +20,9 @@ from services.network_service import (
     VALID_TRANSPORTS,
     is_valid_proxy_url,
 )
+from services.tts.custom_http_provider import is_valid_tts_http_url
+
+_TTS_ENGINE_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
 
 
 def toml_escape(val) -> str:
@@ -75,6 +80,20 @@ def validate_config(cfg: dict) -> None:
     tts_mode = str(tts.get("mode", "off")).strip().lower()
     if tts_mode not in VALID_TTS_MODES:
         raise ValueError(f"tts.mode must be one of: {', '.join(VALID_TTS_MODES)}")
+    tts_provider = str(tts.get("provider", "yandex")).strip().lower()
+    if tts_provider not in VALID_TTS_PROVIDERS and not _TTS_ENGINE_ID_RE.match(tts_provider):
+        raise ValueError(
+            f"tts.provider must be one of {', '.join(VALID_TTS_PROVIDERS)} or a valid plugin id"
+        )
+    local_engine = str(tts.get("local_engine", "sherpa")).strip().lower()
+    if not _TTS_ENGINE_ID_RE.match(local_engine):
+        raise ValueError("tts.local_engine must be a valid engine identifier")
+    local_threads = tts.get("local_threads", 2)
+    if isinstance(local_threads, bool) or not isinstance(local_threads, int) or not 1 <= local_threads <= 8:
+        raise ValueError("tts.local_threads must be an integer between 1 and 8")
+    custom_http_url = tts.get("custom_http_url", "")
+    if not isinstance(custom_http_url, str) or not is_valid_tts_http_url(custom_http_url):
+        raise ValueError("tts.custom_http_url must be empty or a valid http/https URL")
     tts_emotion = str(tts.get("emotion", "neutral")).strip().lower()
     if tts_emotion not in VALID_TTS_EMOTIONS:
         raise ValueError(f"tts.emotion must be one of: {', '.join(VALID_TTS_EMOTIONS)}")
@@ -178,9 +197,21 @@ def serialize_toml(cfg: dict) -> str:
         f"target = {float(cfg.get('goal', {}).get('target', 10000.0)):.1f}",
         f'currency = "{toml_escape(cfg.get("goal", {}).get("currency", "RUB"))}"',
         "",
-        "# 6. TEXT-TO-SPEECH (YANDEX ALICE)",
+        "# 6. TEXT-TO-SPEECH (MODULAR: YANDEX CLOUD / SHERPA-ONNX LOCAL / CUSTOM HTTP)",
         "[tts]",
         f'mode = "{toml_escape(cfg.get("tts", {}).get("mode", "off"))}"',
+        f'provider = "{toml_escape(str(cfg.get("tts", {}).get("provider", "yandex")).strip().lower())}"',
+        f'local_engine = "{toml_escape(str(cfg.get("tts", {}).get("local_engine", "sherpa")).strip().lower())}"',
+        f'local_voice = "{toml_escape(cfg.get("tts", {}).get("local_voice", "ru_dmitri"))}"',
+        f"local_threads = {int(cfg.get('tts', {}).get('local_threads', 2))}",
+        f'custom_http_url = "{toml_escape(str(cfg.get("tts", {}).get("custom_http_url", "")).strip())}"',
+        f'custom_http_model = "{toml_escape(cfg.get("tts", {}).get("custom_http_model", "tts-1"))}"',
+        f'custom_http_voice = "{toml_escape(cfg.get("tts", {}).get("custom_http_voice", "default"))}"',
+        *(
+            [f'custom_http_api_key = "{toml_escape(cfg["tts"]["custom_http_api_key"])}"']
+            if cfg.get("tts", {}).get("custom_http_api_key")
+            else []
+        ),
         f'voice = "{toml_escape(cfg.get("tts", {}).get("voice", "shitova.us"))}"',
         f'speed = "{toml_escape(cfg.get("tts", {}).get("speed", "1.0"))}"',
         f'emotion = "{toml_escape(cfg.get("tts", {}).get("emotion", "neutral"))}"',

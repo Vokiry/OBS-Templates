@@ -25,7 +25,9 @@ obs-templates/
 │   ├── config.toml      # Локальная конфигурация пользователя
 │   ├── core/            # Broadcaster, AdapterManager, MediaCoordinator, security
 │   ├── server/          # Фабрика приложения aiohttp и модульные роуты (routes/)
-│   ├── services/        # Сервисы: media_service, lyrics_service, yandex_tts, goal, sound, toml, backup, doctor
+│   ├── services/        # Сервисы: tts/ (модульный TTS), media_service, lyrics_service, goal, sound, toml, backup, doctor
+│   ├── tts_plugins/     # Опциональные drop-in плагины пользовательских TTS-движков (register(registry))
+│   ├── models/tts/      # Скачанные локальные ONNX-модели голосов (игнорируется git)
 │   └── adapters/        # Адаптеры внешних сервисов (Twitch, Twitch Chat, DA, DonateX)
 ├── obs/                 # Генератор, синхронизатор и коллекция сцен для OBS Studio
 ├── tools/               # Утилиты разработки (generate_mattes.py)
@@ -60,6 +62,9 @@ obs-templates/
 - **`GET /api/media/status` / `GET /api/media/cover` / `POST /api/media/control` / `POST /api/media/skip`** — статус и управление локальным плеером (MPRIS / SMTC) и очередью заказов DonateX.
 - **`POST /api/donations/skip`** — моментальный скип доната в DonateX, DonationAlerts и гашение алерта на экране.
 - **`POST /api/tts/stop`** — немедленная остановка очереди и воспроизведения чат-TTS.
+- **`GET /api/tts/providers`** *(Config Mode)* — список зарегистрированных провайдеров TTS (включая плагины из `bridge/tts_plugins/`), статус рантайма `sherpa-onnx` и каталог моделей.
+- **`POST /api/tts/models/install` / `DELETE /api/tts/models/{voice_id}`** *(Config Mode)* — безопасная установка (с защитой от TarSlip) и удаление локальных ONNX-моделей в `bridge/models/tts/`.
+- **`POST /api/tts/runtime/install`** *(Config Mode)* — опциональная установка `bridge/requirements-local-tts.txt` (`sherpa-onnx`, бинарными колёсами).
 - **`POST /notify`** — HTTP API для эмуляции или внешней отправки событий:
   ```bash
   # Пример отправки алерта:

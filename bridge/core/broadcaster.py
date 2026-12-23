@@ -19,6 +19,7 @@ from core.security import api_key_required, has_valid_api_key, is_same_origin
 from services import yandex_tts
 from services.file_service import atomic_write_text
 from services.goal_service import parse_amount
+from services.tts import create_default_tts_service
 
 log = logging.getLogger("bridge.broadcaster")
 
@@ -57,6 +58,7 @@ class Broadcaster:
 
         # TTS state
         self.tts_config: dict = {}
+        self.tts_service = create_default_tts_service()
         self._tts_queue: _deque = _deque(maxlen=4)
         self._tts_worker_running = False
         self._tts_worker_task: asyncio.Task | None = None
@@ -138,24 +140,24 @@ class Broadcaster:
     # ── TTS integration ──────────────────────────────────────────────────
 
     def init_tts(self, tts_cfg: dict) -> None:
-        """Initialize Text-To-Speech settings."""
+        """Initialize Text-To-Speech settings and sync modular TTS providers."""
         self.tts_config = dict(tts_cfg)
+        self.tts_service.configure(self.tts_config)
 
     def _tts_mode(self) -> str:
         return str(self.tts_config.get("mode", "off")).lower()
 
-    def _tts_voice_for_user(self, username: str) -> str:
-        # Check VIP assignments first
-        vip = self.tts_config.get("vip_voices", {})
-        if username.lower() in {k.lower() for k in vip}:
-            for k, v in vip.items():
-                if k.lower() == username.lower():
-                    return v
-        # Deterministic pick from random pool
-        pool = self.tts_config.get("random_pool", yandex_tts.DEFAULT_RANDOM_POOL)
-        if not pool:
-            pool = yandex_tts.DEFAULT_RANDOM_POOL
-        return yandex_tts.pick_voice(username, pool)
+    def _tts_voice_for_user(
+        self,
+        username: str,
+        provider_override: str | None = None,
+        local_engine_override: str | None = None,
+    ) -> str:
+        return self.tts_service.voice_for_user(
+            username,
+            provider_override=provider_override,
+            local_engine_override=local_engine_override,
+        )
 
     def enqueue_tts(
         self,
@@ -166,6 +168,9 @@ class Broadcaster:
         force_voice: str | None = None,
         force_speed: str | None = None,
         force_emotion: str | None = None,
+        force_provider: str | None = None,
+        force_local_engine: str | None = None,
+        cfg_override: dict | None = None,
     ) -> None:
         """Sanitize and enqueue text for TTS synthesis."""
         mode = self._tts_mode()
@@ -185,7 +190,11 @@ class Broadcaster:
         if not cleaned:
             return
         show_card = (is_reward and mode == "rewards") or (force and is_reward)
-        voice = force_voice or self._tts_voice_for_user(username)
+        voice = force_voice or self._tts_voice_for_user(
+            username,
+            provider_override=force_provider,
+            local_engine_override=force_local_engine,
+        )
         speed = str(force_speed or self.tts_config.get("speed", "1.0"))
         emotion = str(force_emotion or self.tts_config.get("emotion", "neutral"))
         self._tts_queue.append(
@@ -195,6 +204,9 @@ class Broadcaster:
                 "voice": voice,
                 "speed": speed,
                 "emotion": emotion,
+                "provider": force_provider,
+                "local_engine": force_local_engine,
+                "cfg_override": cfg_override,
                 "show_card": show_card,
                 "force": bool(force),
             }
@@ -204,7 +216,7 @@ class Broadcaster:
             self._tts_worker_task = self._create_background_task(self._tts_worker())
 
     async def _tts_worker(self) -> None:
-        """Worker loop processing TTS queue with rate-limit protection."""
+        """Worker loop processing TTS queue across configured cloud/local providers."""
         current_task = asyncio.current_task()
         generation = self._tts_generation
         self._tts_worker_running = True
@@ -213,32 +225,34 @@ class Broadcaster:
                 item = self._tts_queue.popleft()
                 speed = item.get("speed") or str(self.tts_config.get("speed", "1.0"))
                 emotion = item.get("emotion") or str(self.tts_config.get("emotion", "neutral"))
-                endpoint = str(self.tts_config.get("endpoint", yandex_tts.DEFAULT_WS_ENDPOINT))
-                auth_token = str(self.tts_config.get("auth_token", yandex_tts.DEFAULT_AUTH_TOKEN))
 
-                audio = await yandex_tts.generate(
+                result = await self.tts_service.synthesize(
                     text=item["text"],
                     voice=item["voice"],
                     speed=speed,
                     emotion=emotion,
-                    endpoint=endpoint,
-                    auth_token=auth_token,
+                    provider_override=item.get("provider"),
+                    local_engine_override=item.get("local_engine"),
+                    cfg_override=item.get("cfg_override"),
                 )
-                if audio and generation == self._tts_generation:
+                if result and result.data and generation == self._tts_generation:
                     if self.dnd_active and not item.get("force"):
                         log.debug("tts: skipping speech delivery because DND is active")
                     else:
                         payload = {
                             "type": "tts_speak",
-                            "audio_b64": base64.b64encode(audio).decode("ascii"),
+                            "audio_b64": base64.b64encode(result.data).decode("ascii"),
+                            "audio_mime": result.mime,
+                            "provider": result.provider,
+                            "voice": result.voice,
                             "nickname": item["username"],
                             "text": item["text"],
                             "show_card": item["show_card"],
                             "volume": float(self.tts_config.get("volume", 0.8)),
                         }
                         await self.broadcast(payload)
-                    # Minimum gap between TTS generations (rate-limit protection)
-                    await asyncio.sleep(0.8)
+                    # Rate-limit gap for cloud Yandex; short breather for local CPU providers
+                    await asyncio.sleep(0.8 if result.provider == "yandex" else 0.1)
                 else:
                     log.debug("tts: skipping failed generation for %s", item["username"])
         except asyncio.CancelledError:
@@ -437,6 +451,10 @@ class Broadcaster:
             log.info("DND mode toggled: %s", self.dnd_active)
             await self.broadcast({"type": "dnd_status", "active": self.dnd_active})
         elif msg_type == "tts_test":
+            cfg_override: dict = {}
+            for key in ("local_voice", "local_threads", "custom_http_url", "custom_http_model", "custom_http_voice"):
+                if data.get(key) is not None:
+                    cfg_override[key] = data[key]
             self.enqueue_tts(
                 username=str(data.get("user") or "Tester"),
                 text=str(data.get("text") or "Проверка синтеза речи."),
@@ -444,6 +462,9 @@ class Broadcaster:
                 force_voice=str(data["voice"]) if data.get("voice") is not None else None,
                 force_speed=str(data["speed"]) if data.get("speed") is not None else None,
                 force_emotion=str(data["emotion"]) if data.get("emotion") is not None else None,
+                force_provider=str(data["provider"]) if data.get("provider") is not None else None,
+                force_local_engine=str(data["local_engine"]) if data.get("local_engine") is not None else None,
+                cfg_override=cfg_override or None,
             )
         elif msg_type == "media_request_ended":
             request_id = data.get("requestId")
@@ -470,6 +491,7 @@ class Broadcaster:
 
     async def broadcast(self, payload: dict) -> None:
         """Concurrently broadcast a normalized payload to all connected clients."""
+        payload = base.normalize(payload)
         msg_type = payload.get("type")
         if msg_type == "status":
             self.last_status = payload

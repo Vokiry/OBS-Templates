@@ -238,13 +238,13 @@
       </div>
     </section>
 
-    <!-- Module 03: Chat TTS (Yandex Alice) -->
+    <!-- Module 03: Chat TTS (Modular: Yandex Cloud / Sherpa-ONNX Local / Custom HTTP / Plugins) -->
     <section class="settings-card">
       <div class="settings-card__header">
-        <span class="settings-card__label">[ 03 // ЧАТ TTS (СИНТЕЗ РЕЧИ АЛИСА) ]</span>
+        <span class="settings-card__label">[ 03 // ЧАТ TTS (ОБЛАКО И ЛОКАЛЬНЫЙ СИНТЕЗ) ]</span>
         <button type="button" class="toggle-btn" id="btn-tts-toggle" onclick="toggleModule('tts')">OFF</button>
       </div>
-      <span class="form-hint">Голосовая озвучка сообщений чата через официальный шлюз Яндекс (Алиса, Крош, Робот и др.):</span>
+      <span class="form-hint">Модульная озвучка сообщений чата: облачный Yandex, локальный офлайн CPU (Sherpa-ONNX), внешний HTTP TTS или пользовательские плагины. При отключении занимает 0 МБ RAM.</span>
 
       <div class="form-grid">
         <div class="form-group">
@@ -256,18 +256,23 @@
           </select>
           <span class="form-hint">В режиме баллов на экране выводится карточка [TTS // USER]</span>
         </div>
-        <div class="form-group" id="tts-reward-group">
-          <label class="form-label" for="tts-reward-name">Название награды Twitch</label>
-          <input type="text" id="tts-reward-name" class="form-input" placeholder="TTS" value="TTS">
-          <span class="form-hint">Точное название награды за баллы на Твиче (для режима наград)</span>
+        <div class="form-group">
+          <label class="form-label" for="tts-provider">Провайдер синтеза речи</label>
+          <select id="tts-provider" class="form-select" onchange="onTtsProviderChange()">
+            <option value="yandex">Yandex Alice (Облако · 13 голосов · 0% CPU)</option>
+            <option value="local">Локальный CPU (Sherpa-ONNX · 100% офлайн)</option>
+            <option value="auto">Auto (Yandex → автофоллбек на локальный)</option>
+            <option value="custom_http">Внешний HTTP TTS (OpenAI-compatible /v1/audio/speech)</option>
+          </select>
+          <span class="form-hint">Можно подключить свой движок в <code>bridge/tts_plugins/</code></span>
         </div>
       </div>
 
       <div class="form-grid">
-        <div class="form-group">
-          <label class="form-label" for="tts-voice">Основной голос (Fallback)</label>
-          <select id="tts-voice" class="form-select"></select>
-          <span class="form-hint">Голос по умолчанию и для системных сообщений</span>
+        <div class="form-group" id="tts-reward-group">
+          <label class="form-label" for="tts-reward-name">Название награды Twitch</label>
+          <input type="text" id="tts-reward-name" class="form-input" placeholder="TTS" value="TTS">
+          <span class="form-hint">Точное название награды за баллы на Твиче (для режима наград)</span>
         </div>
         <div class="form-group">
           <label class="form-label" for="tts-speed">Скорость речи</label>
@@ -281,29 +286,106 @@
         </div>
       </div>
 
-      <div class="form-grid">
-        <div class="form-group">
-          <label class="form-label" for="tts-emotion">Эмоция / Интонация</label>
-          <select id="tts-emotion" class="form-select">
-            <option value="neutral" selected>neutral — Нейтральная</option>
-            <option value="good">good — Радостная, доброжелательная</option>
-            <option value="evil">evil — Саркастичная, дерзкая</option>
-          </select>
+      <!-- Sub-panel: Yandex Cloud Settings -->
+      <div class="tts-subpanel vk-oled" id="tts-yandex-panel">
+        <div class="tts-subpanel__title">[ YANDEX CLOUD // ГОЛОС И ЭМОЦИЯ ]</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label" for="tts-voice">Основной голос Yandex (Fallback)</label>
+            <select id="tts-voice" class="form-select"></select>
+            <span class="form-hint">Голос по умолчанию и для системных сообщений</span>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="tts-emotion">Эмоция / Интонация</label>
+            <select id="tts-emotion" class="form-select">
+              <option value="neutral" selected>neutral — Нейтральная</option>
+              <option value="good">good — Радостная, доброжелательная</option>
+              <option value="evil">evil — Саркастичная, дерзкая</option>
+            </select>
+          </div>
         </div>
+      </div>
+
+      <!-- Sub-panel: Local Offline Engine (Sherpa-ONNX / Local Plugins) -->
+      <div class="tts-subpanel vk-oled" id="tts-local-panel" style="display: none;">
+        <div class="tts-subpanel__header">
+          <span class="tts-subpanel__title">[ LOCAL OFFLINE // SHERPA-ONNX CPU ]</span>
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <span id="tts-runtime-status" class="settings-status-pill" style="font-size: 10px; letter-spacing: var(--letter-spacing-mono);"><span class="vk-lamp vk-lamp--off"></span><span>ПРОВЕРКА...</span></span>
+            <button type="button" class="btn-action" id="btn-tts-install-runtime" style="padding: 2px 8px; font-size: 10px; display: none;" onclick="installLocalTtsRuntime()">[ УСТАНОВИТЬ SHERPA-ONNX ]</button>
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label" for="tts-local-engine">Локальный движок</label>
+            <select id="tts-local-engine" class="form-select" onchange="onTtsLocalEngineChange()">
+              <option value="sherpa">sherpa — Sherpa-ONNX (стандарт)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="tts-local-threads">Потоки CPU (ONNX)</label>
+            <select id="tts-local-threads" class="form-select">
+              <option value="1">1 поток (минимум нагрузки)</option>
+              <option value="2" selected>2 потока (рекомендуется для игры + OBS)</option>
+              <option value="4">4 потока (быстрее генерация)</option>
+              <option value="6">6 потоков</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-grid form-grid--full">
+          <div class="form-group">
+            <label class="form-label" for="tts-local-voice">Активный локальный голос</label>
+            <select id="tts-local-voice" class="form-select"></select>
+            <span class="form-hint">Можно скачать готовые голоса ниже или положить любую модель Piper/VITS/Kokoro/Matcha в <code>bridge/models/tts/</code></span>
+          </div>
+        </div>
+        <div id="tts-models-list" class="tts-models-list"></div>
+        <div class="test-status-line" id="tts-local-status" style="margin-top: 6px;"></div>
+      </div>
+
+      <!-- Sub-panel: External Custom HTTP TTS (OpenAI-compatible) -->
+      <div class="tts-subpanel vk-oled" id="tts-http-panel" style="display: none;">
+        <div class="tts-subpanel__title">[ CUSTOM HTTP // OPENAI-COMPATIBLE TTS ]</div>
+        <span class="form-hint">Подключает любой локальный или внешний сервер (Kokoro-FastAPI, F5-TTS, Silero API, XTTS, Piper HTTP) по контракту <code>POST /v1/audio/speech</code>.</span>
+        <div class="form-grid form-grid--full">
+          <div class="form-group">
+            <label class="form-label" for="tts-http-url">Endpoint URL</label>
+            <input type="text" id="tts-http-url" class="form-input" placeholder="http://127.0.0.1:8880/v1/audio/speech">
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label" for="tts-http-model">Model</label>
+            <input type="text" id="tts-http-model" class="form-input" placeholder="tts-1" value="tts-1">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="tts-http-voice">Voice ID</label>
+            <input type="text" id="tts-http-voice" class="form-input" placeholder="default" value="default">
+          </div>
+        </div>
+        <div class="form-grid form-grid--full">
+          <div class="form-group">
+            <label class="form-label" for="tts-http-api-key">API Key (опционально)</label>
+            <div class="form-input-wrap">
+              <input type="password" id="tts-http-api-key" class="form-input" placeholder="Оставьте пустым для локального сервера без ключа">
+              <button type="button" class="peek-btn" onclick="togglePeek('tts-http-api-key')">SHOW</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-grid">
         <div class="form-group">
           <label class="form-label" for="tts-max-length">Максимальная длина текста</label>
           <input type="number" id="tts-max-length" class="form-input" value="200" min="50" max="500">
           <span class="form-hint">Символов (слишком длинные фразы обрезаются)</span>
         </div>
-      </div>
-
-      <div class="form-grid form-grid--full">
         <div class="form-group">
           <div style="display: flex; justify-content: space-between; align-items: center;">
             <label class="form-label" for="tts-volume" style="margin: 0;">Громкость озвучки чата</label>
             <span id="tts-volume-val" style="font-family: var(--font-interface); font-size: 11px; color: var(--color-accent); font-weight: 600;">80%</span>
           </div>
-          <input type="range" id="tts-volume" min="0" max="100" value="80" class="form-range" oninput="document.getElementById('tts-volume-val').textContent = this.value + '%'" style="margin-top: 6px;">
+          <input type="range" id="tts-volume" min="0" max="100" value="80" class="form-range" oninput="document.getElementById('tts-volume-val').textContent = this.value + '%'" style="margin-top: 10px;">
         </div>
       </div>
 
@@ -311,12 +393,12 @@
         <div class="form-group">
           <label class="form-label" for="tts-blacklist">Чёрный список запрещённых слов (через запятую)</label>
           <input type="text" id="tts-blacklist" class="form-input" placeholder="банворд1, банворд2, оскорбление">
-          <span class="form-hint">Слова, которые Алиса автоматически заглушит звёздочками (защита от бана на Twitch)</span>
+          <span class="form-hint">Слова, которые автоматически заглушаются звёздочками перед озвучкой (защита от бана на Twitch)</span>
         </div>
       </div>
 
       <!-- VIP Voices Table -->
-      <div style="margin-top: 14px;">
+      <div style="margin-top: 8px;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
           <label class="form-label" style="margin: 0;">Закрепленные голоса для чаттеров (VIP-привязка)</label>
           <button type="button" class="btn-action" style="padding: 2px 8px; font-size: 10px;" onclick="addVipVoiceRow()">[ + ЗАКРЕПИТЬ ГОЛОС ]</button>
@@ -326,13 +408,13 @@
       </div>
 
       <!-- TTS Test Bar -->
-      <div style="margin-top: 14px; padding-top: 10px; border-top: var(--border-width) solid var(--color-border-faint); display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-        <input type="text" id="tts-test-input" class="form-input" style="flex: 1; min-width: 200px;" placeholder="Текст для проверки озвучки..." value="Привет стрим! Проверка голоса Алисы.">
+      <div style="margin-top: 12px; padding-top: 10px; border-top: var(--border-width) solid var(--color-border-faint); display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+        <input type="text" id="tts-test-input" class="form-input" style="flex: 1; min-width: 200px;" placeholder="Текст для проверки озвучки..." value="Привет стрим! Проверка локального и облачного синтеза речи.">
         <button type="button" class="btn-action" onclick="testTtsVoice()">[ ТЕСТ ОЗВУЧКИ ]</button>
         <span class="test-status-line" id="tts-test-status" style="margin: 0;"></span>
       </div>
 
-      <div class="form-hint" style="margin-top: 8px;">
+      <div class="form-hint" style="margin-top: 6px;">
         Источник в OBS: <code>/src/overlays/tts.html?fit=1</code> (включите «Управлять аудио через OBS» и мониторинг в микшере)
       </div>
     </section>

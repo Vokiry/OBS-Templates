@@ -13,3 +13,4 @@ bridge/.*cache*
 bridge/.twitch*
 *.bak
 bridge/*.bak
+bridge/models/

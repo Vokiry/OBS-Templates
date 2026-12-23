@@ -72,6 +72,7 @@ def normalize_donation(data: dict) -> dict:
         voice_url = message
 
     res = {
+        "type": "alert",
         "kind": "donate",
         "user": username,
         "amount": amount_str,

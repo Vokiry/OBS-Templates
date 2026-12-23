@@ -100,11 +100,22 @@ def collect_doctor_diagnostics(
             if broadcaster.last_sounds_config
             else 0.7,
         },
-        "tts": {
-            "mode": tts_cfg.get("mode", "off"),
-            "voice": tts_cfg.get("voice", "shitova.us"),
-            "volume": float(tts_cfg.get("volume", 0.8)),
-        },
+        "tts": (
+            broadcaster.tts_service.get_doctor_status()
+            if getattr(broadcaster, "tts_service", None) is not None
+            else {
+                "mode": tts_cfg.get("mode", "off"),
+                "provider": tts_cfg.get("provider", "yandex"),
+                "local_engine": tts_cfg.get("local_engine", "sherpa"),
+                "voice": tts_cfg.get("voice", "shitova.us"),
+                "volume": float(tts_cfg.get("volume", 0.8)),
+                "ready": True,
+                "local_installed": False,
+                "local_ready": False,
+                "installed_models": 0,
+                "registered_providers": ["yandex"],
+            }
+        ),
         "goal": {
             "enabled": bool(goal_cfg.get("enabled")),
             "title": goal_cfg.get("title", ""),

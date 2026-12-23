@@ -63,7 +63,10 @@
 
       let url;
       try {
-        url = URL.createObjectURL(b64toBlob(item.audio_b64, 'audio/ogg'));
+        const mime = (typeof item.audio_mime === 'string' && item.audio_mime.startsWith('audio/'))
+          ? item.audio_mime
+          : 'audio/ogg';
+        url = URL.createObjectURL(b64toBlob(item.audio_b64, mime));
       } catch (e) {
         console.warn('tts: invalid base64 audio payload, skipping:', e);
         if (generation === playbackGeneration) setTimeout(playNext, 50);

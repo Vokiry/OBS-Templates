@@ -23,6 +23,7 @@ CONFIG_SECTIONS: tuple[str, ...] = (
 
 VALID_SEVEN_TV_SOURCES: tuple[str, ...] = ("direct", "mirror", "auto")
 VALID_TTS_MODES: tuple[str, ...] = ("off", "all", "rewards")
+VALID_TTS_PROVIDERS: tuple[str, ...] = ("yandex", "local", "auto", "custom_http")
 VALID_TTS_EMOTIONS: tuple[str, ...] = ("neutral", "good", "evil")
 VALID_THEMES: tuple[str, ...] = (
     "glacial-harmony",
@@ -73,6 +74,14 @@ DEFAULT_CONFIG: dict[str, dict] = {
     },
     "tts": {
         "mode": "off",
+        "provider": "yandex",
+        "local_engine": "sherpa",
+        "local_voice": "ru_dmitri",
+        "local_threads": 2,
+        "custom_http_url": "",
+        "custom_http_model": "tts-1",
+        "custom_http_voice": "default",
+        "custom_http_api_key": "",
         "voice": "shitova.us",
         "speed": "1.0",
         "emotion": "neutral",

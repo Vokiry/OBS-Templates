@@ -26,6 +26,7 @@ const DEFAULT_TTS_VOICES = {
   "robot": "Робот"
 };
 let ttsVoicesMap = DEFAULT_TTS_VOICES;
+let ttsProvidersState = null;
 
 // Module toggles
 const modules = {
@@ -140,6 +141,258 @@ function onTtsModeChange() {
   const modeSel = document.getElementById('tts-mode');
   modules.tts = modeSel.value !== 'off';
   setToggleState('btn-tts-toggle', modules.tts);
+}
+
+function getProviderEntry(id) {
+  const list = Array.isArray(ttsProvidersState?.providers) ? ttsProvidersState.providers : [];
+  return list.find(p => p.id === id) || null;
+}
+
+function onTtsProviderChange() {
+  const provider = document.getElementById('tts-provider')?.value || 'yandex';
+  const yandexPanel = document.getElementById('tts-yandex-panel');
+  const localPanel = document.getElementById('tts-local-panel');
+  const httpPanel = document.getElementById('tts-http-panel');
+  if (yandexPanel) yandexPanel.style.display = (provider === 'yandex' || provider === 'auto') ? 'flex' : 'none';
+  if (localPanel) localPanel.style.display = (provider === 'local' || provider === 'auto') ? 'flex' : 'none';
+  if (httpPanel) httpPanel.style.display = (provider === 'custom_http') ? 'flex' : 'none';
+}
+
+function populateLocalVoiceSelect(selectedVal) {
+  const voiceSel = document.getElementById('tts-local-voice');
+  if (!voiceSel) return;
+  const engineId = document.getElementById('tts-local-engine')?.value || 'sherpa';
+  const entry = getProviderEntry(engineId);
+  const voices = (entry && entry.voices && typeof entry.voices === 'object') ? entry.voices : {};
+  const entries = Object.entries(voices);
+  voiceSel.innerHTML = '';
+
+  if (entries.length === 0) {
+    const opt = document.createElement('option');
+    opt.value = selectedVal || 'ru_dmitri';
+    opt.textContent = 'Нет установленных моделей (скачайте ниже)';
+    voiceSel.appendChild(opt);
+    return;
+  }
+
+  for (const [id, label] of entries) {
+    const opt = document.createElement('option');
+    opt.value = id;
+    opt.textContent = `${label} [${id}]`;
+    voiceSel.appendChild(opt);
+  }
+  if (selectedVal && voices[selectedVal]) {
+    voiceSel.value = selectedVal;
+  } else {
+    voiceSel.value = entries[0][0];
+  }
+}
+
+function onTtsLocalEngineChange() {
+  const cur = document.getElementById('tts-local-voice')?.value || 'ru_dmitri';
+  populateLocalVoiceSelect(cur);
+  renderTtsLocalModels();
+}
+
+function renderTtsProvidersUI(providersPayload, cfgTts = null) {
+  if (!providersPayload) return;
+  ttsProvidersState = providersPayload;
+
+  // Populate dynamic external plugins in provider & local-engine selectors
+  const provSel = document.getElementById('tts-provider');
+  const localEngSel = document.getElementById('tts-local-engine');
+  const plugins = Array.isArray(providersPayload.plugins) ? providersPayload.plugins : [];
+
+  if (provSel) {
+    const prevVal = cfgTts?.provider || provSel.value || 'yandex';
+    Array.from(provSel.querySelectorAll('option[data-plugin="1"]')).forEach(o => o.remove());
+    plugins.forEach(p => {
+      const opt = document.createElement('option');
+      opt.value = p.id;
+      opt.dataset.plugin = '1';
+      opt.textContent = `${p.label || p.id} [plugin]`;
+      provSel.appendChild(opt);
+    });
+    setSelectWithFallback(provSel, prevVal);
+  }
+
+  if (localEngSel) {
+    const prevEng = cfgTts?.local_engine || localEngSel.value || 'sherpa';
+    Array.from(localEngSel.querySelectorAll('option[data-plugin="1"]')).forEach(o => o.remove());
+    plugins.filter(p => p.is_local).forEach(p => {
+      const opt = document.createElement('option');
+      opt.value = p.id;
+      opt.dataset.plugin = '1';
+      opt.textContent = `${p.id} — ${p.label || p.id} [plugin]`;
+      localEngSel.appendChild(opt);
+    });
+    setSelectWithFallback(localEngSel, prevEng);
+  }
+
+  populateLocalVoiceSelect(cfgTts?.local_voice || document.getElementById('tts-local-voice')?.value || 'ru_dmitri');
+  renderTtsLocalModels();
+  onTtsProviderChange();
+}
+
+function renderTtsLocalModels() {
+  const engineId = document.getElementById('tts-local-engine')?.value || 'sherpa';
+  const entry = getProviderEntry(engineId);
+  const statusPill = document.getElementById('tts-runtime-status');
+  const installBtn = document.getElementById('btn-tts-install-runtime');
+  const listEl = document.getElementById('tts-models-list');
+
+  if (statusPill) {
+    if (entry?.available && entry?.compat_warning) {
+      setLampPill(statusPill, 'warn', `${engineId.toUpperCase()} v${entry.version || '2+'} (НУЖЕН <2)`);
+      statusPill.style.color = 'var(--vk-warning)';
+    } else if (entry?.available) {
+      const verTag = entry.version ? ` v${entry.version}` : '';
+      setLampPill(statusPill, 'ok', `${engineId.toUpperCase()}${verTag} READY`);
+      statusPill.style.color = 'var(--vk-success)';
+    } else {
+      setLampPill(statusPill, 'warn', `${engineId.toUpperCase()} НЕ УСТАНОВЛЕН`);
+      statusPill.style.color = 'var(--vk-warning)';
+    }
+  }
+  if (installBtn) {
+    const needsInstall = engineId === 'sherpa' && (!entry?.available || Boolean(entry?.compat_warning));
+    installBtn.style.display = needsInstall ? 'inline-block' : 'none';
+  }
+  if (!listEl) return;
+
+  listEl.textContent = '';
+  const catalog = Array.isArray(entry?.catalog) ? entry.catalog : [];
+  if (catalog.length === 0) return;
+
+  catalog.forEach(item => {
+    const row = document.createElement('div');
+    row.className = 'tts-model-row';
+
+    const meta = document.createElement('div');
+    meta.className = 'tts-model-row__meta';
+    const lamp = document.createElement('span');
+    lamp.className = `vk-lamp ${item.installed ? 'vk-lamp--ok' : 'vk-lamp--off'}`;
+    const label = document.createElement('span');
+    label.textContent = item.label || item.id;
+    meta.append(lamp, label);
+
+    const actions = document.createElement('div');
+    actions.className = 'tts-model-row__actions';
+
+    if (item.size_mb) {
+      const sz = document.createElement('span');
+      sz.className = 'tts-model-row__size';
+      sz.textContent = `~${item.size_mb} MB`;
+      actions.appendChild(sz);
+    }
+
+    if (item.installed) {
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'vip-voice-del-btn';
+      delBtn.textContent = 'УДАЛИТЬ';
+      delBtn.onclick = () => removeSherpaModel(item.id, delBtn);
+      actions.appendChild(delBtn);
+    } else {
+      const dlBtn = document.createElement('button');
+      dlBtn.type = 'button';
+      dlBtn.className = 'btn-action';
+      dlBtn.style.cssText = 'padding: 3px 8px; font-size: 10px;';
+      dlBtn.textContent = item.installing ? '[ ЗАГРУЗКА... ]' : '[ СКАЧАТЬ ]';
+      dlBtn.disabled = !!item.installing;
+      dlBtn.onclick = () => installSherpaModel(item.id, dlBtn);
+      actions.appendChild(dlBtn);
+    }
+
+    row.append(meta, actions);
+    listEl.appendChild(row);
+  });
+}
+
+async function installLocalTtsRuntime() {
+  const btn = document.getElementById('btn-tts-install-runtime');
+  const statusEl = document.getElementById('tts-local-status');
+  if (btn) btn.disabled = true;
+  if (statusEl) {
+    statusEl.textContent = '[ УСТАНОВКА SHERPA-ONNX (pip --only-binary)... ПОДОЖДИТЕ ]';
+    statusEl.className = 'test-status-line is-pending';
+  }
+  try {
+    const res = await SystemAPI.fetch(`${API_BASE}/api/tts/runtime/install`, { method: 'POST' });
+    const data = await res.json();
+    if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    if (data.providers) renderTtsProvidersUI(data.providers);
+    if (statusEl) {
+      statusEl.textContent = '[ ✓ SHERPA-ONNX УСПЕШНО УСТАНОВЛЕН ]';
+      statusEl.className = 'test-status-line is-success';
+    }
+    runSystemDoctor();
+  } catch (err) {
+    if (statusEl) {
+      statusEl.textContent = `[ ✗ ОШИБКА УСТАНОВКИ: ${err.message} ]`;
+      statusEl.className = 'test-status-line is-error';
+    }
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function installSherpaModel(voiceId, btnEl) {
+  const statusEl = document.getElementById('tts-local-status');
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.textContent = '[ ЗАГРУЗКА... ]';
+  }
+  if (statusEl) {
+    statusEl.textContent = `[ СКАЧИВАНИЕ МОДЕЛИ ${voiceId} (~63 МБ)... ]`;
+    statusEl.className = 'test-status-line is-pending';
+  }
+  try {
+    const res = await SystemAPI.fetch(`${API_BASE}/api/tts/models/install`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ voice_id: voiceId })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    if (data.providers) renderTtsProvidersUI(data.providers, { local_voice: voiceId });
+    if (statusEl) {
+      statusEl.textContent = `[ ✓ МОДЕЛЬ ${voiceId} УСТАНОВЛЕНА И ГОТОВА ]`;
+      statusEl.className = 'test-status-line is-success';
+    }
+    runSystemDoctor();
+  } catch (err) {
+    if (statusEl) {
+      statusEl.textContent = `[ ✗ ОШИБКА ЗАГРУЗКИ ${voiceId}: ${err.message} ]`;
+      statusEl.className = 'test-status-line is-error';
+    }
+    renderTtsLocalModels();
+  }
+}
+
+async function removeSherpaModel(voiceId, btnEl) {
+  if (!confirm(`Удалить локальную модель "${voiceId}" с диска?`)) return;
+  const statusEl = document.getElementById('tts-local-status');
+  if (btnEl) btnEl.disabled = true;
+  try {
+    const res = await SystemAPI.fetch(`${API_BASE}/api/tts/models/${encodeURIComponent(voiceId)}`, {
+      method: 'DELETE'
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    if (data.providers) renderTtsProvidersUI(data.providers);
+    if (statusEl) {
+      statusEl.textContent = `[ ✓ МОДЕЛЬ ${voiceId} УДАЛЕНА ]`;
+      statusEl.className = 'test-status-line is-success';
+    }
+    runSystemDoctor();
+  } catch (err) {
+    if (statusEl) {
+      statusEl.textContent = `[ ✗ ОШИБКА УДАЛЕНИЯ: ${err.message} ]`;
+      statusEl.className = 'test-status-line is-error';
+    }
+    if (btnEl) btnEl.disabled = false;
+  }
 }
 
 function populateTtsSelect(selectEl, selectedVal) {
@@ -334,13 +587,21 @@ async function testTtsVoice() {
   const textInput = document.getElementById('tts-test-input');
   const text = textInput ? textInput.value.trim() : '';
   if (!text) return;
-  const voice = document.getElementById('tts-voice')?.value || 'shitova.us';
+  const provider = document.getElementById('tts-provider')?.value || 'yandex';
+  const localEngine = document.getElementById('tts-local-engine')?.value || 'sherpa';
+  const localVoice = document.getElementById('tts-local-voice')?.value || 'ru_dmitri';
+  const localThreads = parseInt(document.getElementById('tts-local-threads')?.value || '2', 10) || 2;
+  const yandexVoice = document.getElementById('tts-voice')?.value || 'shitova.us';
+  const httpUrl = document.getElementById('tts-http-url')?.value.trim() || '';
+  const httpModel = document.getElementById('tts-http-model')?.value.trim() || 'tts-1';
+  const httpVoice = document.getElementById('tts-http-voice')?.value.trim() || 'default';
+  const voice = provider === 'local' ? localVoice : (provider === 'custom_http' ? httpVoice : yandexVoice);
   const speed = document.getElementById('tts-speed')?.value || '1.0';
   const emotion = document.getElementById('tts-emotion')?.value || 'neutral';
   const statusEl = document.getElementById('tts-test-status');
   try {
     if (statusEl) {
-      statusEl.textContent = '[ ОТПРАВКА ОЗВУЧКИ... ]';
+      statusEl.textContent = `[ ОТПРАВКА ОЗВУЧКИ (${provider.toUpperCase()})... ]`;
       statusEl.className = 'test-status-line is-pending';
     }
     const res = await SystemAPI.fetch(`${API_BASE}/notify`, {
@@ -350,6 +611,13 @@ async function testTtsVoice() {
         type: 'tts_test',
         user: 'Streamer',
         text: text,
+        provider: provider,
+        local_engine: localEngine,
+        local_voice: localVoice,
+        local_threads: localThreads,
+        custom_http_url: httpUrl,
+        custom_http_model: httpModel,
+        custom_http_voice: httpVoice,
         voice: voice,
         speed: speed,
         emotion: emotion
@@ -357,7 +625,7 @@ async function testTtsVoice() {
     });
     if (res.ok) {
       if (statusEl) {
-        statusEl.textContent = `[ ✓ ОЗВУЧКА (${voice}) ОТПРАВЛЕНА В OBS ]`;
+        statusEl.textContent = `[ ✓ ОЗВУЧКА (${provider}/${voice}) ОТПРАВЛЕНА В OBS ]`;
         statusEl.className = 'test-status-line is-success';
         setTimeout(() => { if (statusEl.textContent.includes('✓')) statusEl.textContent = ''; }, 3500);
       }
@@ -542,7 +810,12 @@ async function runSystemDoctor() {
     // 8. TTS
     const tts = d.tts || {};
     if (tts.mode !== 'off') {
-      setDoctorBadge('doc-tts', 'ok', 'is-ok', `TTS: [ ${tts.mode.toUpperCase()} ] (${tts.voice})`);
+      const provTag = String(tts.provider || 'yandex').toUpperCase();
+      if (tts.ready === false) {
+        setDoctorBadge('doc-tts', 'warn', 'is-warn', `TTS: [ ${provTag} ] Не готов (нет модели/рантайма)`);
+      } else {
+        setDoctorBadge('doc-tts', 'ok', 'is-ok', `TTS: [ ${provTag} · ${tts.mode.toUpperCase()} ] (${tts.voice})`);
+      }
     } else {
       setDoctorBadge('doc-tts', 'off', 'is-off', 'TTS: Выключен');
     }
@@ -726,7 +999,7 @@ async function loadConfig() {
     document.getElementById('alerts-volume').value = masterVol;
     document.getElementById('alerts-volume-val').textContent = masterVol + '%';
 
-    // 7. TTS (Yandex Alice)
+    // 7. TTS (Modular: Yandex Cloud / Sherpa-ONNX Local / Custom HTTP / Plugins)
     if (data.tts_voices) {
       ttsVoicesMap = data.tts_voices;
     }
@@ -737,6 +1010,25 @@ async function loadConfig() {
     modules.tts = ttsMode !== 'off';
     setToggleState('btn-tts-toggle', modules.tts);
     document.getElementById('tts-mode').value = ttsMode;
+    if (data.tts_providers) {
+      renderTtsProvidersUI(data.tts_providers, tts);
+    } else {
+      setSelectWithFallback(document.getElementById('tts-provider'), tts.provider || 'yandex');
+      setSelectWithFallback(document.getElementById('tts-local-engine'), tts.local_engine || 'sherpa');
+      onTtsProviderChange();
+    }
+    setSelectWithFallback(document.getElementById('tts-local-threads'), String(tts.local_threads ?? 2));
+    const httpUrlEl = document.getElementById('tts-http-url');
+    const httpModelEl = document.getElementById('tts-http-model');
+    const httpVoiceEl = document.getElementById('tts-http-voice');
+    const httpKeyEl = document.getElementById('tts-http-api-key');
+    if (httpUrlEl) httpUrlEl.value = tts.custom_http_url || '';
+    if (httpModelEl) httpModelEl.value = tts.custom_http_model || 'tts-1';
+    if (httpVoiceEl) httpVoiceEl.value = tts.custom_http_voice || 'default';
+    if (httpKeyEl) {
+      httpKeyEl.value = tts.custom_http_api_key || '';
+      maskedSecrets['tts-http-api-key'] = tts.custom_http_api_key || '';
+    }
     document.getElementById('tts-reward-name').value = tts.reward_name || 'TTS';
     if (tts.voice) setSelectWithFallback(document.getElementById('tts-voice'), tts.voice);
     const spVal = tts.speed ? (String(tts.speed) === '1' ? '1.0' : String(tts.speed)) : '1.0';
@@ -875,6 +1167,13 @@ async function saveConfiguration() {
 
   payload.tts = {
     mode: modules.tts ? document.getElementById('tts-mode').value : 'off',
+    provider: document.getElementById('tts-provider')?.value || 'yandex',
+    local_engine: document.getElementById('tts-local-engine')?.value || 'sherpa',
+    local_voice: document.getElementById('tts-local-voice')?.value || 'ru_dmitri',
+    local_threads: Math.max(1, Math.min(8, parseIntOr(document.getElementById('tts-local-threads')?.value, 2))),
+    custom_http_url: document.getElementById('tts-http-url')?.value.trim() || '',
+    custom_http_model: document.getElementById('tts-http-model')?.value.trim() || 'tts-1',
+    custom_http_voice: document.getElementById('tts-http-voice')?.value.trim() || 'default',
     voice: document.getElementById('tts-voice').value,
     speed: document.getElementById('tts-speed').value,
     emotion: document.getElementById('tts-emotion').value,
@@ -884,6 +1183,8 @@ async function saveConfiguration() {
     vip_voices: vipVoices,
     blacklist: (document.getElementById('tts-blacklist')?.value || '').split(',').map(s => s.trim()).filter(Boolean),
   };
+  const ttsHttpKey = getSecretValue('tts-http-api-key');
+  if (ttsHttpKey !== undefined) payload.tts.custom_http_api_key = ttsHttpKey;
   // auth_token is intentionally never returned by the server; omission preserves it.
   if (configData.tts?.random_pool) payload.tts.random_pool = configData.tts.random_pool;
 

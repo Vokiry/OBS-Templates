@@ -113,3 +113,45 @@ async def test_broadcaster_client_events_handling(aiohttp_client):
         await asyncio.sleep(0.05)
         # Unauthenticated native clients cannot execute privileged commands.
         assert len(b._tts_queue) == 1
+
+
+@pytest.mark.asyncio
+async def test_broadcaster_normalizes_untyped_alerts_before_topic_filtering(aiohttp_client):
+    """Real adapter alerts (even without explicit type='alert') must reach topic-filtered overlays."""
+    from adapters.donationalerts import normalize_donation
+    from adapters.twitch import normalize_twitch
+
+    b = Broadcaster()
+    b.init_goal({"enabled": True, "title": "Goal", "current": 100.0, "target": 1000.0, "currency": "RUB"})
+
+    app = web.Application()
+    app.router.add_get("/events", b.attach)
+    client = await aiohttp_client(app)
+
+    # Exact topic filter used by src/overlays/alerts.html
+    async with client.ws_connect("/events?topics=theme_update,alert,alert_skip,sounds_update") as ws:
+        # 1. Raw legacy payload without explicit type="alert"
+        await b.broadcast({"kind": "raid", "body": "raider_legacy · 15 viewers"})
+        msg1 = json.loads(await asyncio.wait_for(ws.receive_str(), timeout=2.0))
+        assert msg1["type"] == "alert"
+        assert msg1["kind"] == "raid"
+        assert msg1["title"] == "RAID"
+        assert b.last_alert["title"] == "RAID"
+
+        # 2. Twitch EventSub raid payload
+        await b.broadcast(normalize_twitch("raid", "vokiry_friend", "42 viewers"))
+        msg2 = json.loads(await asyncio.wait_for(ws.receive_str(), timeout=2.0))
+        assert msg2["type"] == "alert"
+        assert msg2["kind"] == "raid"
+        assert msg2["title"] == "RAID"
+        assert "42 viewers" in msg2["body"]
+
+        # 3. DonationAlerts real donation payload (must deliver + update donation goal)
+        await b.broadcast(
+            normalize_donation({"username": "donor1", "amount": 250, "currency": "RUB", "message": "gg"})
+        )
+        msg3 = json.loads(await asyncio.wait_for(ws.receive_str(), timeout=2.0))
+        assert msg3["type"] == "alert"
+        assert msg3["kind"] == "donate"
+        assert msg3["title"] == "DONATION"
+        assert b.last_goal["current"] == 350.0

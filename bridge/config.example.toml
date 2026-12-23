@@ -48,11 +48,24 @@ current = 0.0
 target = 10000.0
 currency = "RUB"
 
-# 6. ЧАТ TTS (СИНТЕЗ РЕЧИ ЯНДЕКС АЛИСА)
+# 6. ЧАТ TTS (МОДУЛЬНЫЙ: YANDEX CLOUD / SHERPA-ONNX LOCAL / CUSTOM HTTP / ПЛАГИНЫ)
 [tts]
 # Режим: "all" (все сообщения) | "rewards" (только за баллы канала Twitch) | "off" (выключено)
 mode = "off"
-# Основной голос / фоллбек:
+# Провайдер: "yandex" (облако) | "local" (локальный ONNX) | "auto" (Yandex -> локальный fallback) |
+#            "custom_http" (любой OpenAI-compatible HTTP TTS) | <id плагина из bridge/tts_plugins/>
+provider = "yandex"
+# Стандартный локальный движок (требует bridge/requirements-local-tts.txt и модель в bridge/models/tts/)
+local_engine = "sherpa"
+# Локальный голос (ru_dmitri | ru_irina | ru_denis | ru_ruslan или имя папки своей модели)
+local_voice = "ru_dmitri"
+# Количество CPU-потоков для локального синтеза (1..8, рекомендуется 2 чтобы не мешать игре/OBS)
+local_threads = 2
+# Внешний HTTP TTS (для provider = "custom_http": Kokoro-FastAPI, F5-TTS, Silero API, XTTS и др.)
+custom_http_url = ""
+custom_http_model = "tts-1"
+custom_http_voice = "default"
+# Основной голос Yandex / фоллбек:
 # Доступные: "shitova.us" (Алиса), "jane", "oksana", "alyss", "omazh",
 #            "ermil", "zahar", "kolya", "kostya", "valtz", "sasha",
 #            "krosh" (Крош из Смешариков), "robot" (Робот)

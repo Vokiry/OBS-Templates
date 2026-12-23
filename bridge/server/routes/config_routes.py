@@ -45,7 +45,7 @@ def register_config_routes(
         "twitch": ("client_secret",),
         "donationalerts": ("client_secret", "access_token"),
         "donatex": ("token", "api_key"),
-        "tts": ("auth_token",),
+        "tts": ("auth_token", "custom_http_api_key"),
     }
 
     async def get_config_handler(request: web.Request) -> web.Response:
@@ -64,6 +64,7 @@ def register_config_routes(
                 "config": public_config,
                 "sounds": sounds_info,
                 "tts_voices": yandex_tts.VOICES,
+                "tts_providers": broadcaster.tts_service.get_providers_payload(),
                 "auth": {
                     "twitch": has_twitch_token,
                     "donationalerts": has_da_token,

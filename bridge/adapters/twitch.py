@@ -7,7 +7,7 @@ log = logging.getLogger("bridge.twitch")
 
 
 def normalize_twitch(kind: str, user: str, detail: str) -> dict:
-    return {"kind": kind, "body": f"{user} · {detail}".strip(" ·")}
+    return {"type": "alert", "kind": kind, "body": f"{user} · {detail}".strip(" ·")}
 
 
 is_connected: bool = False
@@ -65,7 +65,10 @@ async def run(config: dict, broadcast) -> None:
     def make_handler(kind, extract):
         async def handler(data):
             try:
-                await broadcast(extract(data.event))
+                payload = extract(data.event)
+                if payload.get("type") == "alert":
+                    log.info("twitch %s alert: %s", kind, payload.get("body", ""))
+                await broadcast(payload)
             except Exception:
                 log.exception("%s handler failed", kind)
 

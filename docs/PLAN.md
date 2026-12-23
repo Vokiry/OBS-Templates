@@ -25,6 +25,7 @@
 - [x] Бэкап/восстановление конфигурации и System Doctor (`/api/doctor`, `/api/backup/*`)
 - [x] Полный перевод на **Vokiry Design System v1.0 (`Swiss Obsidian` / `Glacial Harmony`)**: 6-ступенчатая лестница Mocha + OLED `#0b0b13`, трио шрифтов `Unbounded / Geologica / JetBrains Mono`, фирменный знак `L8 //V Orbital`, `1px`-матрицы с `+`-прицелами, квадратные `6×6` диоды, реактивный спектр в `Now Playing`, `[████░░░░]` прогресс-бары, принцип «Никаких зашитых карманов»
 - [x] Оптимизация CPU/RAM для OBS: компактные bounding-box размеры (`?fit=1`), единый `SYSTEM: State`, дифференцированный FPS (`15–60`), `shutdown: true` на эксклюзивных сценах, остановка холостого `rAF`, отказ от CPU-блюра, флаг `sync_scenes.py --compact-layout`
+- [x] Модульный локальный TTS (`bridge/services/tts/`): стандартный офлайн CPU-движок `Sherpa-ONNX` (менеджер моделей в `/settings`, 0 МБ RAM при отключении), автофоллбек `auto` (`Yandex → Local`), универсальный `custom_http` (OpenAI-compatible) и drop-in плагины `bridge/tts_plugins/`
 - [ ] Визуальный тест на реальном эфире
 - [ ] Чат-бот и расширяемая система наград за баллы канала (следующий этап: Event Bus, `TwitchService` + Helix `send_chat_message`, `RewardRouter`, `bridge/data/`)
 

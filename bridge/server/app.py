@@ -15,6 +15,7 @@ from server.routes.events_routes import register_events_routes
 from server.routes.media_routes import register_media_routes
 from server.routes.static_routes import register_static_routes
 from server.routes.system_routes import register_system_routes
+from server.routes.tts_routes import register_tts_routes
 from services.media_service import MediaService
 from services.network_service import NetworkService
 
@@ -145,12 +146,14 @@ def build_app(
         enable_settings=enable_settings,
     )
     register_auth_routes(app, config, enable_settings)
+    register_tts_routes(app, broadcaster, project_root, enable_settings)
 
     app[MEDIA_SERVICE_KEY] = media_srv
     app[MEDIA_COORDINATOR_KEY] = media_coord
     app[NETWORK_SERVICE_KEY] = net_srv
 
     async def _cleanup_services(_app: web.Application) -> None:
+        broadcaster.tts_service.unload_all()
         await media_srv.stop()
         await net_srv.stop()
 
