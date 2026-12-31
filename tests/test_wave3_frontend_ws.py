@@ -45,7 +45,7 @@ async def _drain_json(ws, timeout: float = 0.15) -> list[dict]:
     while True:
         try:
             items.append(await asyncio.wait_for(ws.receive_json(), timeout=timeout))
-        except asyncio.TimeoutError:
+        except TimeoutError:
             break
     return items
 

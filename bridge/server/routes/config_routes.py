@@ -140,7 +140,6 @@ def register_config_routes(
                 network_service=network_service,
                 changed_sections=changed,
                 sounds_payload=payload.get("sounds"),
-                config_lock=lock,
             )
 
         log.info("configuration saved via web settings panel (applied live)")
@@ -197,6 +196,79 @@ def register_config_routes(
         log.info("uploaded new sound file: %s (%d bytes)", safe_name, size)
         return web.json_response({"ok": True, "filename": safe_name})
 
+    regen_lock = asyncio.Lock()
+
+    async def regenerate_transitions_handler(request: web.Request) -> web.Response:
+        import shutil
+        import sys
+
+        if not shutil.which("ffmpeg"):
+            return web.json_response({"error": "ffmpeg is not installed or not in PATH"}, status=503)
+
+        body: dict = {}
+        try:
+            raw = await request.read()
+            if raw:
+                import json as _json
+
+                parsed = _json.loads(raw)
+                if not isinstance(parsed, dict):
+                    return web.json_response({"error": "object expected"}, status=400)
+                body = parsed
+        except Exception:
+            return web.json_response({"error": "invalid json"}, status=400)
+
+        if str(project_root) not in sys.path:
+            sys.path.insert(0, str(project_root))
+        from tools.generate_mattes import DEFAULT_DURATIONS_MS, EFFECTS, generate_video
+
+        req_effect = str(body.get("effect") or "all").strip().lower()
+        if req_effect != "all" and req_effect not in EFFECTS:
+            return web.json_response({"error": f"unknown transition effect: {req_effect}"}, status=400)
+
+        raw_duration = body.get("duration_ms")
+        override_duration: int | None = None
+        if raw_duration is not None:
+            if isinstance(raw_duration, bool):
+                return web.json_response({"error": "duration_ms must be an integer"}, status=400)
+            try:
+                override_duration = int(raw_duration)
+            except (TypeError, ValueError):
+                return web.json_response({"error": "duration_ms must be an integer"}, status=400)
+            if not (100 <= override_duration <= 5000):
+                return web.json_response({"error": "duration_ms must be between 100 and 5000"}, status=400)
+
+        targets = list(EFFECTS) if req_effect == "all" else [req_effect]
+        out_dir = src_dir / "transitions"
+        out_dir.mkdir(parents=True, exist_ok=True)
+        cfg_tr = config.get("transitions", {}) if isinstance(config.get("transitions"), dict) else {}
+        default_seeds = {"doom-melt": 0xDEAD, "datamosh": 0xC0DE, "scanline": 0}
+
+        if regen_lock.locked():
+            return web.json_response({"error": "transition regeneration already in progress"}, status=409)
+
+        async with regen_lock:
+            generated: list[dict] = []
+            try:
+                for name in targets:
+                    if override_duration is not None:
+                        dur = override_duration
+                    elif req_effect != "all" and cfg_tr.get("effect") == name and cfg_tr.get("duration_ms"):
+                        dur = max(100, min(5000, int(cfg_tr["duration_ms"])))
+                    else:
+                        dur = DEFAULT_DURATIONS_MS[name]
+                    out_path = out_dir / f"{name}.mp4"
+                    await asyncio.to_thread(
+                        generate_video, EFFECTS[name], out_path, dur, seed=default_seeds[name]
+                    )
+                    generated.append({"effect": name, "duration_ms": dur, "file": f"transitions/{name}.mp4"})
+            except RuntimeError as exc:
+                return web.json_response({"error": str(exc)}, status=500)
+
+        log.info("regenerated %d transition mask(s)", len(generated))
+        return web.json_response({"ok": True, "generated": generated})
+
     app.router.add_get("/api/config", get_config_handler)
     app.router.add_post("/api/config", save_config_handler)
     app.router.add_post("/api/sounds/upload", upload_sound_handler)
+    app.router.add_post("/api/transitions/regenerate", regenerate_transitions_handler)

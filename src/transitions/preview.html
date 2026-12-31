@@ -231,27 +231,28 @@
         </div>
 
         <div class="tr-stage" data-card="doom-melt">
-          <div class="tr-stage__head"><span class="tr-stage__tag">[ DOOM MELT ]</span><span>800 MS · TRACK MATTE</span></div>
+          <div class="tr-stage__head"><span class="tr-stage__tag">[ DOOM MELT ]</span><span class="tr-stage__meta">800 MS · TRACK MATTE</span></div>
           <div class="tr-video-frame">
-            <video id="vid-doom-melt" src="../transitions/doom-melt.mp4" muted playsinline></video>
+            <video id="vid-doom-melt" src="../transitions/doom-melt.mp4" preload="metadata" muted playsinline></video>
           </div>
         </div>
         <div class="tr-stage" data-card="datamosh">
-          <div class="tr-stage__head"><span class="tr-stage__tag">[ DATAMOSH ]</span><span>600 MS · TRACK MATTE</span></div>
+          <div class="tr-stage__head"><span class="tr-stage__tag">[ DATAMOSH ]</span><span class="tr-stage__meta">600 MS · TRACK MATTE</span></div>
           <div class="tr-video-frame">
-            <video id="vid-datamosh" src="../transitions/datamosh.mp4" muted playsinline></video>
+            <video id="vid-datamosh" src="../transitions/datamosh.mp4" preload="metadata" muted playsinline></video>
           </div>
         </div>
         <div class="tr-stage" data-card="scanline">
-          <div class="tr-stage__head"><span class="tr-stage__tag">[ SCANLINE ]</span><span>400 MS · TRACK MATTE</span></div>
+          <div class="tr-stage__head"><span class="tr-stage__tag">[ SCANLINE ]</span><span class="tr-stage__meta">400 MS · TRACK MATTE</span></div>
           <div class="tr-video-frame">
-            <video id="vid-scanline" src="../transitions/scanline.mp4" muted playsinline></video>
+            <video id="vid-scanline" src="../transitions/scanline.mp4" preload="metadata" muted playsinline></video>
           </div>
         </div>
       </div>
     </div>
   </div>
 
+  <script src="../components/api-client.js"></script>
   <script>
     (() => {
       const applyPageTheme = (theme) => {
@@ -265,8 +266,8 @@
         urlTheme = params.get('theme');
         applyPageTheme(urlTheme || localStorage.getItem('system_theme'));
       } catch (e) {}
-      if (!urlTheme && window.fetch) {
-        fetch('/health')
+      if (!urlTheme && window.SystemAPI) {
+        SystemAPI.fetch('/health')
           .then(r => (r.ok ? r.json() : null))
           .then(data => {
             if (data && data.theme) {
@@ -286,11 +287,31 @@
         'scanline': document.getElementById('vid-scanline'),
       };
 
+      const labels = {
+        'doom-melt': 'Doom Melt',
+        'datamosh': 'Datamosh',
+        'scanline': 'Scanline',
+      };
+
       const durations = {
         'doom-melt': '800 ms',
         'datamosh': '600 ms',
         'scanline': '400 ms',
       };
+
+      Object.entries(videos).forEach(([effect, video]) => {
+        video.addEventListener('loadedmetadata', () => {
+          if (!Number.isFinite(video.duration) || video.duration <= 0) return;
+          const ms = Math.round(video.duration * 1000);
+          durations[effect] = `${ms} ms`;
+          const opt = select.querySelector(`option[value="${effect}"]`);
+          if (opt) opt.textContent = `${labels[effect]} (${ms} ms)`;
+          const stage = video.closest('.tr-stage');
+          const meta = stage ? stage.querySelector('.tr-stage__meta') : null;
+          if (meta) meta.textContent = `${ms} MS · TRACK MATTE`;
+          if (select.value === effect) dur.textContent = durations[effect];
+        });
+      });
 
       function show(effect) {
         dur.textContent = durations[effect];

@@ -411,12 +411,34 @@ async function removeSherpaModel(voiceId, btnEl) {
 function populateTtsSelect(selectEl, selectedVal) {
   if (!selectEl) return;
   selectEl.innerHTML = '';
+
+  const yandexGroup = document.createElement('optgroup');
+  yandexGroup.label = 'Yandex Cloud';
   for (const [id, label] of Object.entries(ttsVoicesMap)) {
     const opt = document.createElement('option');
     opt.value = id;
     opt.textContent = `${label} [${id}]`;
-    if (id === selectedVal) opt.selected = true;
-    selectEl.appendChild(opt);
+    yandexGroup.appendChild(opt);
+  }
+  selectEl.appendChild(yandexGroup);
+
+  const providers = Array.isArray(ttsProvidersState?.providers) ? ttsProvidersState.providers : [];
+  providers.filter(p => p.id !== 'yandex' && p.voices && typeof p.voices === 'object').forEach(p => {
+    const entries = Object.entries(p.voices);
+    if (!entries.length) return;
+    const grp = document.createElement('optgroup');
+    grp.label = p.label || p.id;
+    entries.forEach(([id, label]) => {
+      const opt = document.createElement('option');
+      opt.value = id;
+      opt.textContent = `${label} [${id}]`;
+      grp.appendChild(opt);
+    });
+    selectEl.appendChild(grp);
+  });
+
+  if (selectedVal) {
+    setSelectWithFallback(selectEl, selectedVal);
   }
 }
 
@@ -469,9 +491,26 @@ function populateSelect(selectId, files, selectedVal) {
     const opt = document.createElement('option');
     opt.value = f;
     opt.textContent = f;
-    if (f === selectedVal) opt.selected = true;
     el.appendChild(opt);
   });
+  if (selectedVal) {
+    if (files.includes(selectedVal)) {
+      el.value = selectedVal;
+      el.style.borderColor = '';
+      el.title = '';
+    } else {
+      const missOpt = document.createElement('option');
+      missOpt.value = selectedVal;
+      missOpt.textContent = `${selectedVal} (файл не найден)`;
+      el.appendChild(missOpt);
+      el.value = selectedVal;
+      el.style.borderColor = 'var(--vk-warning)';
+      el.title = `Файл ${selectedVal} отсутствует в src/sounds/`;
+    }
+  } else {
+    el.style.borderColor = '';
+    el.title = '';
+  }
 }
 
 function testSound(selectId) {
@@ -481,8 +520,13 @@ function testSound(selectId) {
     currentPreviewAudio.pause();
     currentPreviewAudio.currentTime = 0;
   }
+  const masterPct = parseInt(document.getElementById('alerts-volume')?.value || '70', 10);
   currentPreviewAudio = new Audio(`../sounds/${encodeURIComponent(el.value)}`);
-  currentPreviewAudio.play().catch(e => console.warn('Preview error:', e));
+  currentPreviewAudio.volume = Math.max(0, Math.min(1, (Number.isFinite(masterPct) ? masterPct : 70) / 100));
+  currentPreviewAudio.play().catch(e => {
+    console.warn('Preview error:', e);
+    showStatus(`[ ✗ Не удалось воспроизвести ${el.value} ]`);
+  });
 }
 
 async function handleSoundUpload(input) {
@@ -522,12 +566,11 @@ async function handleSoundUpload(input) {
 
 async function connectDonationAlerts() {
   try {
-    const res = await SystemAPI.fetch(`${API_BASE}/api/da/auth-url`);
-    if (res.ok) {
-      const data = await res.json();
-      if (data.url) {
-        window.open(data.url, '_blank');
-      }
+    const { ok, status, data } = await SystemAPI.requestJson(`${API_BASE}/api/da/auth-url`);
+    if (ok && data.url) {
+      window.open(data.url, '_blank', 'noopener,noreferrer');
+    } else {
+      showStatus(`[ ✗ DonationAlerts: ${data.error || `HTTP ${status}`} ]`);
     }
   } catch (e) {
     showStatus('[ Ошибка получения ссылки DonationAlerts ]');
@@ -537,12 +580,17 @@ async function connectDonationAlerts() {
 function showStatus(text) {
   const el = document.getElementById('save-status');
   if (!el) return;
+  if (statusTimer !== null) {
+    clearTimeout(statusTimer);
+    statusTimer = null;
+  }
   el.textContent = text;
   el.style.opacity = '1';
-  setTimeout(() => {
+  statusTimer = setTimeout(() => {
     if (el.textContent === text) {
       el.style.opacity = '0';
     }
+    statusTimer = null;
   }, 3500);
 }
 
@@ -614,14 +662,13 @@ async function testTtsVoice() {
   const statusEl = document.getElementById('tts-test-status');
   try {
     if (statusEl) {
-      statusEl.textContent = `[ ОТПРАВКА ОЗВУЧКИ (${provider.toUpperCase()})... ]`;
+      statusEl.textContent = `[ ТЕСТИРОВАНИЕ ОЗВУЧКИ (${provider.toUpperCase()})... ]`;
       statusEl.className = 'test-status-line is-pending';
     }
-    const res = await SystemAPI.fetch(`${API_BASE}/notify`, {
+    const { ok, status, data } = await SystemAPI.requestJson(`${API_BASE}/api/tts/test`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        type: 'tts_test',
         user: 'Streamer',
         text: text,
         provider: provider,
@@ -636,14 +683,14 @@ async function testTtsVoice() {
         emotion: emotion
       })
     });
-    if (res.ok) {
+    if (ok && data.ok) {
       if (statusEl) {
-        statusEl.textContent = `[ ✓ ОЗВУЧКА (${provider}/${voice}) ОТПРАВЛЕНА В OBS ]`;
+        statusEl.textContent = `[ ✓ ОЗВУЧКА (${data.provider || provider}/${data.voice || voice}) ГОТОВА ]`;
         statusEl.className = 'test-status-line is-success';
-        setTimeout(() => { if (statusEl.textContent.includes('✓')) statusEl.textContent = ''; }, 3500);
+        setTimeout(() => { if (statusEl.textContent.includes('✓')) statusEl.textContent = ''; }, 4000);
       }
     } else {
-      throw new Error(`HTTP ${res.status}`);
+      throw new Error(data.error || `HTTP ${status}`);
     }
   } catch (err) {
     if (statusEl) {
@@ -758,7 +805,8 @@ async function runSystemDoctor() {
     setServerStatus(true);
 
     // 1. Server
-    setDoctorBadge('doc-server', 'ok', 'is-ok', `Сервер: ${d.server?.host}:${d.server?.port} [ OK ]`);
+    const srv = d.server || {};
+    setDoctorBadge('doc-server', 'ok', 'is-ok', `Сервер: ${srv.host || '127.0.0.1'}:${srv.port || 8787} [ OK ]`);
 
     // 2. Overlays
     const cnt = d.overlays?.count || 0;
@@ -833,16 +881,16 @@ async function runSystemDoctor() {
     const snd = d.sounds || {};
     const rawVol = Number(snd.master_volume);
     const volPct = Math.round((Number.isFinite(rawVol) ? rawVol : 0.7) * 100);
-    setDoctorBadge('doc-sounds', 'ok', 'is-ok', `Звуки: ${snd.count} шт. [ ${volPct}% ]`);
+    setDoctorBadge('doc-sounds', 'ok', 'is-ok', `Звуки: ${snd.count ?? 0} шт. [ ${volPct}% ]`);
 
     // 8. TTS
     const tts = d.tts || {};
-    if (tts.mode !== 'off') {
+    if (tts.mode && tts.mode !== 'off') {
       const provTag = String(tts.provider || 'yandex').toUpperCase();
       if (tts.ready === false) {
         setDoctorBadge('doc-tts', 'warn', 'is-warn', `TTS: [ ${provTag} ] Не готов (нет модели/рантайма)`);
       } else {
-        setDoctorBadge('doc-tts', 'ok', 'is-ok', `TTS: [ ${provTag} · ${tts.mode.toUpperCase()} ] (${tts.voice})`);
+        setDoctorBadge('doc-tts', 'ok', 'is-ok', `TTS: [ ${provTag} · ${String(tts.mode).toUpperCase()} ] (${tts.voice || 'default'})`);
       }
     } else {
       setDoctorBadge('doc-tts', 'off', 'is-off', 'TTS: Выключен');
@@ -959,9 +1007,11 @@ async function loadConfig() {
     if (data.auth?.twitch) {
       twAuthStatus.textContent = '[ АВТОРИЗОВАН ]';
       twAuthStatus.classList.add('btn-auth-ok');
+      twAuthStatus.title = 'Токен .twitch_token.json найден';
     } else {
-      twAuthStatus.textContent = '[ ТРЕБУЕТСЯ АВТОРИЗАЦИЯ ]';
+      twAuthStatus.textContent = '[ ТРЕБУЕТСЯ ВХОД ПРИ ЗАПУСКЕ ]';
       twAuthStatus.classList.remove('btn-auth-ok');
+      twAuthStatus.title = 'Включите Twitch Events, сохраните Client ID/Secret и перезапустите мост — откроется окно браузера для входа';
     }
 
     // 3. DonationAlerts
@@ -973,6 +1023,13 @@ async function loadConfig() {
     maskedSecrets['da-client-secret'] = da.client_secret || '';
     document.getElementById('da-access-token').value = da.access_token || '';
     maskedSecrets['da-access-token'] = da.access_token || '';
+    const daAuthStatus = document.getElementById('da-auth-status');
+    if (daAuthStatus) {
+      daAuthStatus.textContent = data.auth?.donationalerts
+        ? '✓ Токен .da_token.json подключен'
+        : 'Не авторизован — укажите Client ID/Secret, сохраните и нажмите Подключить';
+      daAuthStatus.style.color = data.auth?.donationalerts ? 'var(--vk-success)' : '';
+    }
 
     // 4. DonateX
     const dx = configData.donatex || {};
@@ -1320,7 +1377,41 @@ function openTransitionsPreview() {
       .then(() => showStatus('[ ✓ URL ПРЕВЬЮ СКОПИРОВАН: ' + url + ' ]'))
       .catch(() => {});
   }
-  window.open(url, '_blank');
+  window.open(url, '_blank', 'noopener,noreferrer');
+}
+
+async function regenerateTransitions() {
+  const btn = document.getElementById('btn-transitions-regen');
+  const statusEl = document.getElementById('transitions-regen-status');
+  if (btn) btn.disabled = true;
+  if (statusEl) {
+    statusEl.textContent = '[ ГЕНЕРАЦИЯ .MP4 ЧЕРЕЗ FFMPEG... ]';
+    statusEl.className = 'test-status-line is-pending';
+  }
+  try {
+    const { ok, status, data } = await SystemAPI.requestJson(`${API_BASE}/api/transitions/regenerate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ effect: 'all' }),
+    });
+    if (ok && data.ok) {
+      const count = Array.isArray(data.generated) ? data.generated.length : 0;
+      if (statusEl) {
+        statusEl.textContent = `[ ✓ ПЕРЕСОБРАНО МАСОК: ${count} ]`;
+        statusEl.className = 'test-status-line is-success';
+      }
+      showStatus(`[ ✓ Пересобрано .mp4 масок: ${count} ]`);
+    } else {
+      throw new Error(data.error || `HTTP ${status}`);
+    }
+  } catch (err) {
+    if (statusEl) {
+      statusEl.textContent = `[ ✗ ОШИБКА: ${err.message} ]`;
+      statusEl.className = 'test-status-line is-error';
+    }
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 }
 
 function copyMediaOverlayUrl(variant) {
@@ -1428,7 +1519,7 @@ async function runYouTubeDiagnostic() {
     });
 
     const summary = document.createElement('div');
-    summary.style.cssText = 'margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--color-border-faint); color: var(--color-text);';
+    summary.style.cssText = 'margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--vk-seam, var(--color-border-faint)); color: var(--color-text);';
     summary.textContent = data.summary || '';
     out.appendChild(summary);
 

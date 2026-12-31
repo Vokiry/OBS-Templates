@@ -2,7 +2,6 @@
 
 import math
 import re
-
 from tomllib import loads as toml_loads
 
 from core.config_schema import (

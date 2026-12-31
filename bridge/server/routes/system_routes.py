@@ -128,7 +128,6 @@ def register_system_routes(
                     network_service=network_service,
                     changed_sections=None,
                     reload_sounds_from_disk=True,
-                    config_lock=lock,
                 )
 
             try:

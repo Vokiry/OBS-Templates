@@ -347,7 +347,7 @@ async def generate(
 
     try:
         return await asyncio.wait_for(_run_generation(), timeout=timeout_sec)
-    except asyncio.TimeoutError:
+    except TimeoutError:
         log.warning("tts: generation timed out for voice=%s len=%d", voice, len(text))
         return None
     except Exception as e:

@@ -298,7 +298,7 @@ async def test_broadcaster_dnd_and_alert_replay(aiohttp_client):
         while True:
             try:
                 await asyncio.wait_for(ws.receive(), timeout=0.1)
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 break
 
         # 1. Fire normal alert -> cached in b.last_alert

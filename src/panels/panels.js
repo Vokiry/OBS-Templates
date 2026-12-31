@@ -28,6 +28,83 @@
   let globalMode = 'card'; // 'card' or 'banner'
   let panels = [];
   let nextId = 1;
+  let sharedMeasureCtx = null;
+
+  function getMeasureCtx() {
+    if (!sharedMeasureCtx) {
+      sharedMeasureCtx = document.createElement('canvas').getContext('2d');
+    }
+    return sharedMeasureCtx;
+  }
+
+  function wrapText(ctx, textStr, maxWidth) {
+    const raw = String(textStr ?? '');
+    if (!raw) return [''];
+    const paragraphs = raw.split('\n');
+    const lines = [];
+    for (const para of paragraphs) {
+      if (!para.trim()) {
+        lines.push('');
+        continue;
+      }
+      const words = para.split(/\s+/);
+      let cur = '';
+      for (const word of words) {
+        const candidate = cur ? `${cur} ${word}` : word;
+        if (ctx.measureText(candidate).width <= maxWidth) {
+          cur = candidate;
+          continue;
+        }
+        if (cur) lines.push(cur);
+        if (ctx.measureText(word).width <= maxWidth) {
+          cur = word;
+        } else {
+          // Break overlong single word/URL cleanly
+          let chunk = '';
+          for (const ch of word) {
+            if (chunk && ctx.measureText(chunk + ch).width > maxWidth) {
+              lines.push(chunk);
+              chunk = ch;
+            } else {
+              chunk += ch;
+            }
+          }
+          cur = chunk;
+        }
+      }
+      if (cur) lines.push(cur);
+    }
+    return lines.length ? lines : [''];
+  }
+
+  const CYR_MAP = {
+    а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ё:'yo',ж:'zh',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',
+    н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'h',ц:'ts',ч:'ch',ш:'sh',щ:'sch',
+    ъ:'',ы:'y',ь:'',э:'e',ю:'yu',я:'ya'
+  };
+  function makeSlug(str) {
+    const lower = String(str || 'panel').toLowerCase();
+    let out = '';
+    for (const ch of lower) {
+      out += Object.prototype.hasOwnProperty.call(CYR_MAP, ch) ? CYR_MAP[ch] : ch;
+    }
+    return out.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'panel';
+  }
+
+  async function ensureCanvasFonts() {
+    if (!document.fonts || typeof document.fonts.load !== 'function') return;
+    const sample = 'VOKIRY ПРОВЕРКА 0123';
+    try {
+      await Promise.allSettled([
+        document.fonts.load('700 13px "JetBrains Mono"', sample),
+        document.fonts.load('600 10px "JetBrains Mono"', sample),
+        document.fonts.load('400 12px "Geologica"', sample),
+        document.fonts.load('700 13px "Geologica"', sample),
+        document.fonts.load('700 18px "Unbounded"', sample),
+      ]);
+      await document.fonts.ready;
+    } catch (e) {}
+  }
 
   // ──────────────────────────────────────────────
   // Standard Templates with Pre-Configured Blocks
@@ -240,9 +317,85 @@
     beam.addColorStop(0, colors.accent);
     beam.addColorStop(0.5, colors.accentDeep);
     beam.addColorStop(0.85, colors.soul);
-    beam.addColorStop(1, 'rgba(203, 166, 247, 0)');
+    beam.addColorStop(1, 'transparent');
     ctx.fillStyle = beam;
     ctx.fillRect(x, y, width, height);
+  }
+
+  function layoutPanel(panel, width, font, bodyFont) {
+    const mCtx = getMeasureCtx();
+    const laidOut = [];
+    let height = 58; // header (36) + top padding (22)
+    const contentW = width - 28;
+
+    for (const block of panel.blocks) {
+      if (block.type === 'text') {
+        const fontSpec = block.style === 'lead'
+          ? `700 13.5px ${bodyFont}`
+          : (block.style === 'dim' ? `400 11.5px ${bodyFont}` : `400 12.5px ${bodyFont}`);
+        mCtx.font = fontSpec;
+        const lines = wrapText(mCtx, block.content || '', contentW);
+        laidOut.push({ type: 'text', block, fontSpec, lines, lineH: 20 });
+        height += lines.length * 20 + 4;
+      } else if (block.type === 'kv') {
+        mCtx.font = `500 11.5px ${font}`;
+        const keyW = Math.min(120, mCtx.measureText(block.key || 'KEY').width + 10);
+        mCtx.font = `600 12px ${font}`;
+        const valLines = wrapText(mCtx, block.value || '—', Math.max(80, contentW - keyW));
+        laidOut.push({ type: 'kv', block, valLines, lineH: 18 });
+        height += Math.max(1, valLines.length) * 18 + 6;
+      } else if (block.type === 'qa') {
+        mCtx.font = `700 12px ${bodyFont}`;
+        const qLines = wrapText(mCtx, `Q: ${block.q || 'Вопрос?'}`, contentW);
+        mCtx.font = `400 12px ${bodyFont}`;
+        const aLines = wrapText(mCtx, block.a || 'Ответ...', contentW - 10);
+        laidOut.push({ type: 'qa', block, qLines, aLines, lineH: 18 });
+        height += qLines.length * 18 + aLines.length * 18 + 10;
+      } else if (block.type === 'list') {
+        const items = block.items || [];
+        const indent = block.bullet === 'num' ? 42 : (block.bullet === 'check' ? 42 : 30);
+        const itemMaxW = width - 14 - indent;
+        mCtx.font = `400 12.5px ${bodyFont}`;
+        const wrappedItems = items.map((it, idx) => {
+          let prefix = '•';
+          if (block.bullet === 'arrow') prefix = '→';
+          else if (block.bullet === 'num') prefix = `${String(idx + 1).padStart(2, '0')}.`;
+          else if (block.bullet === 'check') prefix = '[✓]';
+          return { prefix, lines: wrapText(mCtx, it, itemMaxW) };
+        });
+        laidOut.push({ type: 'list', block, indent, wrappedItems, lineH: 19 });
+        const totalLines = wrappedItems.reduce((acc, wi) => acc + wi.lines.length, 0);
+        height += Math.max(1, totalLines) * 19 + items.length * 3;
+      } else if (block.type === 'tags') {
+        mCtx.font = `700 10px ${font}`;
+        let curX = 14;
+        let rowIdx = 0;
+        const placed = [];
+        for (const t of (block.tags || [])) {
+          const pw = Math.min(contentW, mCtx.measureText(t).width + 12);
+          if (curX > 14 && curX + pw > width - 14) {
+            curX = 14;
+            rowIdx += 1;
+          }
+          placed.push({ text: t, x: curX, row: rowIdx, w: pw });
+          curX += pw + 6;
+        }
+        const rows = placed.length ? rowIdx + 1 : 1;
+        laidOut.push({ type: 'tags', block, placed, rows });
+        height += rows * 22 + 8;
+      } else if (block.type === 'link') {
+        laidOut.push({ type: 'link', block });
+        height += 26;
+      } else if (block.type === 'divider') {
+        laidOut.push({ type: 'divider', block });
+        height += 16;
+      } else if (block.type === 'progress') {
+        laidOut.push({ type: 'progress', block });
+        height += 48;
+      }
+    }
+
+    return { items: laidOut, height: height + 10 };
   }
 
   function renderCardToCanvas(panel, forceMode) {
@@ -260,6 +413,7 @@
     const muted = colors.muted;
 
     let height = 80;
+    let cardLayout = null;
 
     if (mode === 'banner') {
       const v = panel.bannerVariant || 'standard';
@@ -267,42 +421,8 @@
       else if (v === 'hero') height = 110;
       else height = 80;
     } else {
-      // Calculate dynamic card height
-      height = 42; // Header space
-      for (const block of panel.blocks) {
-        if (block.type === 'text') {
-          const lines = (block.content || '').split('\n').filter(Boolean);
-          height += Math.max(1, lines.length) * 22;
-        } else if (block.type === 'kv') {
-          height += 24;
-        } else if (block.type === 'qa') {
-          height += 46;
-        } else if (block.type === 'list') {
-          height += Math.max(1, (block.items || []).length) * 22;
-        } else if (block.type === 'tags') {
-          const measureCanvas = document.createElement('canvas');
-          const mCtx = measureCanvas.getContext('2d');
-          mCtx.font = `700 10px ${font}`;
-          let curX = 14;
-          let rows = 1;
-          for (const t of (block.tags || [])) {
-            const pw = mCtx.measureText(t).width + 12;
-            if (curX > 14 && curX + pw > width - 14) {
-              curX = 14;
-              rows += 1;
-            }
-            curX += pw + 6;
-          }
-          height += 30 + (rows - 1) * 24;
-        } else if (block.type === 'link') {
-          height += 26;
-        } else if (block.type === 'divider') {
-          height += 16;
-        } else if (block.type === 'progress') {
-          height += 48;
-        }
-      }
-      height += 14; // Bottom padding
+      cardLayout = layoutPanel(panel, width, font, bodyFont);
+      height = cardLayout.height;
     }
 
     const canvas = document.createElement('canvas');
@@ -327,25 +447,21 @@
       const v = panel.bannerVariant || 'standard';
 
       if (v === 'mini') {
-        // Mini Banner (320 × 50px)
         drawSpecularBeam(ctx, 1, 1, width - 2, 1.5, colors);
         ctx.fillStyle = accent;
         ctx.fillRect(1, 1, 3, height - 2);
-
         drawVokiryMark(ctx, 12, 16, 18, colors);
 
         ctx.font = `700 13px ${displayFont}`;
         ctx.fillStyle = text;
         ctx.textAlign = 'left';
-        ctx.fillText(title, 36, 30);
+        ctx.fillText(title, 36, 30, width - 110);
 
         ctx.font = `600 10px ${font}`;
         ctx.fillStyle = muted;
         ctx.textAlign = 'right';
         ctx.fillText(`[ ${tag} ]`, width - 14, 30);
-
       } else if (v === 'hero') {
-        // Hero Banner (320 × 110px)
         drawSpecularBeam(ctx, 1, 1, width - 2, 2, colors);
         drawVokiryMark(ctx, 14, 13, 18, colors);
 
@@ -356,7 +472,7 @@
 
         ctx.font = `700 20px ${displayFont}`;
         ctx.fillStyle = text;
-        ctx.fillText(title, 14, 62);
+        ctx.fillText(title, 14, 62, width - 44);
 
         ctx.font = `400 11px ${bodyFont}`;
         ctx.fillStyle = muted;
@@ -364,14 +480,11 @@
 
         ctx.fillStyle = accent;
         ctx.fillRect(width - 20, 52, 6, 6);
-
         ctx.fillStyle = accent;
         ctx.fillRect(1, height - 5, 5, 4);
         ctx.fillStyle = colors.soul;
         ctx.fillRect(width - 6, height - 5, 5, 4);
-
       } else {
-        // Standard Banner (320 × 80px)
         drawSpecularBeam(ctx, 1, 1, width - 2, 1.5, colors);
         drawVokiryMark(ctx, 14, 12, 16, colors);
 
@@ -382,7 +495,7 @@
 
         ctx.font = `700 17px ${displayFont}`;
         ctx.fillStyle = text;
-        ctx.fillText(title, 14, 54);
+        ctx.fillText(title, 14, 54, width - 44);
 
         ctx.font = `600 10px ${font}`;
         ctx.fillStyle = muted;
@@ -390,15 +503,12 @@
         ctx.fillText(`[ ${tag} ]`, width - 14, 24);
         ctx.fillStyle = accent;
         ctx.fillRect(width - 20, 46, 6, 6);
-
         ctx.fillStyle = accent;
         ctx.fillRect(1, height - 4, 4, 3);
         ctx.fillStyle = colors.soul;
         ctx.fillRect(width - 5, height - 4, 4, 3);
       }
-
     } else {
-      // Full Card Layout
       ctx.fillStyle = colors.headerTint;
       ctx.fillRect(1, 1, width - 2, 36);
       drawSpecularBeam(ctx, 1, 1, width - 2, 1.5, colors);
@@ -407,7 +517,7 @@
       ctx.font = `700 13px ${font}`;
       ctx.fillStyle = accent;
       ctx.textAlign = 'left';
-      ctx.fillText(`[ ${title} ]`, 34, 23);
+      ctx.fillText(`[ ${title} ]`, 34, 23, width - 110);
 
       ctx.font = `600 10px ${font}`;
       ctx.fillStyle = muted;
@@ -423,28 +533,25 @@
       let y = 58;
       ctx.textAlign = 'left';
 
-      for (const block of panel.blocks) {
-        if (block.type === 'text') {
-          const lines = (block.content || '').split('\n').filter(Boolean);
-          if (lines.length === 0) lines.push('');
-          for (const line of lines) {
-            if (block.style === 'lead') {
-              ctx.font = `700 13.5px ${bodyFont}`;
-              ctx.fillStyle = text;
-            } else if (block.style === 'dim') {
-              ctx.font = `400 11.5px ${bodyFont}`;
-              ctx.fillStyle = muted;
-              ctx.globalAlpha = 0.72;
-            } else {
-              ctx.font = `400 12.5px ${bodyFont}`;
-              ctx.fillStyle = muted;
-            }
-            ctx.fillText(line, 14, y);
-            ctx.globalAlpha = 1;
-            y += 22;
+      for (const entry of cardLayout.items) {
+        const block = entry.block;
+        if (entry.type === 'text') {
+          ctx.font = entry.fontSpec;
+          if (block.style === 'lead') {
+            ctx.fillStyle = text;
+          } else if (block.style === 'dim') {
+            ctx.fillStyle = muted;
+            ctx.globalAlpha = 0.72;
+          } else {
+            ctx.fillStyle = muted;
           }
-
-        } else if (block.type === 'kv') {
+          for (const line of entry.lines) {
+            ctx.fillText(line, 14, y);
+            y += entry.lineH;
+          }
+          ctx.globalAlpha = 1;
+          y += 4;
+        } else if (entry.type === 'kv') {
           ctx.font = `500 11.5px ${font}`;
           ctx.fillStyle = muted;
           ctx.fillText(block.key || 'KEY', 14, y);
@@ -452,92 +559,75 @@
           ctx.textAlign = 'right';
           ctx.font = `600 12px ${font}`;
           ctx.fillStyle = block.highlight ? accent : text;
-          ctx.fillText(block.value || '—', width - 14, y);
+          entry.valLines.forEach((vl, li) => {
+            ctx.fillText(vl, width - 14, y + li * entry.lineH);
+          });
           ctx.textAlign = 'left';
-          y += 24;
-
-        } else if (block.type === 'qa') {
-          // Question (Geologica bold)
+          y += Math.max(1, entry.valLines.length) * entry.lineH + 6;
+        } else if (entry.type === 'qa') {
           ctx.font = `700 12px ${bodyFont}`;
           ctx.fillStyle = accent;
-          ctx.fillText(`Q: ${block.q || 'Вопрос?'}`, 14, y);
-          y += 20;
-
-          // Answer (Geologica regular — 70% readable body copy)
+          for (const ql of entry.qLines) {
+            ctx.fillText(ql, 14, y);
+            y += entry.lineH;
+          }
           ctx.font = `400 12px ${bodyFont}`;
           ctx.fillStyle = text;
-          ctx.fillText(`   ${block.a || 'Ответ...'}`, 14, y);
-          y += 26;
-
-        } else if (block.type === 'list') {
-          const items = block.items || [];
-          items.forEach((item, idx) => {
-            let prefix = '•';
-            if (block.bullet === 'arrow') prefix = '→';
-            else if (block.bullet === 'num') prefix = `${String(idx + 1).padStart(2, '0')}.`;
-            else if (block.bullet === 'check') prefix = '[✓]';
-
+          for (const al of entry.aLines) {
+            ctx.fillText(al, 24, y);
+            y += entry.lineH;
+          }
+          y += 10;
+        } else if (entry.type === 'list') {
+          for (const wi of entry.wrappedItems) {
             ctx.font = `700 11.5px ${font}`;
             ctx.fillStyle = accent;
-            ctx.fillText(prefix, 14, y);
+            ctx.fillText(wi.prefix, 14, y);
 
             ctx.font = `400 12.5px ${bodyFont}`;
             ctx.fillStyle = text;
-            const indent = block.bullet === 'num' ? 42 : (block.bullet === 'check' ? 42 : 30);
-            ctx.fillText(item, indent, y);
-            y += 22;
-          });
-
-        } else if (block.type === 'tags') {
-          let curX = 14;
-          const tags = block.tags || [];
-          for (const t of tags) {
-            ctx.font = `700 10px ${font}`;
-            const tw = ctx.measureText(t).width;
-            const pw = tw + 12;
-
-            if (curX > 14 && curX + pw > width - 14) {
-              curX = 14;
-              y += 24;
+            for (const line of wi.lines) {
+              ctx.fillText(line, entry.indent, y);
+              y += entry.lineH;
             }
-
-            ctx.strokeStyle = colors.accentDim;
-            ctx.strokeRect(curX + 0.5, y - 11.5, pw, 16);
-
-            ctx.fillStyle = accent;
-            ctx.fillText(t, curX + 6, y);
-            curX += pw + 6;
+            y += 3;
           }
-          y += 22;
-
-        } else if (block.type === 'link') {
+        } else if (entry.type === 'tags') {
+          ctx.font = `700 10px ${font}`;
+          for (const p of entry.placed) {
+            const ty = y + p.row * 22;
+            ctx.strokeStyle = colors.accentDim;
+            ctx.strokeRect(p.x + 0.5, ty - 11.5, p.w, 16);
+            ctx.fillStyle = accent;
+            ctx.fillText(p.text, p.x + 6, ty, p.w - 12);
+          }
+          y += entry.rows * 22 + 8;
+        } else if (entry.type === 'link') {
           ctx.font = `700 12px ${font}`;
           ctx.fillStyle = accent;
           ctx.fillText('→', 14, y);
 
           ctx.font = `600 12.5px ${bodyFont}`;
           ctx.fillStyle = text;
-          ctx.fillText(block.label || 'Link', 32, y);
+          ctx.fillText(block.label || 'Link', 32, y, 120);
 
           if (block.url) {
             ctx.textAlign = 'right';
             ctx.font = `400 11px ${font}`;
             ctx.fillStyle = accent;
-            const cleanUrl = block.url.replace(/^https?:\/\//, '').slice(0, 24);
+            const cleanUrl = block.url.replace(/^https?:\/\//i, '').slice(0, 24);
             ctx.fillText(cleanUrl, width - 14, y);
             ctx.textAlign = 'left';
           }
           y += 26;
-
-        } else if (block.type === 'divider') {
+        } else if (entry.type === 'divider') {
           ctx.strokeStyle = colors.borderFaint;
           ctx.beginPath();
           ctx.moveTo(14, y - 4);
           ctx.lineTo(width - 14, y - 4);
           ctx.stroke();
           y += 14;
-
-        } else if (block.type === 'progress') {
+        } else if (entry.type === 'progress') {
           const cur = parseFloat(block.current || 0);
           const tgt = Math.max(0.01, parseFloat(block.target || 100));
           const pct = Math.min(100, Math.max(0, (cur / tgt) * 100));
@@ -545,7 +635,7 @@
 
           ctx.font = `600 11px ${font}`;
           ctx.fillStyle = muted;
-          ctx.fillText((block.label || 'PROGRESS').toUpperCase(), 14, y);
+          ctx.fillText((block.label || 'PROGRESS').toUpperCase(), 14, y, 150);
 
           ctx.textAlign = 'right';
           ctx.fillStyle = text;
@@ -553,7 +643,6 @@
           ctx.textAlign = 'left';
           y += 18;
 
-          // Brandbook Unicode ASCII progress bar [████████░░░░] 67%
           const barW = 20;
           const filled = Math.round((pct / 100) * barW);
           const empty = Math.max(0, barW - filled);
@@ -606,7 +695,9 @@
         lines.push(tags);
 
       } else if (block.type === 'link') {
-        lines.push(`[${block.label || 'Link'}](${block.url || '#'})`);
+        const rawUrl = String(block.url || '').trim();
+        const safeUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : '#';
+        lines.push(`[${block.label || 'Link'}](${safeUrl})`);
 
       } else if (block.type === 'divider') {
         lines.push('---');
@@ -626,7 +717,7 @@
     ];
 
     panels.forEach((p, idx) => {
-      parts.push(`<!-- PANEL 0${idx + 1}: ${p.title} -->`);
+      parts.push(`<!-- PANEL ${String(idx + 1).padStart(2, '0')}: ${p.title} -->`);
       parts.push(panelToMarkdown(p));
       parts.push('\n---\n');
     });
@@ -717,9 +808,13 @@
   // Global Actions
   // ──────────────────────────────────────────────
   function setGlobalMode(mode) {
+    if (!['card', 'banner'].includes(mode)) return;
     globalMode = mode;
-    document.getElementById('global-mode-card').className = mode === 'card' ? 'toolbar__btn toolbar__btn--accent' : 'toolbar__btn';
-    document.getElementById('global-mode-banner').className = mode === 'banner' ? 'toolbar__btn toolbar__btn--accent' : 'toolbar__btn';
+    panels.forEach(p => { p.mode = mode; });
+    const cardBtn = document.getElementById('global-mode-card');
+    const bannerBtn = document.getElementById('global-mode-banner');
+    if (cardBtn) cardBtn.className = mode === 'card' ? 'toolbar__btn toolbar__btn--accent' : 'toolbar__btn';
+    if (bannerBtn) bannerBtn.className = mode === 'banner' ? 'toolbar__btn toolbar__btn--accent' : 'toolbar__btn';
     renderAll();
     saveState();
   }
@@ -755,6 +850,10 @@
     const panel = panels.find(p => p.id === id);
     if (!panel) return;
     panel[field] = value;
+    if (field === 'title') {
+      const titleEl = document.querySelector(`#editor-${id} .panel-editor__title`);
+      if (titleEl) titleEl.textContent = value || 'UNTITLED';
+    }
     if (field === 'bannerVariant') {
       renderAll();
     } else {
@@ -891,7 +990,10 @@
     e.target.value = '';
   };
 
-  window.resetToDefaults = function() {
+  window.resetToDefaults = function(force = false) {
+    if (!force && panels.length > 0 && !confirm('Сбросить все панели к стандартным шаблонам?')) {
+      return;
+    }
     panels = [];
     nextId = 1;
     const order = ['about', 'schedule', 'donate', 'specs', 'faq', 'social', 'rules', 'commands'];
@@ -902,7 +1004,7 @@
     });
     renderAll();
     saveState();
-    showToast('✓ Restored all standard templates');
+    if (!force) showToast('✓ Restored all standard templates');
   };
 
   // ──────────────────────────────────────────────
@@ -919,12 +1021,13 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  window.downloadPanel = function(id) {
+  window.downloadPanel = async function(id) {
     const panel = panels.find(p => p.id === id);
     if (!panel) return;
+    await ensureCanvasFonts();
     const canvas = renderCardToCanvas(panel);
     const mode = panel.mode || globalMode;
-    const slug = (panel.title || 'panel').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const slug = makeSlug(panel.title);
     const filename = `twitch-panel-${slug}-${mode}.png`;
 
     canvas.toBlob(blob => {
@@ -939,11 +1042,12 @@
 
   window.downloadAll = async function() {
     if (panels.length === 0) return;
+    await ensureCanvasFonts();
     for (let i = 0; i < panels.length; i++) {
       const panel = panels[i];
       const canvas = renderCardToCanvas(panel);
       const mode = panel.mode || globalMode;
-      const slug = (panel.title || 'panel').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      const slug = makeSlug(panel.title);
       const filename = `twitch-panel-${String(i + 1).padStart(2, '0')}-${slug}-${mode}.png`;
 
       await new Promise(resolve => {
@@ -1104,15 +1208,20 @@
       bHtml += `<div class="block-item__grid-2">
         <div>
           <label class="field__label">Key (Label)</label>
-          <input class="field__input" type="text" value="${esc(block.key || '')}" placeholder="CPU / MON / COMMAND"
+          <input class="field__input" type="text" value="${esc(block.key)}" placeholder="CPU / MON / COMMAND"
             oninput="updateBlockProp(${panelId}, ${bIdx}, 'key', this.value)">
         </div>
         <div>
           <label class="field__label">Value</label>
-          <input class="field__input" type="text" value="${esc(block.value || '')}" placeholder="Ryzen 7 / 19:00 MSK"
+          <input class="field__input" type="text" value="${esc(block.value)}" placeholder="Ryzen 7 / 19:00 MSK"
             oninput="updateBlockProp(${panelId}, ${bIdx}, 'value', this.value)">
         </div>
-      </div>`;
+      </div>
+      <label style="display:inline-flex; align-items:center; gap:6px; margin-top:6px; font-size:10px; color:var(--color-muted); cursor:pointer;">
+        <input type="checkbox" ${block.highlight ? 'checked' : ''}
+          onchange="updateBlockProp(${panelId}, ${bIdx}, 'highlight', this.checked)">
+        <span>Highlight value (Accent)</span>
+      </label>`;
 
     } else if (block.type === 'qa') {
       bHtml += `<div style="margin-bottom:6px;">
@@ -1186,12 +1295,12 @@
       <div class="block-item__grid-2">
         <div>
           <label class="field__label">Current Progress</label>
-          <input class="field__input" type="number" value="${esc(block.current || 0)}"
+          <input class="field__input" type="number" value="${esc(block.current)}"
             oninput="updateBlockProp(${panelId}, ${bIdx}, 'current', parseFloat(this.value) || 0)">
         </div>
         <div>
           <label class="field__label">Target Amount</label>
-          <input class="field__input" type="number" value="${esc(block.target || 1000)}"
+          <input class="field__input" type="number" value="${esc(block.target)}"
             oninput="updateBlockProp(${panelId}, ${bIdx}, 'target', parseFloat(this.value) || 1)">
         </div>
       </div>`;
@@ -1205,7 +1314,7 @@
   // Helper Utilities
   // ──────────────────────────────────────────────
   function esc(str) {
-    if (!str) return '';
+    if (str === null || str === undefined) return '';
     const d = document.createElement('div');
     d.textContent = String(str);
     return d.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -1224,17 +1333,15 @@
   // ──────────────────────────────────────────────
   const restored = loadState();
   if (!restored) {
-    resetToDefaults();
+    window.resetToDefaults(true);
   } else {
     renderAll();
   }
-  if (document.fonts && document.fonts.ready) {
-    document.fonts.ready.then(() => {
-      panels.forEach(p => renderPreview(p));
-    });
-  }
-  if (!urlThemeParam && window.fetch) {
-    fetch('/health')
+  ensureCanvasFonts().then(() => {
+    panels.forEach(p => renderPreview(p));
+  });
+  if (!urlThemeParam && window.SystemAPI) {
+    SystemAPI.fetch('/health')
       .then(r => (r.ok ? r.json() : null))
       .then(data => {
         if (data && data.theme && document.documentElement.dataset.theme !== data.theme) {

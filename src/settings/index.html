@@ -181,7 +181,7 @@
         </div>
       </div>
       <div style="margin-top: 10px; display: flex; justify-content: flex-end;">
-        <a href="/preview" target="_blank" class="btn-action" style="text-decoration: none;">[ ВИТРИНА ОВЕРЛЕЕВ (/preview) ]</a>
+        <a href="/preview" target="_blank" rel="noopener noreferrer" class="btn-action" style="text-decoration: none;">[ ВИТРИНА ОВЕРЛЕЕВ (/preview) ]</a>
       </div>
     </section>
 
@@ -618,6 +618,7 @@
         </div>
         <div class="form-group" style="align-items: flex-end; justify-content: center;">
           <button type="button" class="btn-action" id="btn-da-connect" onclick="connectDonationAlerts()">[ ПОДКЛЮЧИТЬ DONATIONALERTS ]</button>
+          <span id="da-auth-status" class="form-hint" style="margin-top: 4px;"></span>
         </div>
       </div>
     </section>
@@ -671,9 +672,13 @@
 
       <div class="form-grid form-grid--full">
         <div class="form-group">
-          <label class="form-label">Превью масок</label>
-          <button type="button" class="btn-action" style="width: 100%;" onclick="openTransitionsPreview()">[ ОТКРЫТЬ ПРЕВЬЮ ]</button>
-          <span class="form-hint">Лаконичная страница с тремя эффектами для проверки перед эфиром</span>
+          <label class="form-label">Превью и пересборка масок</label>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="btn-action" style="flex: 1; min-width: 160px;" onclick="openTransitionsPreview()">[ ОТКРЫТЬ ПРЕВЬЮ ]</button>
+            <button type="button" class="btn-action" id="btn-transitions-regen" style="flex: 1; min-width: 160px;" onclick="regenerateTransitions()">[ ПЕРЕСОБРАТЬ .MP4 ]</button>
+          </div>
+          <span class="test-status-line" id="transitions-regen-status" style="margin-top: 4px;"></span>
+          <span class="form-hint">Лаконичная страница с тремя эффектами и перегенерация масок через ffmpeg</span>
         </div>
       </div>
 

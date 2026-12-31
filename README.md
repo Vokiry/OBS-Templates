@@ -48,6 +48,8 @@
 
 ### 1. Запуск
 
+Требуется **Python 3.11+** (для перегенерации видеомасок переходов в `tools/generate_mattes.py` или через `/settings` также нужен `ffmpeg`).
+
 #### Linux:
 ```bash
 git clone https://github.com/Vokiry/OBS-Templates.git

@@ -37,7 +37,7 @@
       maxVisible: params.has('max') ? parsePositiveInt(params.get('max')) : undefined,
       sfx: params.get('sfx') !== 'off',
       volume: params.has('vol') ? parseVol(params.get('vol')) : undefined,
-      deferSoundLoad: true,
+      deferSoundLoad: params.get('ws') !== 'off',
     });
 
     window.systemAlerts = (eventOrTitle, body, message) => {

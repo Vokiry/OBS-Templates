@@ -26,7 +26,7 @@
         {
             "prev_ver": 537001985,
             "name": "SYSTEM: Background",
-            "uuid": "d01d82e0-8322-51ed-a515-899c601b085a",
+            "uuid": "c2fcb4c6-2abb-5d90-bb16-e12efeca0d55",
             "id": "browser_source",
             "versioned_id": "browser_source",
             "settings": {
@@ -60,7 +60,7 @@
         {
             "prev_ver": 537001985,
             "name": "SYSTEM: Alerts",
-            "uuid": "60e0a2ac-b1ea-56d1-82b7-b7c98f7a3b5c",
+            "uuid": "aa311bf0-a168-50a4-90fe-ca403f83b69c",
             "id": "browser_source",
             "versioned_id": "browser_source",
             "settings": {
@@ -88,13 +88,13 @@
             },
             "deinterlace_mode": 0,
             "deinterlace_field_order": 0,
-            "monitoring_type": 1,
+            "monitoring_type": 2,
             "private_settings": {}
         },
         {
             "prev_ver": 537001985,
             "name": "SYSTEM: State",
-            "uuid": "5cbb1c56-f1fc-5b49-b2cd-772cb31bacbd",
+            "uuid": "8a3cb02c-0728-5b22-ae52-73b40c1a2efd",
             "id": "browser_source",
             "versioned_id": "browser_source",
             "settings": {
@@ -128,7 +128,7 @@
         {
             "prev_ver": 537001985,
             "name": "SYSTEM: Chat (Starting Soon)",
-            "uuid": "8b01b924-85f3-523e-985b-f1987ca219b5",
+            "uuid": "9954f1f8-f39a-5251-9071-b901834eca49",
             "id": "browser_source",
             "versioned_id": "browser_source",
             "settings": {
@@ -162,7 +162,7 @@
         {
             "prev_ver": 537001985,
             "name": "SYSTEM: Chat (Main Sidebar)",
-            "uuid": "fd0d58a8-af5f-56d0-83be-1658470ec38c",
+            "uuid": "a49978d4-183d-59f4-8ed8-16be27032d8c",
             "id": "browser_source",
             "versioned_id": "browser_source",
             "settings": {
@@ -196,7 +196,7 @@
         {
             "prev_ver": 537001985,
             "name": "SYSTEM: Chat",
-            "uuid": "a069b041-9d45-5cea-86a2-ea4623403226",
+            "uuid": "0f1cc26f-7b62-502f-b344-7a39e7c315da",
             "id": "browser_source",
             "versioned_id": "browser_source",
             "settings": {
@@ -230,7 +230,7 @@
         {
             "prev_ver": 537001985,
             "name": "SYSTEM: Countdown",
-            "uuid": "2d5dc09c-9688-5ae3-b7ef-cd28c851caf4",
+            "uuid": "ccfd45da-b677-593e-a4c1-57a31da034d1",
             "id": "browser_source",
             "versioned_id": "browser_source",
             "settings": {
@@ -264,7 +264,7 @@
         {
             "prev_ver": 537001985,
             "name": "SYSTEM: Ending Card",
-            "uuid": "326fa692-c710-523e-bdf1-fada6f1d9c81",
+            "uuid": "f808db10-4629-567d-8a71-81f7797c86a7",
             "id": "browser_source",
             "versioned_id": "browser_source",
             "settings": {
@@ -298,7 +298,7 @@
         {
             "prev_ver": 537001985,
             "name": "SYSTEM: Media Request",
-            "uuid": "a5585e0f-d4ab-5caa-a2c7-c4d7681c565e",
+            "uuid": "94709412-af08-5d52-acb7-e791e213bf6f",
             "id": "browser_source",
             "versioned_id": "browser_source",
             "settings": {
@@ -326,13 +326,13 @@
             },
             "deinterlace_mode": 0,
             "deinterlace_field_order": 0,
-            "monitoring_type": 1,
+            "monitoring_type": 2,
             "private_settings": {}
         },
         {
             "prev_ver": 537001985,
             "name": "SYSTEM: Goal",
-            "uuid": "c4f59c90-efc0-570e-9bee-3728a3d88938",
+            "uuid": "328def53-cd87-52c6-8ead-74b9eeb94a60",
             "id": "browser_source",
             "versioned_id": "browser_source",
             "settings": {
@@ -366,7 +366,7 @@
         {
             "prev_ver": 537001985,
             "name": "SYSTEM: TTS",
-            "uuid": "d5a6fdde-bf12-56bf-bfb2-be58ce9f71a2",
+            "uuid": "f68c2df1-2f30-5ce4-b0fc-3bd53b6cd6c9",
             "id": "browser_source",
             "versioned_id": "browser_source",
             "settings": {
@@ -394,13 +394,13 @@
             },
             "deinterlace_mode": 0,
             "deinterlace_field_order": 0,
-            "monitoring_type": 1,
+            "monitoring_type": 2,
             "private_settings": {}
         },
         {
             "prev_ver": 537001985,
             "name": "SYSTEM: Now Playing",
-            "uuid": "de4c4f69-d3ff-531c-a9c9-a2e0a8a9d665",
+            "uuid": "32525f4b-ea95-55d1-a4f8-d4fa07ae0dbc",
             "id": "browser_source",
             "versioned_id": "browser_source",
             "settings": {
@@ -434,7 +434,7 @@
         {
             "prev_ver": 537001985,
             "name": "SYSTEM: Now Playing (Starting Soon)",
-            "uuid": "2d0d515d-8a19-5628-8ef4-579041fc2f01",
+            "uuid": "0dd29cf1-83a7-59fe-8128-3882bf5452ed",
             "id": "browser_source",
             "versioned_id": "browser_source",
             "settings": {
@@ -468,7 +468,7 @@
         {
             "prev_ver": 537001985,
             "name": "SYSTEM: Now Playing (Center)",
-            "uuid": "79d08f82-78d4-5ac2-bae2-1f6a590d5153",
+            "uuid": "febdc786-b032-51f4-9523-ffbc56e2dccb",
             "id": "browser_source",
             "versioned_id": "browser_source",
             "settings": {
@@ -511,7 +511,7 @@
                 "items": [
                     {
                         "name": "SYSTEM: Background",
-                        "source_uuid": "d01d82e0-8322-51ed-a515-899c601b085a",
+                        "source_uuid": "c2fcb4c6-2abb-5d90-bb16-e12efeca0d55",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
@@ -538,7 +538,7 @@
                     },
                     {
                         "name": "SYSTEM: State",
-                        "source_uuid": "5cbb1c56-f1fc-5b49-b2cd-772cb31bacbd",
+                        "source_uuid": "8a3cb02c-0728-5b22-ae52-73b40c1a2efd",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
@@ -565,7 +565,7 @@
                     },
                     {
                         "name": "SYSTEM: Countdown",
-                        "source_uuid": "2d5dc09c-9688-5ae3-b7ef-cd28c851caf4",
+                        "source_uuid": "ccfd45da-b677-593e-a4c1-57a31da034d1",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
@@ -592,7 +592,7 @@
                     },
                     {
                         "name": "SYSTEM: Now Playing (Starting Soon)",
-                        "source_uuid": "2d0d515d-8a19-5628-8ef4-579041fc2f01",
+                        "source_uuid": "0dd29cf1-83a7-59fe-8128-3882bf5452ed",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
@@ -619,7 +619,7 @@
                     },
                     {
                         "name": "SYSTEM: Chat (Starting Soon)",
-                        "source_uuid": "8b01b924-85f3-523e-985b-f1987ca219b5",
+                        "source_uuid": "9954f1f8-f39a-5251-9071-b901834eca49",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
@@ -646,7 +646,7 @@
                     },
                     {
                         "name": "SYSTEM: Alerts",
-                        "source_uuid": "60e0a2ac-b1ea-56d1-82b7-b7c98f7a3b5c",
+                        "source_uuid": "aa311bf0-a168-50a4-90fe-ca403f83b69c",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
@@ -673,7 +673,7 @@
                     },
                     {
                         "name": "SYSTEM: Media Request",
-                        "source_uuid": "a5585e0f-d4ab-5caa-a2c7-c4d7681c565e",
+                        "source_uuid": "94709412-af08-5d52-acb7-e791e213bf6f",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
@@ -700,7 +700,7 @@
                     },
                     {
                         "name": "SYSTEM: Goal",
-                        "source_uuid": "c4f59c90-efc0-570e-9bee-3728a3d88938",
+                        "source_uuid": "328def53-cd87-52c6-8ead-74b9eeb94a60",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
@@ -727,17 +727,17 @@
                     },
                     {
                         "name": "SYSTEM: TTS",
-                        "source_uuid": "d5a6fdde-bf12-56bf-bfb2-be58ce9f71a2",
+                        "source_uuid": "f68c2df1-2f30-5ce4-b0fc-3bd53b6cd6c9",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
                         "pos": {
                             "x": 640.0,
-                            "y": 760.0
+                            "y": 732.0
                         },
                         "pos_rel": {
                             "x": -0.5925925925925926,
-                            "y": 0.4074074074074074
+                            "y": 0.35555555555555557
                         },
                         "scale": {
                             "x": 1.0,
@@ -776,7 +776,7 @@
                 "items": [
                     {
                         "name": "SYSTEM: Background",
-                        "source_uuid": "d01d82e0-8322-51ed-a515-899c601b085a",
+                        "source_uuid": "c2fcb4c6-2abb-5d90-bb16-e12efeca0d55",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
@@ -803,7 +803,7 @@
                     },
                     {
                         "name": "SYSTEM: State",
-                        "source_uuid": "5cbb1c56-f1fc-5b49-b2cd-772cb31bacbd",
+                        "source_uuid": "8a3cb02c-0728-5b22-ae52-73b40c1a2efd",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
@@ -830,7 +830,7 @@
                     },
                     {
                         "name": "SYSTEM: Now Playing",
-                        "source_uuid": "de4c4f69-d3ff-531c-a9c9-a2e0a8a9d665",
+                        "source_uuid": "32525f4b-ea95-55d1-a4f8-d4fa07ae0dbc",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
@@ -857,7 +857,7 @@
                     },
                     {
                         "name": "SYSTEM: Chat (Main Sidebar)",
-                        "source_uuid": "fd0d58a8-af5f-56d0-83be-1658470ec38c",
+                        "source_uuid": "a49978d4-183d-59f4-8ed8-16be27032d8c",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
@@ -884,7 +884,7 @@
                     },
                     {
                         "name": "SYSTEM: Alerts",
-                        "source_uuid": "60e0a2ac-b1ea-56d1-82b7-b7c98f7a3b5c",
+                        "source_uuid": "aa311bf0-a168-50a4-90fe-ca403f83b69c",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
@@ -911,7 +911,7 @@
                     },
                     {
                         "name": "SYSTEM: Media Request",
-                        "source_uuid": "a5585e0f-d4ab-5caa-a2c7-c4d7681c565e",
+                        "source_uuid": "94709412-af08-5d52-acb7-e791e213bf6f",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
@@ -938,7 +938,7 @@
                     },
                     {
                         "name": "SYSTEM: Goal",
-                        "source_uuid": "c4f59c90-efc0-570e-9bee-3728a3d88938",
+                        "source_uuid": "328def53-cd87-52c6-8ead-74b9eeb94a60",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
@@ -965,17 +965,17 @@
                     },
                     {
                         "name": "SYSTEM: TTS",
-                        "source_uuid": "d5a6fdde-bf12-56bf-bfb2-be58ce9f71a2",
+                        "source_uuid": "f68c2df1-2f30-5ce4-b0fc-3bd53b6cd6c9",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
                         "pos": {
                             "x": 640.0,
-                            "y": 760.0
+                            "y": 732.0
                         },
                         "pos_rel": {
                             "x": -0.5925925925925926,
-                            "y": 0.4074074074074074
+                            "y": 0.35555555555555557
                         },
                         "scale": {
                             "x": 1.0,
@@ -1014,7 +1014,7 @@
                 "items": [
                     {
                         "name": "SYSTEM: Background",
-                        "source_uuid": "d01d82e0-8322-51ed-a515-899c601b085a",
+                        "source_uuid": "c2fcb4c6-2abb-5d90-bb16-e12efeca0d55",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
@@ -1041,7 +1041,7 @@
                     },
                     {
                         "name": "SYSTEM: State",
-                        "source_uuid": "5cbb1c56-f1fc-5b49-b2cd-772cb31bacbd",
+                        "source_uuid": "8a3cb02c-0728-5b22-ae52-73b40c1a2efd",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
@@ -1068,7 +1068,7 @@
                     },
                     {
                         "name": "SYSTEM: Now Playing",
-                        "source_uuid": "de4c4f69-d3ff-531c-a9c9-a2e0a8a9d665",
+                        "source_uuid": "32525f4b-ea95-55d1-a4f8-d4fa07ae0dbc",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
@@ -1095,7 +1095,7 @@
                     },
                     {
                         "name": "SYSTEM: Chat",
-                        "source_uuid": "a069b041-9d45-5cea-86a2-ea4623403226",
+                        "source_uuid": "0f1cc26f-7b62-502f-b344-7a39e7c315da",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
@@ -1122,7 +1122,7 @@
                     },
                     {
                         "name": "SYSTEM: Alerts",
-                        "source_uuid": "60e0a2ac-b1ea-56d1-82b7-b7c98f7a3b5c",
+                        "source_uuid": "aa311bf0-a168-50a4-90fe-ca403f83b69c",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
@@ -1149,7 +1149,7 @@
                     },
                     {
                         "name": "SYSTEM: Media Request",
-                        "source_uuid": "a5585e0f-d4ab-5caa-a2c7-c4d7681c565e",
+                        "source_uuid": "94709412-af08-5d52-acb7-e791e213bf6f",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
@@ -1176,7 +1176,7 @@
                     },
                     {
                         "name": "SYSTEM: Goal",
-                        "source_uuid": "c4f59c90-efc0-570e-9bee-3728a3d88938",
+                        "source_uuid": "328def53-cd87-52c6-8ead-74b9eeb94a60",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
@@ -1203,17 +1203,17 @@
                     },
                     {
                         "name": "SYSTEM: TTS",
-                        "source_uuid": "d5a6fdde-bf12-56bf-bfb2-be58ce9f71a2",
+                        "source_uuid": "f68c2df1-2f30-5ce4-b0fc-3bd53b6cd6c9",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
                         "pos": {
                             "x": 640.0,
-                            "y": 760.0
+                            "y": 732.0
                         },
                         "pos_rel": {
                             "x": -0.5925925925925926,
-                            "y": 0.4074074074074074
+                            "y": 0.35555555555555557
                         },
                         "scale": {
                             "x": 1.0,
@@ -1252,7 +1252,7 @@
                 "items": [
                     {
                         "name": "SYSTEM: State",
-                        "source_uuid": "5cbb1c56-f1fc-5b49-b2cd-772cb31bacbd",
+                        "source_uuid": "8a3cb02c-0728-5b22-ae52-73b40c1a2efd",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
@@ -1279,7 +1279,7 @@
                     },
                     {
                         "name": "SYSTEM: Alerts",
-                        "source_uuid": "60e0a2ac-b1ea-56d1-82b7-b7c98f7a3b5c",
+                        "source_uuid": "aa311bf0-a168-50a4-90fe-ca403f83b69c",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
@@ -1306,17 +1306,17 @@
                     },
                     {
                         "name": "SYSTEM: TTS",
-                        "source_uuid": "d5a6fdde-bf12-56bf-bfb2-be58ce9f71a2",
+                        "source_uuid": "f68c2df1-2f30-5ce4-b0fc-3bd53b6cd6c9",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
                         "pos": {
                             "x": 640.0,
-                            "y": 760.0
+                            "y": 732.0
                         },
                         "pos_rel": {
                             "x": -0.5925925925925926,
-                            "y": 0.4074074074074074
+                            "y": 0.35555555555555557
                         },
                         "scale": {
                             "x": 1.0,
@@ -1355,7 +1355,7 @@
                 "items": [
                     {
                         "name": "SYSTEM: Background",
-                        "source_uuid": "d01d82e0-8322-51ed-a515-899c601b085a",
+                        "source_uuid": "c2fcb4c6-2abb-5d90-bb16-e12efeca0d55",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
@@ -1382,7 +1382,7 @@
                     },
                     {
                         "name": "SYSTEM: State",
-                        "source_uuid": "5cbb1c56-f1fc-5b49-b2cd-772cb31bacbd",
+                        "source_uuid": "8a3cb02c-0728-5b22-ae52-73b40c1a2efd",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
@@ -1409,7 +1409,7 @@
                     },
                     {
                         "name": "SYSTEM: Now Playing (Center)",
-                        "source_uuid": "79d08f82-78d4-5ac2-bae2-1f6a590d5153",
+                        "source_uuid": "febdc786-b032-51f4-9523-ffbc56e2dccb",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
@@ -1436,7 +1436,7 @@
                     },
                     {
                         "name": "SYSTEM: Chat",
-                        "source_uuid": "a069b041-9d45-5cea-86a2-ea4623403226",
+                        "source_uuid": "0f1cc26f-7b62-502f-b344-7a39e7c315da",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
@@ -1463,7 +1463,7 @@
                     },
                     {
                         "name": "SYSTEM: Alerts",
-                        "source_uuid": "60e0a2ac-b1ea-56d1-82b7-b7c98f7a3b5c",
+                        "source_uuid": "aa311bf0-a168-50a4-90fe-ca403f83b69c",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
@@ -1490,7 +1490,7 @@
                     },
                     {
                         "name": "SYSTEM: Media Request",
-                        "source_uuid": "a5585e0f-d4ab-5caa-a2c7-c4d7681c565e",
+                        "source_uuid": "94709412-af08-5d52-acb7-e791e213bf6f",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
@@ -1517,7 +1517,7 @@
                     },
                     {
                         "name": "SYSTEM: Goal",
-                        "source_uuid": "c4f59c90-efc0-570e-9bee-3728a3d88938",
+                        "source_uuid": "328def53-cd87-52c6-8ead-74b9eeb94a60",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
@@ -1544,17 +1544,17 @@
                     },
                     {
                         "name": "SYSTEM: TTS",
-                        "source_uuid": "d5a6fdde-bf12-56bf-bfb2-be58ce9f71a2",
+                        "source_uuid": "f68c2df1-2f30-5ce4-b0fc-3bd53b6cd6c9",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
                         "pos": {
                             "x": 640.0,
-                            "y": 760.0
+                            "y": 732.0
                         },
                         "pos_rel": {
                             "x": -0.5925925925925926,
-                            "y": 0.4074074074074074
+                            "y": 0.35555555555555557
                         },
                         "scale": {
                             "x": 1.0,
@@ -1593,7 +1593,7 @@
                 "items": [
                     {
                         "name": "SYSTEM: Background",
-                        "source_uuid": "d01d82e0-8322-51ed-a515-899c601b085a",
+                        "source_uuid": "c2fcb4c6-2abb-5d90-bb16-e12efeca0d55",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
@@ -1620,7 +1620,7 @@
                     },
                     {
                         "name": "SYSTEM: State",
-                        "source_uuid": "5cbb1c56-f1fc-5b49-b2cd-772cb31bacbd",
+                        "source_uuid": "8a3cb02c-0728-5b22-ae52-73b40c1a2efd",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,
@@ -1647,7 +1647,7 @@
                     },
                     {
                         "name": "SYSTEM: Ending Card",
-                        "source_uuid": "326fa692-c710-523e-bdf1-fada6f1d9c81",
+                        "source_uuid": "f808db10-4629-567d-8a71-81f7797c86a7",
                         "visible": true,
                         "locked": true,
                         "rot": 0.0,

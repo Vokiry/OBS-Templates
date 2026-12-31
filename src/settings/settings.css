@@ -197,6 +197,10 @@ body {
   position: relative;
 }
 
+.form-input-wrap .form-input {
+  padding-right: 54px;
+}
+
 .form-input {
   width: 100%;
   background: var(--vk-surface-oled);
@@ -411,7 +415,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border: 1px dashed var(--color-border);
+  border: 1px solid var(--vk-seam, var(--color-border));
   padding: 10px 14px;
   background: var(--color-surface-inset);
   margin-top: 4px;
@@ -516,7 +520,7 @@ body {
 }
 
 .test-status-line.is-error {
-  color: var(--color-danger);
+  color: var(--vk-danger, var(--color-danger));
 }
 
 /* VIP Voice assignments */
@@ -659,7 +663,7 @@ body {
   color: var(--color-muted);
   text-transform: uppercase;
   padding-bottom: 6px;
-  border-bottom: 1px dashed var(--color-border-faint);
+  border-bottom: 1px solid var(--vk-seam, var(--color-border-faint));
   margin-bottom: -4px;
 }
 

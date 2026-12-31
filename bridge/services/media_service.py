@@ -212,7 +212,7 @@ class LinuxMprisTracker(BaseMediaTracker):
                 proc.terminate()
                 try:
                     await asyncio.wait_for(proc.wait(), timeout=2.0)
-                except asyncio.TimeoutError:
+                except TimeoutError:
                     proc.kill()
                     await asyncio.wait_for(proc.wait(), timeout=1.0)
             except Exception:
@@ -378,7 +378,7 @@ class LinuxMprisTracker(BaseMediaTracker):
                     pass
                 try:
                     await asyncio.wait_for(proc.wait(), timeout=2.0)
-                except (asyncio.TimeoutError, Exception):
+                except (TimeoutError, Exception):
                     try:
                         proc.kill()
                         await proc.wait()
@@ -467,7 +467,7 @@ class LinuxMprisTracker(BaseMediaTracker):
             p = await asyncio.create_subprocess_exec(*cmd, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
             try:
                 await asyncio.wait_for(p.wait(), timeout=2.5)
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 p.kill()
                 await p.wait()
                 return False
@@ -839,7 +839,7 @@ class MediaService:
     @property
     def lyrics_service(self) -> LyricsService:
         if self._lyrics_service is None:
-            self._lyrics_service = LyricsService()
+            self._lyrics_service = LyricsService(network_service=self.network_service)
         return self._lyrics_service
 
     @lyrics_service.setter

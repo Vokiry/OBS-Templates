@@ -1,6 +1,6 @@
-# Optional local offline CPU TTS runtime (Apache-2.0, zero PyTorch, Python 3.10-3.14)
+# Optional local offline CPU TTS runtime (Apache-2.0, zero PyTorch, Python 3.11-3.14)
 # Note: pinned to <2 because sherpa-onnx 2.0+ dropped built-in espeak-ng phonemizer
 # required by official Russian Piper VITS models (ru_dmitri, ru_irina, ru_denis, ru_ruslan).
 # Install only when using local Sherpa-ONNX speech synthesis:
-#   bridge/.venv/bin/pip install --only-binary=:all: -r bridge/requirements-local-tts.txt
+#   bridge/.venv/bin/python -m pip install --only-binary=:all: -r bridge/requirements-local-tts.txt
 sherpa-onnx>=1.10,<2

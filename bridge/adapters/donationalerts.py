@@ -535,7 +535,7 @@ async def run(config: dict, broadcast) -> None:
                     wakeup_event.clear()
                     try:
                         await asyncio.wait_for(wakeup_event.wait(), timeout=15.0)
-                    except asyncio.TimeoutError:
+                    except TimeoutError:
                         pass
                     continue
 

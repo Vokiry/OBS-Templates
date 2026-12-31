@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import sys
+import tomllib
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import pytest
-import tomllib
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 

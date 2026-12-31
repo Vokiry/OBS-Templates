@@ -467,7 +467,7 @@ class TlsSplitProxy:
             if do_split:
                 try:
                     first_chunk = await asyncio.wait_for(client_reader.read(16384), timeout=10.0)
-                except asyncio.TimeoutError:
+                except TimeoutError:
                     return
                 if not first_chunk:
                     return
@@ -487,7 +487,7 @@ class TlsSplitProxy:
                 self._pipe(up_reader, client_writer),
                 return_exceptions=True,
             )
-        except (asyncio.IncompleteReadError, asyncio.TimeoutError, ConnectionError, OSError):
+        except (TimeoutError, asyncio.IncompleteReadError, ConnectionError, OSError):
             pass
         except asyncio.CancelledError:
             raise
@@ -606,7 +606,7 @@ class TlsSplitProxy:
                 await writer.drain()
         except asyncio.CancelledError:
             raise
-        except (ConnectionError, OSError, asyncio.TimeoutError):
+        except (TimeoutError, ConnectionError, OSError):
             pass
         finally:
             try:
@@ -700,7 +700,7 @@ async def _probe_youtube_url(
                 elapsed_ms = int((time.monotonic() - started) * 1000)
                 ok = 200 <= resp.status < 400
                 return ok, resp.status, elapsed_ms, f"HTTP {resp.status}"
-    except asyncio.TimeoutError:
+    except TimeoutError:
         elapsed_ms = int((time.monotonic() - started) * 1000)
         return False, None, elapsed_ms, "timeout (возможна DPI-блокировка)"
     except Exception as exc:

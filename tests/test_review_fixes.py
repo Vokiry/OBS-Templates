@@ -5,10 +5,10 @@ from __future__ import annotations
 import io
 import json
 import zipfile
+from tomllib import loads as toml_loads
 
 import pytest
 from aiohttp import FormData
-from tomllib import loads as toml_loads
 
 from adapters.donationalerts import consume_oauth_state, create_oauth_state
 from adapters.twitch_chat import parse_irc_message, unescape_ircv3_tag

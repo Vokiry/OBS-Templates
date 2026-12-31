@@ -112,7 +112,7 @@ class AdapterManager:
             except asyncio.CancelledError:
                 if not old_task.done():
                     raise
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 log.warning("adapter %r did not stop within 4s; refusing duplicate launch", name)
                 self.tasks[name] = old_task
                 return
@@ -149,7 +149,7 @@ class AdapterManager:
                         asyncio.gather(*tasks, return_exceptions=True),
                         timeout=4.0,
                     )
-                except (asyncio.TimeoutError, Exception):
+                except (TimeoutError, Exception):
                     pass
             self.tasks.clear()
             self._runtime.clear()

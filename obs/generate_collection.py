@@ -1,4 +1,6 @@
+import argparse
 import json
+import sys
 import uuid
 from pathlib import Path
 
@@ -19,8 +21,9 @@ def make_browser_source(
     shutdown: bool = False,
     restart_when_active: bool | None = None,
     audio_monitor: bool = False,
+    base_url: str = BASE_URL,
 ) -> dict:
-    url = f"{BASE_URL}/src/overlays/{path}"
+    url = f"{base_url.rstrip('/')}/src/overlays/{path}"
     if query:
         url += f"?{query}"
     # Keep restart_when_active=True by default: on Linux software CEF OSR, obs-browser
@@ -31,7 +34,7 @@ def make_browser_source(
     return {
         "prev_ver": 537001985,
         "name": name,
-        "uuid": make_uuid(f"source:{name}:{path}:{query}"),
+        "uuid": make_uuid(f"source:{name}"),
         "id": "browser_source",
         "versioned_id": "browser_source",
         "settings": {
@@ -59,7 +62,7 @@ def make_browser_source(
         },
         "deinterlace_mode": 0,
         "deinterlace_field_order": 0,
-        "monitoring_type": 1 if audio_monitor else 0,  # 1 = Monitor and Output (audio overlays only)
+        "monitoring_type": 2 if audio_monitor else 0,  # 2 = OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT
         "private_settings": {},
     }
 
@@ -133,10 +136,13 @@ def make_scene(name: str, scene_sources: list) -> dict:
     }
 
 
-def build_collection() -> dict:
+def build_collection(base_url: str = BASE_URL) -> dict:
+    def _src(*args, **kwargs):
+        return make_browser_source(*args, base_url=base_url, **kwargs)
+
     # 1. Define atomic browser sources with compact bounding-box sizes, optimal FPS, and shutdown policies
-    bg = make_browser_source("SYSTEM: Background", "background.html", width=1920, height=1080, fps=15, shutdown=True)
-    alerts = make_browser_source(
+    bg = _src("SYSTEM: Background", "background.html", width=1920, height=1080, fps=15, shutdown=True)
+    alerts = _src(
         "SYSTEM: Alerts",
         "alerts.html",
         "pos=top-center&fit=1",
@@ -148,11 +154,11 @@ def build_collection() -> dict:
     )
 
     # Single unified state indicator (stateless badge; server caches last_status)
-    state_ind = make_browser_source(
+    state_ind = _src(
         "SYSTEM: State", "scene-indicator.html", "state=main&fit=1", width=340, height=52, fps=15, shutdown=True
     )
 
-    chat_half = make_browser_source(
+    chat_half = _src(
         "SYSTEM: Chat (Starting Soon)",
         "chat.html",
         "layout=half&fit=1",
@@ -161,7 +167,7 @@ def build_collection() -> dict:
         fps=30,
         shutdown=True,
     )
-    chat_main = make_browser_source(
+    chat_main = _src(
         "SYSTEM: Chat (Main Sidebar)",
         "chat.html",
         "pos=main-right&fit=1",
@@ -170,7 +176,7 @@ def build_collection() -> dict:
         fps=30,
         shutdown=False,
     )
-    chat_standard = make_browser_source(
+    chat_standard = _src(
         "SYSTEM: Chat",
         "chat.html",
         "pos=bottom-right&fit=1",
@@ -180,7 +186,7 @@ def build_collection() -> dict:
         shutdown=True,
     )
 
-    countdown = make_browser_source(
+    countdown = _src(
         "SYSTEM: Countdown",
         "countdown.html",
         "minutes=10&pos=center&fit=1",
@@ -189,7 +195,7 @@ def build_collection() -> dict:
         fps=15,
         shutdown=True,
     )
-    ending_card = make_browser_source(
+    ending_card = _src(
         "SYSTEM: Ending Card",
         "ending-card.html",
         "pos=center&fit=1",
@@ -198,7 +204,7 @@ def build_collection() -> dict:
         fps=15,
         shutdown=True,
     )
-    media_request = make_browser_source(
+    media_request = _src(
         "SYSTEM: Media Request",
         "media-request.html",
         "pos=bottom-left&fit=1",
@@ -208,7 +214,7 @@ def build_collection() -> dict:
         shutdown=False,
         audio_monitor=True,
     )
-    goal = make_browser_source(
+    goal = _src(
         "SYSTEM: Goal",
         "goal.html",
         "pos=bottom-center&fit=1",
@@ -217,7 +223,7 @@ def build_collection() -> dict:
         fps=20,
         shutdown=False,
     )
-    tts = make_browser_source(
+    tts = _src(
         "SYSTEM: TTS",
         "tts.html",
         "fit=1",
@@ -227,7 +233,7 @@ def build_collection() -> dict:
         shutdown=False,
         audio_monitor=True,
     )
-    now_playing = make_browser_source(
+    now_playing = _src(
         "SYSTEM: Now Playing",
         "now-playing.html",
         "variant=compact&fit=1",
@@ -236,7 +242,7 @@ def build_collection() -> dict:
         fps=30,
         shutdown=False,
     )
-    now_playing_starting = make_browser_source(
+    now_playing_starting = _src(
         "SYSTEM: Now Playing (Starting Soon)",
         "now-playing.html",
         "variant=starting-soon&fit=1",
@@ -245,7 +251,7 @@ def build_collection() -> dict:
         fps=30,
         shutdown=True,
     )
-    now_playing_brb = make_browser_source(
+    now_playing_brb = _src(
         "SYSTEM: Now Playing (Center)",
         "now-playing.html",
         "variant=full&fit=1",
@@ -284,7 +290,7 @@ def build_collection() -> dict:
             (alerts, (700, 32)),
             (media_request, (48, 628)),
             (goal, (740, 924)),
-            (tts, (640, 760)),
+            (tts, (640, 732)),
         ],
     )
     scene_main = make_scene(
@@ -297,7 +303,7 @@ def build_collection() -> dict:
             (alerts, (700, 32)),
             (media_request, (32, 628)),
             (goal, (740, 924)),
-            (tts, (640, 760)),
+            (tts, (640, 732)),
         ],
     )
     scene_chatting = make_scene(
@@ -310,7 +316,7 @@ def build_collection() -> dict:
             (alerts, (700, 32)),
             (media_request, (48, 628)),
             (goal, (740, 924)),
-            (tts, (640, 760)),
+            (tts, (640, 732)),
         ],
     )
     scene_focus = make_scene(
@@ -318,7 +324,7 @@ def build_collection() -> dict:
         [
             (state_ind, (48, 44)),
             (alerts, (700, 32)),
-            (tts, (640, 760)),
+            (tts, (640, 732)),
         ],
     )
     scene_break = make_scene(
@@ -331,7 +337,7 @@ def build_collection() -> dict:
             (alerts, (700, 32)),
             (media_request, (48, 628)),
             (goal, (740, 924)),
-            (tts, (640, 760)),
+            (tts, (640, 732)),
         ],
     )
     scene_ending = make_scene(
@@ -363,11 +369,52 @@ def build_collection() -> dict:
     }
 
 
-if __name__ == "__main__":
-    collection = build_collection()
-    out_path = Path(__file__).parent / "SYSTEM_Scene_Collection.json"
-    with open(out_path, "w", encoding="utf-8") as f:
-        json.dump(collection, f, indent=4, ensure_ascii=False)
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Generate OBS SYSTEM scene collection JSON")
+    parser.add_argument("--base-url", default=None, help=f"Base server URL (default: {BASE_URL})")
+    parser.add_argument("--port", type=int, default=None, help="Shortcut to set http://localhost:<port>")
+    parser.add_argument(
+        "--out",
+        type=Path,
+        default=Path(__file__).parent / "SYSTEM_Scene_Collection.json",
+        help="Output JSON path",
+    )
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="Verify that --out matches generated collection JSON without modifying it",
+    )
+    args = parser.parse_args()
+
+    if args.base_url:
+        base_url = args.base_url
+    elif args.port is not None:
+        base_url = f"http://localhost:{args.port}"
+    else:
+        base_url = BASE_URL
+
+    collection = build_collection(base_url=base_url)
+    expected = json.dumps(collection, indent=4, ensure_ascii=False) + "\n"
+    out_path = args.out
+
+    if args.check:
+        if not out_path.exists():
+            print(f"[FAIL] {out_path} does not exist", file=sys.stderr)
+            return 1
+        actual = out_path.read_text(encoding="utf-8")
+        if actual != expected:
+            print(f"[FAIL] {out_path} differs from build_collection() output", file=sys.stderr)
+            return 1
+        print(f"[OK] {out_path} matches build_collection()")
+        return 0
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(expected, encoding="utf-8")
     print(
         f"Generated {out_path} with {len(collection['scene_order'])} scenes and {len(collection['sources'])} sources."
     )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

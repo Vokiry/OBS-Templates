@@ -209,7 +209,7 @@ def register_tts_routes(
                     tail = "\n".join(output.splitlines()[-8:])
                     log.warning("local TTS runtime pip install failed (rc=%s): %s", proc.returncode, tail)
                     return web.json_response({"error": f"pip install failed: {tail}"}, status=500)
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 if proc is not None and proc.returncode is None:
                     proc.kill()
                     await proc.wait()

@@ -8,9 +8,9 @@ import secrets
 import signal
 import sys
 from pathlib import Path
+from tomllib import load as toml_load
 
 from aiohttp import web
-from tomllib import load as toml_load
 
 # Ensure bridge directory and project root are on sys.path for direct script execution
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -157,7 +157,7 @@ async def main() -> None:
                     asyncio.gather(*broadcaster._background_tasks, return_exceptions=True),
                     timeout=1.5,
                 )
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 pass
         for ws in list(broadcaster.clients):
             try:

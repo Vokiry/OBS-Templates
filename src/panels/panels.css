@@ -136,6 +136,8 @@ body {
   top: 24px;
   flex-shrink: 0;
   width: 320px;
+  max-height: calc(100vh - 120px);
+  overflow-y: auto;
 }
 
 .preview__header {

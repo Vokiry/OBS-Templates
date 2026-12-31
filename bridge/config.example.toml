@@ -65,6 +65,7 @@ local_threads = 2
 custom_http_url = ""
 custom_http_model = "tts-1"
 custom_http_voice = "default"
+custom_http_api_key = ""
 # Основной голос Yandex / фоллбек:
 # Доступные: "shitova.us" (Алиса), "jane", "oksana", "alyss", "omazh",
 #            "ermil", "zahar", "kolya", "kostya", "valtz", "sasha",

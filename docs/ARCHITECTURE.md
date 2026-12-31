@@ -48,9 +48,9 @@ obs-templates/
 ### Маршруты HTTP:
 - **`/`** — автоматический редирект на пульт управления (`/dock`).
 - **`/dock`** — веб-интерфейс панели управления для Custom Browser Docks в OBS.
-- **`/settings`** — графическая веб-панель настроек (доступна при запуске с флагом `--settings`).
-- **`/preview`** — витрина предпросмотра всех компактных (`?fit=1`) оверлеев и переключения тем (доступна с `--settings`).
-- **`/panels`** — генератор Twitch-панелей в стилистике Swiss Obsidian (доступен с флагом `--settings`).
+- **`/settings`** — графическая веб-панель настроек (доступна **только** при запуске с флагом `--settings`; в Stream Mode возвращает `404`).
+- **`/preview`** — витрина предпросмотра всех компактных (`?fit=1`) оверлеев и переключения тем (доступна **только** с `--settings`).
+- **`/panels`** — генератор Twitch-панелей в стилистике Swiss Obsidian (доступен **только** с флагом `--settings`; статика `/src/settings/*`, `/src/panels/*`, `/src/preview/*` также жёстко закрыта в Stream Mode).
 - **`/src/...`** — раздача оверлеев, стилей, компонентов, локальных шрифтов, переходов и звуков.
 - **`/events`** — WebSocket-шина (`ws://127.0.0.1:8787/events`). Поддерживает фильтрацию по топикам (`?topics=theme_update,goal_update,...`; без параметра клиент получает все события) и кэширование состояний (статус сцены, тема, DND, активный опрос, прогноз, смайлы, бейджи, цель, текущий трек, лирика) для мгновенной доставки новым оверлеям.
 - **`GET /health`** — JSON-статус работы сервера, количества подключённых оверлеев, активных адаптеров, темы, DND и режима настроек.
@@ -62,6 +62,8 @@ obs-templates/
 - **`GET /api/media/status` / `GET /api/media/cover` / `POST /api/media/control` / `POST /api/media/skip`** — статус и управление локальным плеером (MPRIS / SMTC) и очередью заказов DonateX.
 - **`POST /api/donations/skip`** — моментальный скип доната в DonateX, DonationAlerts и гашение алерта на экране.
 - **`POST /api/tts/stop`** — немедленная остановка очереди и воспроизведения чат-TTS.
+- **`POST /api/tts/test`** *(Config Mode)* — синхронная проверка синтеза речи выбранного провайдера/голоса с немедленным ответом `{ok, provider, voice}`.
+- **`POST /api/transitions/regenerate`** *(Config Mode)* — перегенерация grayscale-масок `src/transitions/*.mp4` через `ffmpeg`.
 - **`GET /api/tts/providers`** *(Config Mode)* — список зарегистрированных провайдеров TTS (включая плагины из `bridge/tts_plugins/`), статус рантайма `sherpa-onnx` и каталог моделей.
 - **`POST /api/tts/models/install` / `DELETE /api/tts/models/{voice_id}`** *(Config Mode)* — безопасная установка (с защитой от TarSlip) и удаление локальных ONNX-моделей в `bridge/models/tts/`.
 - **`POST /api/tts/runtime/install`** *(Config Mode)* — опциональная установка `bridge/requirements-local-tts.txt` (`sherpa-onnx`, бинарными колёсами).
@@ -91,6 +93,7 @@ obs-templates/
 - На loopback (`127.0.0.1`, `localhost`, `::1`) браузерные клиенты используют строгую same-origin проверку scheme/host/port. Клиенты WebSocket без Origin получают только события и не могут отправлять команды управления.
 - При не-loopback bind для изменяющих API, чтения конфигурации/backup и команд WebSocket обязателен session API key из журнала запуска. Для браузерного UI его можно передать один раз как `?key=...`; ключ сохраняется только в `sessionStorage` текущей вкладки. Для API-клиентов используется `Authorization: Bearer <key>`.
 - Заголовки `Origin`, `Referer` и `Host` проверяются независимо, что предотвращает CSRF и DNS-rebinding bypass.
+- Требуется **Python 3.11+**. MCP-сервер `tools/obs_mcp_server.py` ограничивает сохранение скриншотов директорией `OBS_MCP_SAVE_DIR` (по умолчанию `<tempdir>/obs-mcp-screenshots`) и разрешает только read-only `obs_call_request`, если не задан `OBS_MCP_ALLOW_RAW_REQUESTS=1`. Неиспользуемые старые оверлеи перенесены в `archive/`.
 
 ---
 

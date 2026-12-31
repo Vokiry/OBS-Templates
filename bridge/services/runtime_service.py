@@ -29,9 +29,8 @@ async def apply_runtime_config(
     config_lock: asyncio.Lock | None = None,
 ) -> None:
     """Commit validated configuration to live runtime services and broadcast overlay updates."""
-    lock_to_use = config_lock if config_lock is not None and not config_lock.locked() else None
-    if lock_to_use is not None:
-        async with lock_to_use:
+    if config_lock is not None:
+        async with config_lock:
             await _apply_runtime_config_locked(
                 config=config,
                 new_config=new_config,
