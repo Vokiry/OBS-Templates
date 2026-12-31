@@ -1,9 +1,9 @@
 body {
   background: var(--color-base);
   color: var(--color-text);
-  font-family: var(--font-interface);
-  font-size: var(--text-xs);
-  padding: 8px 10px;
+  font-family: var(--vk-font-sans);
+  font-size: 12px;
+  padding: 12px;
   user-select: none;
   overflow-y: auto;
   box-sizing: border-box;
@@ -12,7 +12,7 @@ body {
 .dock {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   max-width: 440px;
   margin: 0 auto;
 }
@@ -21,14 +21,13 @@ body {
   grid-template-columns: 1fr;
 }
 
-/* Header with 2-line mini status (inside .vk-frame > .vk-matrix) */
+/* Header */
 .dock__header {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 6px 8px;
-  letter-spacing: var(--letter-spacing-mono);
+  gap: 8px;
+  padding: 12px;
 }
 
 .dock__header-top {
@@ -36,13 +35,19 @@ body {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 3px 6px;
+  gap: 8px;
+}
+
+.dock__header-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .dock__brand {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   white-space: nowrap;
 }
 
@@ -52,26 +57,40 @@ body {
 }
 
 .dock__title {
-  font-family: var(--font-display);
-  font-size: 11px;
-  font-weight: var(--text-weight-bold);
+  font-family: var(--vk-font-display);
+  font-size: 13px;
+  font-weight: 600;
   color: var(--color-text);
-  letter-spacing: var(--vk-track-display);
+  letter-spacing: -0.02em;
 }
 
 .dock__ovl {
-  font-size: 10px;
-  color: var(--color-muted);
+  font-family: var(--vk-font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--vk-text-dim);
+}
+
+.dock__config-link {
+  font-family: var(--vk-font-sans);
+  font-size: 12px;
+  color: var(--vk-text-muted);
+  text-decoration: none;
+  transition: color var(--vk-dur-fast) var(--vk-ease);
+}
+
+.dock__config-link:hover {
+  color: var(--color-accent);
 }
 
 .dock__status-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 6px;
-  font-size: 10px;
-  font-weight: var(--text-weight-semibold);
-  letter-spacing: var(--letter-spacing-mono);
+  gap: 4px 10px;
+  font-family: var(--vk-font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 .dock__tag {
@@ -79,199 +98,176 @@ body {
   align-items: center;
   gap: 4px;
   color: var(--vk-text-dim);
-  font-weight: var(--text-weight-semibold);
-  transition: color var(--anim-fast) var(--anim-ease);
+  transition: color var(--vk-dur-fast) var(--vk-ease);
 }
 
-.dock__tag.is-ok {
-  color: var(--vk-success);
-}
-
-.dock__tag.is-warn {
-  color: var(--vk-warning);
-}
-
-.dock__tag.is-error {
-  color: var(--vk-danger);
-}
-
-.dock__tag.is-off {
-  color: var(--vk-text-dim);
-}
+.dock__tag.is-ok { color: var(--vk-success); }
+.dock__tag.is-warn { color: var(--vk-warning); }
+.dock__tag.is-error { color: var(--vk-danger); }
+.dock__tag.is-off { color: var(--vk-text-dim); }
 
 .dock__stream-stats {
   margin-left: auto;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  font-size: 10px;
-  font-family: var(--font-interface);
-  font-weight: var(--text-weight-semibold);
-  letter-spacing: var(--letter-spacing-mono);
+  gap: 6px;
+  font-family: var(--vk-font-mono);
+  font-size: 12px;
   color: var(--vk-text-dim);
-  transition: color var(--anim-fast) var(--anim-ease);
+  transition: color var(--vk-dur-fast) var(--vk-ease);
 }
 
 .dock__stream-stats.is-live {
   color: var(--vk-danger);
 }
 
-/* Compact Sections (shared 1px seams inside .vk-matrix) */
+/* Sections */
 .dock__section {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  background: var(--vk-grad-cell);
+  gap: 8px;
+  background: var(--vk-surface-panel);
   box-shadow: inset 0 1px 0 var(--vk-specular-top);
-  padding: 5px 8px;
-  transition: background var(--anim-fast) var(--anim-ease);
-}
-
-.dock__section:hover {
-  background: var(--vk-grad-cell-hover);
+  padding: 12px;
 }
 
 .dock__section-label {
-  font-size: 9px;
-  font-weight: var(--text-weight-semibold);
-  letter-spacing: var(--letter-spacing-mono);
-  color: var(--label-color);
-  text-transform: lowercase;
-}
-
-.dock__section-label::before {
-  content: "[ ";
-  color: var(--color-muted);
-  opacity: 0.7;
-}
-
-.dock__section-label::after {
-  content: " ]";
-  color: var(--color-muted);
-  opacity: 0.7;
+  font-family: var(--vk-font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--vk-text-muted);
 }
 
 /* Grids */
 .dock__grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 3px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
 }
 
 .dock__grid--3 {
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .dock__grid--4 {
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
-/* Strict TUI Buttons */
+/* Readable 32px Buttons */
 .dock__btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 22px;
-  padding: 0 4px;
-  font-family: var(--font-interface);
-  font-size: 10px;
-  font-weight: var(--text-weight-medium);
-  letter-spacing: var(--letter-spacing-mono);
-  text-transform: uppercase;
-  color: var(--color-text);
-  background: var(--color-surface-raised);
-  border: var(--border-width) solid var(--color-border-faint);
+  min-height: 32px;
+  padding: 4px 8px;
+  font-family: var(--vk-font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--vk-text-primary);
+  background: var(--vk-surface-control);
+  border: 1px solid var(--vk-seam);
+  border-radius: 0;
   cursor: pointer;
   white-space: nowrap;
   transition:
-    background var(--anim-fast) var(--anim-ease),
-    border-color var(--anim-fast) var(--anim-ease),
-    color var(--anim-fast) var(--anim-ease);
+    background-color var(--vk-dur-fast) var(--vk-ease),
+    border-color var(--vk-dur-fast) var(--vk-ease),
+    color var(--vk-dur-fast) var(--vk-ease);
 }
 
 .dock__btn:hover {
-  background: var(--color-accent-tint);
-  border-color: var(--color-accent);
-  color: var(--color-accent);
+  background: var(--vk-surface-control-hover);
+  border-color: var(--vk-accent-border);
+  color: var(--vk-accent);
 }
 
 .dock__btn:active {
-  background: rgba(var(--accent-rgb), 0.25);
+  background: var(--vk-accent-tint);
 }
 
 .dock__btn--active {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
-  background: var(--color-accent-subtle);
-  font-weight: var(--text-weight-semibold);
+  border-color: var(--vk-accent);
+  color: var(--vk-accent);
+  background: var(--vk-accent-subtle);
+  font-weight: 600;
+}
+
+.dock__btn--danger {
+  color: var(--vk-danger);
+  border-color: rgba(var(--vk-danger-rgb), 0.32);
+  background: transparent;
+}
+
+.dock__btn--danger:hover {
+  background: var(--vk-danger-tint);
+  border-color: var(--vk-danger);
+  color: var(--vk-danger);
+}
+
+.dock__btn:focus-visible {
+  outline: 2px solid var(--vk-accent);
+  outline-offset: -2px;
 }
 
 .dock__toast {
-  min-height: 12px;
-  font-size: 9px;
-  letter-spacing: var(--letter-spacing-mono);
-  color: var(--color-accent);
+  min-height: 16px;
+  font-size: 12px;
+  color: var(--vk-accent);
   text-align: center;
-  transition: opacity var(--anim-fast) var(--anim-ease);
+  transition: opacity var(--vk-dur-fast) var(--vk-ease);
 }
 
-/* Minimalist Dev Link Strip */
+/* Collapsible Test Events */
 .dock__dev {
-  margin-top: 1px;
-  padding-top: 3px;
-  border-top: 1px solid var(--color-border-faint);
+  border: 1px solid var(--vk-seam);
+  background: var(--vk-surface-panel);
+}
+
+.dock__dev-summary {
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--vk-text-muted);
+  cursor: pointer;
+  list-style: none;
+  transition: color var(--vk-dur-fast) var(--vk-ease);
+}
+
+.dock__dev-summary::-webkit-details-marker {
+  display: none;
+}
+
+.dock__dev-summary:hover {
+  color: var(--vk-text-primary);
+}
+
+.dock__dev[open] .dock__dev-summary {
+  border-bottom: 1px solid var(--vk-seam);
+  color: var(--vk-text-primary);
+}
+
+.dock__dev-grid {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 3px 8px;
-  font-family: var(--font-interface);
-  font-size: 10px;
-  letter-spacing: var(--letter-spacing-mono);
-}
-
-.dock__dev-prompt {
-  color: var(--color-muted);
-  opacity: 0.5;
-  font-size: 9px;
-  user-select: none;
+  gap: 4px;
+  padding: 8px 12px 12px;
 }
 
 .dock__dev-btn {
-  background: transparent;
-  border: none;
-  padding: 0;
-  margin: 0;
-  font-family: inherit;
-  font-size: inherit;
-  letter-spacing: inherit;
-  color: var(--color-muted);
+  min-height: 28px;
+  padding: 4px 8px;
+  background: var(--vk-surface-oled);
+  border: 1px solid var(--vk-seam-strong);
+  color: var(--vk-text-secondary);
+  font-family: var(--vk-font-sans);
+  font-size: 12px;
   cursor: pointer;
-  transition: color var(--anim-fast) var(--anim-ease);
-}
-
-.dock__dev-btn u {
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  text-decoration-color: var(--color-border);
+  transition:
+    border-color var(--vk-dur-fast) var(--vk-ease),
+    color var(--vk-dur-fast) var(--vk-ease);
 }
 
 .dock__dev-btn:hover {
-  color: var(--color-accent);
-}
-
-.dock__dev-btn:hover u {
-  text-decoration-color: var(--color-accent);
-}
-
-.dock__config-link {
-  font-family: var(--font-interface);
-  font-size: 10px;
-  letter-spacing: var(--letter-spacing-mono);
-  color: var(--color-muted);
-  text-decoration: none;
-  transition: color var(--anim-fast);
-}
-
-.dock__config-link:hover {
-  color: var(--color-accent);
+  border-color: var(--vk-accent);
+  color: var(--vk-accent);
 }

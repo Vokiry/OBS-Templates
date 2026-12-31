@@ -37,10 +37,10 @@
         if (successToast) showToast(successToast);
         return true;
       }
-      showToast(res.status === 401 ? 'AUTH ERR' : 'ERR');
+      showToast(res.status === 401 ? 'Нет доступа' : 'Ошибка');
       return false;
     } catch (err) {
-      showToast('OFFLINE');
+      showToast('Офлайн');
       return false;
     }
   }
@@ -52,7 +52,7 @@
       clearTimeout(toastTimer);
       toastTimer = null;
     }
-    el.textContent = `[ ${text} ]`;
+    el.textContent = text;
     toastTimer = setTimeout(() => {
       el.textContent = '';
       toastTimer = null;
@@ -79,31 +79,31 @@
   function setTimer(minutes) {
     isTimerPaused = false;
     const btn = document.getElementById('btn-timer-pause');
-    if (btn) btn.textContent = 'PAUSE';
-    sendNotify({ type: 'countdown_control', action: 'set', minutes: Number(minutes) });
+    if (btn) btn.textContent = 'Пауза';
+    sendNotify({ type: 'countdown_control', action: 'set', minutes: Number(minutes) }, `Таймер: ${minutes} мин`);
   }
 
   function adjustTimer(deltaSeconds) {
-    sendNotify({ type: 'countdown_control', action: 'adjust', deltaSeconds });
+    sendNotify({ type: 'countdown_control', action: 'adjust', deltaSeconds }, deltaSeconds > 0 ? '+1 мин' : '-1 мин');
   }
 
   async function toggleTimerPause() {
     const prevPaused = isTimerPaused;
     isTimerPaused = !isTimerPaused;
     const btn = document.getElementById('btn-timer-pause');
-    if (btn) btn.textContent = isTimerPaused ? 'RESUME' : 'PAUSE';
-    const ok = await sendNotify({ type: 'countdown_control', action: isTimerPaused ? 'pause' : 'resume' });
+    if (btn) btn.textContent = isTimerPaused ? 'Дальше' : 'Пауза';
+    const ok = await sendNotify({ type: 'countdown_control', action: isTimerPaused ? 'pause' : 'resume' }, isTimerPaused ? 'Таймер на паузе' : 'Таймер запущен');
     if (!ok) {
       isTimerPaused = prevPaused;
-      if (btn) btn.textContent = isTimerPaused ? 'RESUME' : 'PAUSE';
+      if (btn) btn.textContent = isTimerPaused ? 'Дальше' : 'Пауза';
     }
   }
 
   function resetTimer() {
     isTimerPaused = false;
     const btn = document.getElementById('btn-timer-pause');
-    if (btn) btn.textContent = 'PAUSE';
-    sendNotify({ type: 'countdown_control', action: 'reset' });
+    if (btn) btn.textContent = 'Пауза';
+    sendNotify({ type: 'countdown_control', action: 'reset' }, 'Таймер сброшен');
   }
 
   async function toggleMediaPause() {
@@ -119,16 +119,16 @@
       const data = res.ok ? await res.json().catch(() => ({})) : {};
       if (res.ok && data.ok !== false) {
         isMediaPaused = nextPaused;
-        if (btn) btn.textContent = isMediaPaused ? 'RESUME' : 'PAUSE';
-        showToast(isMediaPaused ? 'MEDIA PAUSED' : 'MEDIA RESUMED');
+        if (btn) btn.textContent = isMediaPaused ? 'Дальше' : 'Пауза';
+        showToast(isMediaPaused ? 'Медиа на паузе' : 'Воспроизведение');
       } else {
-        showToast(res.status === 401 ? 'AUTH ERR' : 'NO PLAYER');
+        showToast(res.status === 401 ? 'Нет доступа' : 'Плеер не найден');
       }
     } catch (e) {
-      const ok = await sendNotify({ type: 'media_control', action }, nextPaused ? 'MEDIA PAUSED' : 'MEDIA RESUMED');
+      const ok = await sendNotify({ type: 'media_control', action }, nextPaused ? 'Медиа на паузе' : 'Воспроизведение');
       if (ok) {
         isMediaPaused = nextPaused;
-        if (btn) btn.textContent = isMediaPaused ? 'RESUME' : 'PAUSE';
+        if (btn) btn.textContent = isMediaPaused ? 'Дальше' : 'Пауза';
       }
     }
   }
@@ -140,16 +140,16 @@
       const data = res.ok ? await res.json().catch(() => ({})) : {};
       if (res.ok && data.ok !== false) {
         isMediaPaused = false;
-        if (btn) btn.textContent = 'PAUSE';
-        showToast('TRACK SKIPPED');
+        if (btn) btn.textContent = 'Пауза';
+        showToast('Трек пропущен');
       } else {
-        showToast(res.status === 401 ? 'AUTH ERR' : 'NO TRACK');
+        showToast(res.status === 401 ? 'Нет доступа' : 'Нет трека');
       }
     } catch (e) {
-      const ok = await sendNotify({ type: 'media_control', action: 'skip' }, 'TRACK SKIPPED');
+      const ok = await sendNotify({ type: 'media_control', action: 'skip' }, 'Трек пропущен');
       if (ok) {
         isMediaPaused = false;
-        if (btn) btn.textContent = 'PAUSE';
+        if (btn) btn.textContent = 'Пауза';
       }
     }
   }
@@ -158,24 +158,24 @@
     try {
       const res = await SystemAPI.fetch(`${API_BASE}/api/donations/skip`, { method: 'POST' });
       const data = res.ok ? await res.json().catch(() => ({})) : {};
-      showToast(res.ok && data.ok !== false ? 'ALERT SKIPPED' : (res.status === 401 ? 'AUTH ERR' : 'ERR'));
+      showToast(res.ok && data.ok !== false ? 'Алерт пропущен' : (res.status === 401 ? 'Нет доступа' : 'Ошибка'));
     } catch (e) {
-      sendNotify({ type: 'alert_skip' }, 'ALERT SKIPPED');
+      sendNotify({ type: 'alert_skip' }, 'Алерт пропущен');
     }
   }
 
   function clearChat() {
-    sendNotify({ type: 'chat_clear' }, 'CHAT CLEARED');
+    sendNotify({ type: 'chat_clear' }, 'Чат очищен');
   }
 
   function replayAlert() {
-    sendNotify({ type: 'alert_replay' }, 'REPLAY SENT');
+    sendNotify({ type: 'alert_replay' }, 'Повтор отправлен');
   }
 
   function renderDndState() {
     const btn = document.getElementById('btn-dnd');
     if (!btn) return;
-    btn.textContent = isDndActive ? 'DND: ON' : 'DND: OFF';
+    btn.textContent = isDndActive ? 'Тихо: вкл' : 'Тихо: выкл';
     btn.classList.toggle('dock__btn--active', isDndActive);
     btn.style.color = isDndActive ? 'var(--vk-warning)' : '';
   }
@@ -184,7 +184,7 @@
     const prevDnd = isDndActive;
     isDndActive = !isDndActive;
     renderDndState();
-    const ok = await sendNotify({ type: 'dnd_control', active: isDndActive }, isDndActive ? 'DND: SILENT' : 'DND: NORMAL');
+    const ok = await sendNotify({ type: 'dnd_control', active: isDndActive }, isDndActive ? 'Тихий режим включён' : 'Звуки включены');
     if (!ok) {
       isDndActive = prevDnd;
       renderDndState();
@@ -195,9 +195,9 @@
     try {
       const res = await SystemAPI.fetch(`${API_BASE}/api/tts/stop`, { method: 'POST' });
       const data = res.ok ? await res.json().catch(() => ({})) : {};
-      showToast(res.ok && data.ok !== false ? 'TTS STOPPED' : (res.status === 401 ? 'AUTH ERR' : 'ERR'));
+      showToast(res.ok && data.ok !== false ? 'Озвучка остановлена' : (res.status === 401 ? 'Нет доступа' : 'Ошибка'));
     } catch (e) {
-      sendNotify({ type: 'tts_stop' }, 'TTS STOPPED');
+      sendNotify({ type: 'tts_stop' }, 'Озвучка остановлена');
     }
   }
 
@@ -411,19 +411,19 @@
     const el = document.getElementById('stream-stats');
     if (!el) return;
     if (!currentStreamStats || !currentStreamStats.live) {
-      el.textContent = '[ OFFLINE ]';
+      el.textContent = 'Офлайн';
       el.classList.remove('is-live');
       return;
     }
     const v = currentStreamStats.viewers ?? 0;
     const c = currentStreamStats.chatters;
-    const audience = (c !== null && c !== undefined) ? `${v} [${c}]` : `${v}`;
+    const audience = (c !== null && c !== undefined) ? `${v} (${c})` : `${v}`;
     const uptime = formatUptime(currentStreamStats.started_at);
     el.textContent = '';
     const lamp = document.createElement('span');
     lamp.className = 'vk-lamp vk-lamp--live';
     const txt = document.createElement('span');
-    txt.textContent = `[ LIVE // ${audience} // ${uptime} ]`;
+    txt.textContent = `LIVE · ${audience} · ${uptime}`;
     el.append(lamp, txt);
     el.classList.add('is-live');
   }
@@ -436,7 +436,7 @@
       if (res.ok) {
         const data = await res.json();
         const ovl = document.getElementById('tag-ovl');
-        if (ovl) ovl.textContent = `${data.overlays ?? 0} OVL`;
+        if (ovl) ovl.textContent = `${data.overlays ?? 0} оверл.`;
 
         const setTag = (id, label, detail, fallbackActive) => {
           const el = document.getElementById(id);
@@ -464,7 +464,7 @@
 
         const details = data.adapter_details || {};
         setTag('tag-tw', 'TW', details.twitch, data.adapters?.twitch);
-        setTag('tag-chat', 'CHAT', details.twitch_chat, data.adapters?.twitch_chat);
+        setTag('tag-chat', 'Чат', details.twitch_chat, data.adapters?.twitch_chat);
         setTag('tag-da', 'DA', details.donationalerts, data.adapters?.donationalerts);
         setTag('tag-dx', 'DX', details.donatex, data.adapters?.donatex);
 
@@ -475,9 +475,9 @@
 
         const badge = document.getElementById('bridge-status');
         if (data.auth_required && data.authenticated === false) {
-          setDockTagLamp(badge, 'warn', 'is-warn', 'AUTH REQ', 'Требуется API-ключ (?key=...) для управления');
+          setDockTagLamp(badge, 'warn', 'is-warn', 'Нужен ключ', 'Требуется API-ключ (?key=...) для управления');
         } else {
-          setDockTagLamp(badge, 'ok', 'is-ok', 'ONLINE', 'Мост подключен');
+          setDockTagLamp(badge, 'ok', 'is-ok', 'Онлайн', 'Мост подключён');
         }
 
         if (typeof data.dnd_active === 'boolean' && data.dnd_active !== isDndActive) {
@@ -506,14 +506,14 @@
         updateStatsDisplay();
         syncStatsTicker();
         const badge = document.getElementById('bridge-status');
-        setDockTagLamp(badge, 'danger', 'is-error', (res.status === 401 || res.status === 403) ? 'AUTH ERR' : 'ERR');
+        setDockTagLamp(badge, 'danger', 'is-error', (res.status === 401 || res.status === 403) ? 'Нет доступа' : 'Ошибка');
       }
     } catch (e) {
       currentStreamStats = null;
       updateStatsDisplay();
       syncStatsTicker();
       const badge = document.getElementById('bridge-status');
-      setDockTagLamp(badge, 'danger', 'is-error', 'OFFLINE');
+      setDockTagLamp(badge, 'danger', 'is-error', 'Офлайн');
     } finally {
       healthPollInFlight = false;
     }

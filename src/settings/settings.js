@@ -54,13 +54,41 @@ const modules = {
 };
 
 const THEME_PREVIEWS = {
-  'glacial-harmony': { base: '#11111b', surface: '#181825', accent: '#89dceb', secondary: '#cba6f7', label: 'GLACIAL-HARMONY' },
-  'mocha-teal': { base: '#11111b', surface: '#181825', accent: '#94e2d5', secondary: '#89dceb', label: 'MOCHA-TEAL' },
-  'mocha-harmony': { base: '#11111b', surface: '#181825', accent: '#cba6f7', secondary: '#94e2d5', label: 'MOCHA-HARMONY' },
-  'mocha-mauve': { base: '#11111b', surface: '#181825', accent: '#cba6f7', secondary: '#b4befe', label: 'MOCHA-MAUVE' },
-  'mocha-sky': { base: '#11111b', surface: '#181825', accent: '#89dceb', secondary: '#74c7ec', label: 'MOCHA-SKY' },
-  'classic': { base: '#0B0F14', surface: '#151C24', accent: '#63E6BE', secondary: '#38bdf8', label: 'SYSTEM-CLASSIC' }
+  'glacial-harmony': { base: '#11111b', surface: '#181825', accent: '#89dceb', secondary: '#cba6f7', label: 'Glacial Harmony' },
+  'mocha-teal': { base: '#11111b', surface: '#181825', accent: '#94e2d5', secondary: '#89dceb', label: 'Mocha Teal' },
+  'mocha-harmony': { base: '#11111b', surface: '#181825', accent: '#cba6f7', secondary: '#94e2d5', label: 'Mocha Harmony' },
+  'mocha-mauve': { base: '#11111b', surface: '#181825', accent: '#cba6f7', secondary: '#b4befe', label: 'Mocha Mauve' },
+  'mocha-sky': { base: '#11111b', surface: '#181825', accent: '#89dceb', secondary: '#74c7ec', label: 'Mocha Sky' },
+  'classic': { base: '#0B0F14', surface: '#151C24', accent: '#63E6BE', secondary: '#38bdf8', label: 'SYSTEM Classic' }
 };
+
+const VALID_SECTIONS = new Set(['doctor', 'appearance', 'chat-tts', 'alerts-goal', 'integrations', 'media-network']);
+
+function switchSection(sectionId) {
+  const target = VALID_SECTIONS.has(sectionId) ? sectionId : 'doctor';
+  document.querySelectorAll('.settings-section').forEach(sec => {
+    sec.classList.toggle('is-active', sec.dataset.section === target);
+  });
+  document.querySelectorAll('.nav-item[data-section]').forEach(btn => {
+    btn.classList.toggle('is-active', btn.dataset.section === target);
+  });
+  try {
+    sessionStorage.setItem('vokiry_settings_section', target);
+    if (history.replaceState) history.replaceState(null, '', `#${target}`);
+  } catch (e) {}
+  window.scrollTo({ top: 0, behavior: 'auto' });
+}
+
+(function initInitialSection() {
+  let initial = '';
+  try {
+    const hash = location.hash.replace(/^#/, '');
+    initial = VALID_SECTIONS.has(hash) ? hash : (sessionStorage.getItem('vokiry_settings_section') || 'doctor');
+  } catch (e) {
+    initial = 'doctor';
+  }
+  switchSection(initial);
+})();
 
 function setLampPill(el, lampKind, text) {
   if (!el) return;
@@ -102,9 +130,17 @@ function applyThemeUI(themeKey, persist = false) {
 function setServerStatus(online, label) {
   const el = document.getElementById('server-status');
   if (!el) return;
-  const cleanLabel = (label || (online ? 'SERVER ONLINE' : 'SERVER OFFLINE')).replace(/^\[|\]$/g, '').trim();
+  const cleanLabel = (label || (online ? 'Онлайн' : 'Офлайн')).replace(/^\[|\]$/g, '').trim();
   setLampPill(el, online ? 'ok' : 'danger', cleanLabel);
   el.style.color = online ? 'var(--vk-success)' : 'var(--vk-danger)';
+}
+
+// Immediately paint palette swatches before /api/config resolves
+try {
+  const cachedTheme = localStorage.getItem('system_theme');
+  applyThemeUI(cachedTheme && THEME_PREVIEWS[cachedTheme] ? cachedTheme : 'glacial-harmony', false);
+} catch (e) {
+  applyThemeUI('glacial-harmony', false);
 }
 
 function setSelectWithFallback(selectEl, value, suffix = '') {
@@ -123,7 +159,11 @@ function setSelectWithFallback(selectEl, value, suffix = '') {
 function setToggleState(id, isActive) {
   const btn = document.getElementById(id);
   if (!btn) return;
-  btn.textContent = isActive ? 'ON' : 'OFF';
+  if (btn.classList.contains('vk-switch')) {
+    btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+  } else {
+    btn.textContent = isActive ? 'Вкл' : 'Выкл';
+  }
   btn.classList.toggle('is-active', !!isActive);
 }
 
@@ -311,7 +351,7 @@ function renderTtsLocalModels() {
       dlBtn.type = 'button';
       dlBtn.className = 'btn-action';
       dlBtn.style.cssText = 'padding: 3px 8px; font-size: 10px;';
-      dlBtn.textContent = item.installing ? '[ ЗАГРУЗКА... ]' : '[ СКАЧАТЬ ]';
+      dlBtn.textContent = item.installing ? 'Загрузка' : 'Скачать';
       dlBtn.disabled = !!item.installing;
       dlBtn.onclick = () => installSherpaModel(item.id, dlBtn);
       actions.appendChild(dlBtn);
@@ -327,7 +367,7 @@ async function installLocalTtsRuntime() {
   const statusEl = document.getElementById('tts-local-status');
   if (btn) btn.disabled = true;
   if (statusEl) {
-    statusEl.textContent = '[ УСТАНОВКА SHERPA-ONNX (pip --only-binary)... ПОДОЖДИТЕ ]';
+    statusEl.textContent = 'Установка Sherpa-ONNX...';
     statusEl.className = 'test-status-line is-pending';
   }
   try {
@@ -336,13 +376,13 @@ async function installLocalTtsRuntime() {
     if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
     if (data.providers) renderTtsProvidersUI(data.providers);
     if (statusEl) {
-      statusEl.textContent = '[ ✓ SHERPA-ONNX УСПЕШНО УСТАНОВЛЕН ]';
+      statusEl.textContent = 'Sherpa-ONNX установлен';
       statusEl.className = 'test-status-line is-success';
     }
     runSystemDoctor();
   } catch (err) {
     if (statusEl) {
-      statusEl.textContent = `[ ✗ ОШИБКА УСТАНОВКИ: ${err.message} ]`;
+      statusEl.textContent = `Ошибка установки: ${err.message}`;
       statusEl.className = 'test-status-line is-error';
     }
   } finally {
@@ -354,10 +394,10 @@ async function installSherpaModel(voiceId, btnEl) {
   const statusEl = document.getElementById('tts-local-status');
   if (btnEl) {
     btnEl.disabled = true;
-    btnEl.textContent = '[ ЗАГРУЗКА... ]';
+    btnEl.textContent = 'Загрузка';
   }
   if (statusEl) {
-    statusEl.textContent = `[ СКАЧИВАНИЕ МОДЕЛИ ${voiceId} (~63 МБ)... ]`;
+    statusEl.textContent = `Загрузка модели ${voiceId}...`;
     statusEl.className = 'test-status-line is-pending';
   }
   try {
@@ -370,13 +410,13 @@ async function installSherpaModel(voiceId, btnEl) {
     if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
     if (data.providers) renderTtsProvidersUI(data.providers, { local_voice: voiceId });
     if (statusEl) {
-      statusEl.textContent = `[ ✓ МОДЕЛЬ ${voiceId} УСТАНОВЛЕНА И ГОТОВА ]`;
+      statusEl.textContent = `Модель ${voiceId} установлена`;
       statusEl.className = 'test-status-line is-success';
     }
     runSystemDoctor();
   } catch (err) {
     if (statusEl) {
-      statusEl.textContent = `[ ✗ ОШИБКА ЗАГРУЗКИ ${voiceId}: ${err.message} ]`;
+      statusEl.textContent = `Ошибка загрузки ${voiceId}: ${err.message}`;
       statusEl.className = 'test-status-line is-error';
     }
     renderTtsLocalModels();
@@ -395,13 +435,13 @@ async function removeSherpaModel(voiceId, btnEl) {
     if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
     if (data.providers) renderTtsProvidersUI(data.providers);
     if (statusEl) {
-      statusEl.textContent = `[ ✓ МОДЕЛЬ ${voiceId} УДАЛЕНА ]`;
+      statusEl.textContent = `Модель ${voiceId} удалена`;
       statusEl.className = 'test-status-line is-success';
     }
     runSystemDoctor();
   } catch (err) {
     if (statusEl) {
-      statusEl.textContent = `[ ✗ ОШИБКА УДАЛЕНИЯ: ${err.message} ]`;
+      statusEl.textContent = `Ошибка удаления: ${err.message}`;
       statusEl.className = 'test-status-line is-error';
     }
     if (btnEl) btnEl.disabled = false;
@@ -446,7 +486,7 @@ function addVipVoiceRow(username = '', voice = 'krosh') {
   const container = document.getElementById('vip-voices-container');
   if (!container) return;
   if (container.children.length >= 10) {
-    showStatus('[ Максимум 10 закрепленных голосов ]');
+    showStatus('Максимум 10 закреплённых голосов');
     return;
   }
   const row = document.createElement('div');
@@ -480,7 +520,7 @@ function togglePeek(inputId) {
   const isPwd = el.type === 'password';
   el.type = isPwd ? 'text' : 'password';
   const btn = el.parentElement ? el.parentElement.querySelector('.peek-btn') : null;
-  if (btn) btn.textContent = isPwd ? 'HIDE' : 'SHOW';
+  if (btn) btn.textContent = isPwd ? 'Скрыть' : 'Показать';
 }
 
 function populateSelect(selectId, files, selectedVal) {
@@ -525,7 +565,7 @@ function testSound(selectId) {
   currentPreviewAudio.volume = Math.max(0, Math.min(1, (Number.isFinite(masterPct) ? masterPct : 70) / 100));
   currentPreviewAudio.play().catch(e => {
     console.warn('Preview error:', e);
-    showStatus(`[ ✗ Не удалось воспроизвести ${el.value} ]`);
+    showStatus(`Не удалось воспроизвести ${el.value}`);
   });
 }
 
@@ -543,7 +583,7 @@ async function handleSoundUpload(input) {
     });
     const data = await res.json();
     if (res.ok && data.filename) {
-      showStatus(`[ Файл ${data.filename} успешно добавлен! ]`);
+      showStatus(`Файл ${data.filename} добавлен`);
       if (!availableSoundFiles.includes(data.filename)) {
         availableSoundFiles.push(data.filename);
         availableSoundFiles.sort();
@@ -556,10 +596,10 @@ async function handleSoundUpload(input) {
         populateSelect(`snd-${t}`, availableSoundFiles, curVal);
       });
     } else {
-      showStatus(`[ Ошибка загрузки: ${data.error || 'неизвестно'} ]`);
+      showStatus(`Ошибка загрузки: ${data.error || 'неизвестно'}`);
     }
   } catch (e) {
-    showStatus('[ Ошибка сети при загрузке файла ]');
+    showStatus('Ошибка сети при загрузке файла');
   }
   input.value = '';
 }
@@ -570,10 +610,10 @@ async function connectDonationAlerts() {
     if (ok && data.url) {
       window.open(data.url, '_blank', 'noopener,noreferrer');
     } else {
-      showStatus(`[ ✗ DonationAlerts: ${data.error || `HTTP ${status}`} ]`);
+      showStatus(`DonationAlerts: ${data.error || `HTTP ${status}`}`);
     }
   } catch (e) {
-    showStatus('[ Ошибка получения ссылки DonationAlerts ]');
+    showStatus('Ошибка получения ссылки DonationAlerts');
   }
 }
 
@@ -617,7 +657,7 @@ async function fireTestAlert(kind) {
   const statusEl = document.getElementById('test-alert-status');
   try {
     if (statusEl) {
-      statusEl.textContent = `[ ОТПРАВКА: ${kind.toUpperCase()}... ]`;
+      statusEl.textContent = `Отправка: ${kind}...`;
       statusEl.className = 'test-status-line is-pending';
     }
     const res = await SystemAPI.fetch(`${API_BASE}/notify`, {
@@ -627,10 +667,10 @@ async function fireTestAlert(kind) {
     });
     if (res.ok) {
       if (statusEl) {
-        statusEl.textContent = `[ ✓ АЛЕРТ ${kind.toUpperCase()} ОТПРАВЛЕН В OBS ]`;
+        statusEl.textContent = `Алерт ${kind} отправлен в OBS`;
         statusEl.className = 'test-status-line is-success';
         setTimeout(() => {
-          if (statusEl.textContent.includes('✓')) statusEl.textContent = '';
+          if (statusEl.className.includes('is-success')) statusEl.textContent = '';
         }, 3500);
       }
     } else {
@@ -638,7 +678,7 @@ async function fireTestAlert(kind) {
     }
   } catch (err) {
     if (statusEl) {
-      statusEl.textContent = `[ ✗ ОШИБКА ОТПРАВКИ: ${err.message} ]`;
+      statusEl.textContent = `Ошибка отправки: ${err.message}`;
       statusEl.className = 'test-status-line is-error';
     }
   }
@@ -662,7 +702,7 @@ async function testTtsVoice() {
   const statusEl = document.getElementById('tts-test-status');
   try {
     if (statusEl) {
-      statusEl.textContent = `[ ТЕСТИРОВАНИЕ ОЗВУЧКИ (${provider.toUpperCase()})... ]`;
+      statusEl.textContent = `Проверка озвучки (${provider})...`;
       statusEl.className = 'test-status-line is-pending';
     }
     const { ok, status, data } = await SystemAPI.requestJson(`${API_BASE}/api/tts/test`, {
@@ -685,16 +725,16 @@ async function testTtsVoice() {
     });
     if (ok && data.ok) {
       if (statusEl) {
-        statusEl.textContent = `[ ✓ ОЗВУЧКА (${data.provider || provider}/${data.voice || voice}) ГОТОВА ]`;
+        statusEl.textContent = `Озвучка готова (${data.provider || provider} · ${data.voice || voice})`;
         statusEl.className = 'test-status-line is-success';
-        setTimeout(() => { if (statusEl.textContent.includes('✓')) statusEl.textContent = ''; }, 4000);
+        setTimeout(() => { if (statusEl.className.includes('is-success')) statusEl.textContent = ''; }, 4000);
       }
     } else {
       throw new Error(data.error || `HTTP ${status}`);
     }
   } catch (err) {
     if (statusEl) {
-      statusEl.textContent = `[ ✗ ОШИБКА: ${err.message} ]`;
+      statusEl.textContent = `Ошибка: ${err.message}`;
       statusEl.className = 'test-status-line is-error';
     }
   }
@@ -704,7 +744,7 @@ function copyDockUrl() {
   const url = SystemAPI.withKey(`${API_BASE}/dock`);
   if (navigator.clipboard) {
     navigator.clipboard.writeText(url)
-      .then(() => showStatus('[ ✓ URL ДОКА СКОПИРОВАН В БУФЕР: ' + url + ' ]'))
+      .then(() => showStatus(`URL пульта скопирован: ${url}`))
       .catch(() => prompt('Скопируйте URL дока:', url));
   } else {
     prompt('Скопируйте URL дока:', url);
@@ -718,7 +758,7 @@ async function sendTestChatMessage() {
   const statusEl = document.getElementById('chat-test-status');
   try {
     if (statusEl) {
-      statusEl.textContent = '[ ОТПРАВКА... ]';
+      statusEl.textContent = 'Отправка...';
       statusEl.className = 'test-status-line is-pending';
     }
     const userNick = document.getElementById('chat-channel')?.value.trim() || 'Streamer';
@@ -736,16 +776,16 @@ async function sendTestChatMessage() {
     });
     if (res.ok) {
       if (statusEl) {
-        statusEl.textContent = '[ ✓ ОТПРАВЛЕНО В ЧАТ ]';
+        statusEl.textContent = 'Отправлено в чат';
         statusEl.className = 'test-status-line is-success';
-        setTimeout(() => { if (statusEl.textContent.includes('✓')) statusEl.textContent = ''; }, 3000);
+        setTimeout(() => { if (statusEl.className.includes('is-success')) statusEl.textContent = ''; }, 3000);
       }
     } else {
       throw new Error(`HTTP ${res.status}`);
     }
   } catch (e) {
     if (statusEl) {
-      statusEl.textContent = '[ ✗ ОШИБКА ОТПРАВКИ ]';
+      statusEl.textContent = 'Ошибка отправки';
       statusEl.className = 'test-status-line is-error';
     }
   }
@@ -755,11 +795,11 @@ async function downloadBackupZip() {
   const btn = document.getElementById('btn-backup-export');
   if (btn) btn.disabled = true;
   try {
-    showStatus('[ Подготовка архива бэкапа... ]');
+    showStatus('Подготовка архива бэкапа...');
     const filename = await SystemAPI.downloadFile(`${API_BASE}/api/backup/export`, 'SYSTEM_Backup.zip');
-    showStatus(`[ ✓ БЭКАП СКАЧАН: ${filename} ]`);
+    showStatus(`Бэкап скачан: ${filename}`);
   } catch (e) {
-    showStatus(`[ ✗ Ошибка экспорта бэкапа: ${e.message} ]`);
+    showStatus(`Ошибка экспорта бэкапа: ${e.message}`);
   } finally {
     if (btn) btn.disabled = false;
   }
@@ -784,12 +824,12 @@ async function handleBackupRestore(input) {
       isDirty = false;
       goalCurrentEdited = false;
       await loadConfig();
-      showStatus('[ ✓ БЭКАП УСПЕШНО ВОССТАНОВЛЕН И ПРИМЕНЕН ]');
+      showStatus('Бэкап восстановлен и применён');
     } else {
-      showStatus(`[ Ошибка восстановления: ${data.error || 'неизвестно'} ]`);
+      showStatus(`Ошибка восстановления: ${data.error || 'неизвестно'}`);
     }
   } catch (e) {
-    showStatus('[ Ошибка сети при загрузке бэкапа ]');
+    showStatus('Ошибка сети при загрузке бэкапа');
   }
   input.value = '';
 }
@@ -798,17 +838,15 @@ async function runSystemDoctor() {
   try {
     const res = await SystemAPI.fetch(`${API_BASE}/api/doctor`);
     if (!res.ok) {
-      setServerStatus(false, (res.status === 401 || res.status === 403) ? '[ AUTH ERROR ]' : '[ SERVER ERROR ]');
+      setServerStatus(false, (res.status === 401 || res.status === 403) ? 'Ошибка доступа' : 'Ошибка сервера');
       return;
     }
     const d = await res.json();
     setServerStatus(true);
 
-    // 1. Server
     const srv = d.server || {};
-    setDoctorBadge('doc-server', 'ok', 'is-ok', `Сервер: ${srv.host || '127.0.0.1'}:${srv.port || 8787} [ OK ]`);
+    setDoctorBadge('doc-server', 'ok', 'is-ok', `Сервер: ${srv.host || '127.0.0.1'}:${srv.port || 8787}`);
 
-    // 2. Overlays
     const cnt = d.overlays?.count || 0;
     setDoctorBadge(
       'doc-overlays',
@@ -817,118 +855,110 @@ async function runSystemDoctor() {
       `Оверлеи OBS: ${cnt} подключено`
     );
 
-    // 3. Twitch Chat
     const tc = d.twitch_chat || {};
     if (!tc.enabled) {
-      setDoctorBadge('doc-chat', 'off', 'is-off', 'Чат: Выключен');
+      setDoctorBadge('doc-chat', 'off', 'is-off', 'Чат: выключен');
     } else if (!tc.channel) {
-      setDoctorBadge('doc-chat', 'warn', 'is-warn', 'Чат: Не указан канал');
+      setDoctorBadge('doc-chat', 'warn', 'is-warn', 'Чат: не указан канал');
     } else if (tc.connected) {
-      setDoctorBadge('doc-chat', 'ok', 'is-ok', `Чат: #${tc.channel} (${tc.emotes_count || 0} 7TV) [ OK ]`);
+      setDoctorBadge('doc-chat', 'ok', 'is-ok', `Чат: #${tc.channel} (${tc.emotes_count || 0} 7TV)`);
     } else if (tc.error) {
-      setDoctorBadge('doc-chat', 'danger', 'is-error', 'Чат: Ошибка подключения', tc.error);
+      setDoctorBadge('doc-chat', 'danger', 'is-error', 'Чат: ошибка подключения', tc.error);
     } else {
-      setDoctorBadge('doc-chat', 'warn', 'is-warn', `Чат: Подключение к #${tc.channel}...`);
+      setDoctorBadge('doc-chat', 'warn', 'is-warn', `Чат: подключение к #${tc.channel}`);
     }
 
-    // 4. Twitch Events
     const tw = d.twitch || {};
     if (!tw.enabled) {
-      setDoctorBadge('doc-twitch', 'off', 'is-off', 'Twitch Events: Выключен');
+      setDoctorBadge('doc-twitch', 'off', 'is-off', 'События Twitch: выключены');
     } else if (tw.connected) {
-      setDoctorBadge('doc-twitch', 'ok', 'is-ok', 'Twitch Events: Подключен [ OK ]');
+      setDoctorBadge('doc-twitch', 'ok', 'is-ok', 'События Twitch: подключено');
     } else if (tw.error) {
-      setDoctorBadge('doc-twitch', 'danger', 'is-error', 'Twitch Events: Ошибка', tw.error);
+      setDoctorBadge('doc-twitch', 'danger', 'is-error', 'События Twitch: ошибка', tw.error);
     } else if (tw.authenticated) {
-      setDoctorBadge('doc-twitch', 'warn', 'is-warn', 'Twitch Events: Подключение...');
+      setDoctorBadge('doc-twitch', 'warn', 'is-warn', 'События Twitch: подключение');
     } else if (tw.configured) {
-      setDoctorBadge('doc-twitch', 'warn', 'is-warn', 'Twitch Events: Требуется вход');
+      setDoctorBadge('doc-twitch', 'warn', 'is-warn', 'События Twitch: нужен вход');
     } else {
-      setDoctorBadge('doc-twitch', 'off', 'is-off', 'Twitch Events: Не настроен');
+      setDoctorBadge('doc-twitch', 'off', 'is-off', 'События Twitch: не настроены');
     }
 
-    // 5. DonationAlerts
     const da = d.donationalerts || {};
     if (!da.enabled) {
-      setDoctorBadge('doc-da', 'off', 'is-off', 'DonationAlerts: Выключен');
+      setDoctorBadge('doc-da', 'off', 'is-off', 'DonationAlerts: выключен');
     } else if (da.connected) {
-      setDoctorBadge('doc-da', 'ok', 'is-ok', 'DonationAlerts: Подключен [ OK ]');
+      setDoctorBadge('doc-da', 'ok', 'is-ok', 'DonationAlerts: подключено');
     } else if (da.error) {
-      setDoctorBadge('doc-da', 'danger', 'is-error', 'DA: Ошибка сети / таймаут', da.error);
+      setDoctorBadge('doc-da', 'danger', 'is-error', 'DonationAlerts: ошибка сети', da.error);
     } else if (da.authenticated) {
-      setDoctorBadge('doc-da', 'warn', 'is-warn', 'DA: Подключение...');
+      setDoctorBadge('doc-da', 'warn', 'is-warn', 'DonationAlerts: подключение');
     } else if (da.configured) {
-      setDoctorBadge('doc-da', 'warn', 'is-warn', 'DA: Нажмите Подключить');
+      setDoctorBadge('doc-da', 'warn', 'is-warn', 'DonationAlerts: нужен вход');
     } else {
-      setDoctorBadge('doc-da', 'off', 'is-off', 'DonationAlerts: Не настроен');
+      setDoctorBadge('doc-da', 'off', 'is-off', 'DonationAlerts: не настроен');
     }
 
-    // 6. DonateX
     const dx = d.donatex || {};
     if (!dx.enabled) {
-      setDoctorBadge('doc-dx', 'off', 'is-off', 'DonateX: Выключен');
+      setDoctorBadge('doc-dx', 'off', 'is-off', 'DonateX: выключен');
     } else if (dx.connected) {
-      setDoctorBadge('doc-dx', 'ok', 'is-ok', 'DonateX: Подключен [ OK ]');
+      setDoctorBadge('doc-dx', 'ok', 'is-ok', 'DonateX: подключено');
     } else if (dx.error) {
-      setDoctorBadge('doc-dx', 'danger', 'is-error', 'DonateX: Ошибка сети', dx.error);
+      setDoctorBadge('doc-dx', 'danger', 'is-error', 'DonateX: ошибка сети', dx.error);
     } else if (dx.configured) {
-      setDoctorBadge('doc-dx', 'warn', 'is-warn', 'DonateX: Подключение...');
+      setDoctorBadge('doc-dx', 'warn', 'is-warn', 'DonateX: подключение');
     } else {
-      setDoctorBadge('doc-dx', 'off', 'is-off', 'DonateX: Не настроен');
+      setDoctorBadge('doc-dx', 'off', 'is-off', 'DonateX: не настроен');
     }
 
-    // 7. Sounds
     const snd = d.sounds || {};
     const rawVol = Number(snd.master_volume);
     const volPct = Math.round((Number.isFinite(rawVol) ? rawVol : 0.7) * 100);
-    setDoctorBadge('doc-sounds', 'ok', 'is-ok', `Звуки: ${snd.count ?? 0} шт. [ ${volPct}% ]`);
+    setDoctorBadge('doc-sounds', 'ok', 'is-ok', `Звуки: ${snd.count ?? 0} шт. · ${volPct}%`);
 
-    // 8. TTS
     const tts = d.tts || {};
     if (tts.mode && tts.mode !== 'off') {
-      const provTag = String(tts.provider || 'yandex').toUpperCase();
+      const provTag = String(tts.provider || 'yandex');
       if (tts.ready === false) {
-        setDoctorBadge('doc-tts', 'warn', 'is-warn', `TTS: [ ${provTag} ] Не готов (нет модели/рантайма)`);
+        setDoctorBadge('doc-tts', 'warn', 'is-warn', `TTS: ${provTag}, не готов`);
       } else {
-        setDoctorBadge('doc-tts', 'ok', 'is-ok', `TTS: [ ${provTag} · ${String(tts.mode).toUpperCase()} ] (${tts.voice || 'default'})`);
+        setDoctorBadge('doc-tts', 'ok', 'is-ok', `TTS: ${provTag} · ${tts.voice || 'default'}`);
       }
     } else {
-      setDoctorBadge('doc-tts', 'off', 'is-off', 'TTS: Выключен');
+      setDoctorBadge('doc-tts', 'off', 'is-off', 'TTS: выключен');
     }
 
-    // 9. Media & Lyrics
     const med = d.media || {};
     if (med.enabled) {
       if (med.status === 'Playing') {
-        const lrcTag = med.has_lyrics ? ' [LRC: ✓]' : '';
-        const pName = med.player ? med.player.toUpperCase() : 'MEDIA';
-        setDoctorBadge('doc-media', 'ok', 'is-ok', `Медиа: [ ${pName} ] ${med.track}${lrcTag}`);
+        const lrcTag = med.has_lyrics ? ' · текст' : '';
+        const pName = med.player || 'Медиа';
+        setDoctorBadge('doc-media', 'ok', 'is-ok', `Медиа: ${pName} · ${med.track}${lrcTag}`);
       } else if (med.status === 'Paused') {
-        setDoctorBadge('doc-media', 'warn', 'is-warn', `Медиа: [ ${(med.player || 'MEDIA').toUpperCase()} ] ПАУЗА`);
+        setDoctorBadge('doc-media', 'warn', 'is-warn', `Медиа: ${med.player || 'пауза'}`);
       } else {
-        setDoctorBadge('doc-media', 'warn', 'is-warn', `Медиа: [ ${(med.player || 'ОЖИДАНИЕ').toUpperCase()} ] НЕТ ТРЕКА`);
+        setDoctorBadge('doc-media', 'warn', 'is-warn', 'Медиа: нет активного трека');
       }
     } else {
-      setDoctorBadge('doc-media', 'off', 'is-off', 'Медиа: Выключен');
+      setDoctorBadge('doc-media', 'off', 'is-off', 'Медиа: выключен');
     }
 
-    // 10. YouTube Network & Relay
     const dpiTag = document.getElementById('network-dpi-tag');
     const net = d.network || {};
-    const transportLabel = String(net.transport || 'auto').toUpperCase();
+    const transportLabel = String(net.transport || 'auto');
     const dpiTools = Array.isArray(net.systemDpiBypass?.tools) ? net.systemDpiBypass.tools : [];
     if (net.ytDlpAvailable) {
-      const dpiHint = dpiTools.length ? ` + ${dpiTools[0]}` : '';
-      setDoctorBadge('doc-network', 'ok', 'is-ok', `YouTube Relay: ${transportLabel} [ yt-dlp ✓${dpiHint} ]`);
+      const dpiHint = dpiTools.length ? ` · ${dpiTools[0]}` : '';
+      setDoctorBadge('doc-network', 'ok', 'is-ok', `YouTube релей: ${transportLabel} · yt-dlp${dpiHint}`);
     } else {
-      setDoctorBadge('doc-network', 'warn', 'is-warn', `YouTube: ${transportLabel} (iframe, yt-dlp не найден)`);
+      setDoctorBadge('doc-network', 'warn', 'is-warn', `YouTube: ${transportLabel} · без yt-dlp`);
     }
     if (dpiTag) {
       if (dpiTools.length) {
-        setLampPill(dpiTag, 'ok', `DPI BYPASS: ${dpiTools.join(', ').toUpperCase()}`);
+        setLampPill(dpiTag, 'ok', `Обход: ${dpiTools.join(', ')}`);
         dpiTag.style.color = 'var(--vk-success)';
       } else if (net.tlsSplitRunning) {
-        setLampPill(dpiTag, 'sky', 'TLS-SPLIT ACTIVE');
+        setLampPill(dpiTag, 'sky', 'TLS-Split активен');
         dpiTag.style.color = 'var(--color-accent)';
       } else {
         setLampPill(dpiTag, 'off', transportLabel);
@@ -948,7 +978,7 @@ async function loadConfig() {
     if (!ok) {
       configLoaded = false;
       if (saveBtn) saveBtn.disabled = true;
-      setServerStatus(false, (status === 401 || status === 403) ? '[ AUTH ERROR ]' : '[ SERVER ERROR ]');
+      setServerStatus(false, (status === 401 || status === 403) ? 'Ошибка доступа' : 'Ошибка сервера');
       throw new Error('HTTP ' + status);
     }
     setServerStatus(true);
@@ -1005,13 +1035,13 @@ async function loadConfig() {
 
     const twAuthStatus = document.getElementById('twitch-auth-status');
     if (data.auth?.twitch) {
-      twAuthStatus.textContent = '[ АВТОРИЗОВАН ]';
+      twAuthStatus.textContent = 'Авторизован';
       twAuthStatus.classList.add('btn-auth-ok');
       twAuthStatus.title = 'Токен .twitch_token.json найден';
     } else {
-      twAuthStatus.textContent = '[ ТРЕБУЕТСЯ ВХОД ПРИ ЗАПУСКЕ ]';
+      twAuthStatus.textContent = 'Нужен вход при запуске';
       twAuthStatus.classList.remove('btn-auth-ok');
-      twAuthStatus.title = 'Включите Twitch Events, сохраните Client ID/Secret и перезапустите мост — откроется окно браузера для входа';
+      twAuthStatus.title = 'Включите события Twitch, сохраните Client ID и Secret и перезапустите мост';
     }
 
     // 3. DonationAlerts
@@ -1026,8 +1056,8 @@ async function loadConfig() {
     const daAuthStatus = document.getElementById('da-auth-status');
     if (daAuthStatus) {
       daAuthStatus.textContent = data.auth?.donationalerts
-        ? '✓ Токен .da_token.json подключен'
-        : 'Не авторизован — укажите Client ID/Secret, сохраните и нажмите Подключить';
+        ? 'Токен .da_token.json подключён'
+        : 'Не авторизован. Укажите ключи, сохраните и нажмите «Подключить DonationAlerts».';
       daAuthStatus.style.color = data.auth?.donationalerts ? 'var(--vk-success)' : '';
     }
 
@@ -1152,7 +1182,7 @@ async function loadConfig() {
     configLoaded = false;
     if (saveBtn) saveBtn.disabled = true;
     setServerStatus(false);
-    showStatus('[ Ошибка загрузки конфигурации — сохранение заблокировано ]');
+    showStatus('Ошибка загрузки конфигурации, сохранение заблокировано');
     console.error('Config load failed:', e);
   }
 }
@@ -1171,7 +1201,7 @@ function getSecretValue(inputId) {
 
 async function saveConfiguration() {
   if (!configLoaded) {
-    showStatus('[ Сохранение заблокировано: конфигурация ещё не загружена ]');
+    showStatus('Сохранение заблокировано: конфигурация ещё не загружена');
     return;
   }
   if (isSaving) return;
@@ -1322,12 +1352,12 @@ async function saveConfiguration() {
     });
     if (ok && data.ok) {
       await loadConfig();
-      showStatus('[ ✓ НАСТРОЙКИ СОХРАНЕНЫ И ПРИМЕНЕНЫ НА ЛЕТУ ]');
+      showStatus('Настройки сохранены и применены');
     } else {
-      showStatus(`[ Ошибка сохранения: ${data.error || 'неизвестно'} ]`);
+      showStatus(`Ошибка сохранения: ${data.error || 'неизвестно'}`);
     }
   } catch (e) {
-    showStatus('[ Ошибка сети при сохранении ]');
+    showStatus('Ошибка сети при сохранении');
     console.error('Save failed:', e);
   } finally {
     isSaving = false;
@@ -1374,7 +1404,7 @@ function openTransitionsPreview() {
   const url = `${API_BASE}/src/transitions/preview.html`;
   if (navigator.clipboard) {
     navigator.clipboard.writeText(url)
-      .then(() => showStatus('[ ✓ URL ПРЕВЬЮ СКОПИРОВАН: ' + url + ' ]'))
+      .then(() => showStatus(`URL превью скопирован: ${url}`))
       .catch(() => {});
   }
   window.open(url, '_blank', 'noopener,noreferrer');
@@ -1385,7 +1415,7 @@ async function regenerateTransitions() {
   const statusEl = document.getElementById('transitions-regen-status');
   if (btn) btn.disabled = true;
   if (statusEl) {
-    statusEl.textContent = '[ ГЕНЕРАЦИЯ .MP4 ЧЕРЕЗ FFMPEG... ]';
+    statusEl.textContent = 'Пересборка .mp4 через ffmpeg...';
     statusEl.className = 'test-status-line is-pending';
   }
   try {
@@ -1397,16 +1427,16 @@ async function regenerateTransitions() {
     if (ok && data.ok) {
       const count = Array.isArray(data.generated) ? data.generated.length : 0;
       if (statusEl) {
-        statusEl.textContent = `[ ✓ ПЕРЕСОБРАНО МАСОК: ${count} ]`;
+        statusEl.textContent = `Пересобрано масок: ${count}`;
         statusEl.className = 'test-status-line is-success';
       }
-      showStatus(`[ ✓ Пересобрано .mp4 масок: ${count} ]`);
+      showStatus(`Пересобрано масок: ${count}`);
     } else {
       throw new Error(data.error || `HTTP ${status}`);
     }
   } catch (err) {
     if (statusEl) {
-      statusEl.textContent = `[ ✗ ОШИБКА: ${err.message} ]`;
+      statusEl.textContent = `Ошибка: ${err.message}`;
       statusEl.className = 'test-status-line is-error';
     }
   } finally {
@@ -1424,7 +1454,7 @@ function copyMediaOverlayUrl(variant) {
   const url = SystemAPI.withKey(rawUrl);
   if (navigator.clipboard) {
     navigator.clipboard.writeText(url)
-      .then(() => showStatus('[ ✓ URL ОВЕРЛЕЯ СКОПИРОВАН: ' + url + ' ]'))
+      .then(() => showStatus(`URL оверлея скопирован: ${url}`))
       .catch(() => prompt('Скопируйте URL оверлея:', url));
   } else {
     prompt('Скопируйте URL оверлея:', url);
@@ -1436,7 +1466,7 @@ async function detectLocalProxiesUI() {
   const proxyInput = document.getElementById('network-proxy-url');
   if (out) {
     out.style.display = 'block';
-    out.textContent = '[ Сканирование локальных прокси (10808, 10809, 2080, 12334, 7890, 1080)... ]';
+    out.textContent = 'Сканирование локальных прокси (10808, 10809, 2080, 12334, 7890, 1080)...';
   }
   try {
     const res = await SystemAPI.fetch(`${API_BASE}/api/network/proxies`);
@@ -1465,10 +1495,10 @@ async function detectLocalProxiesUI() {
       btn.type = 'button';
       btn.className = 'btn-action';
       btn.style.cssText = 'padding: 2px 8px; font-size: 10px;';
-      btn.textContent = '[ ВЫБРАТЬ ]';
+      btn.textContent = 'Выбрать';
       btn.onclick = () => {
         if (proxyInput) proxyInput.value = p.url;
-        showStatus(`[ Прокси ${p.url} подставлен — нажмите СОХРАНИТЬ ]`);
+        showStatus(`Прокси ${p.url} подставлен, нажмите «Сохранить настройки»`);
       };
       row.appendChild(label);
       row.appendChild(btn);
@@ -1478,11 +1508,11 @@ async function detectLocalProxiesUI() {
     if (dpiTools.length) {
       const dpiRow = document.createElement('div');
       dpiRow.style.cssText = 'margin-top: 6px; color: var(--vk-success);';
-      dpiRow.textContent = `[✓] Обнаружен системный DPI-обход: ${dpiTools.join(', ')}`;
+      dpiRow.textContent = `Обнаружен системный обход DPI: ${dpiTools.join(', ')}`;
       out.appendChild(dpiRow);
     }
   } catch (err) {
-    if (out) out.textContent = `[ ✗ Ошибка сканирования: ${err.message} ]`;
+    if (out) out.textContent = `Ошибка сканирования: ${err.message}`;
   }
 }
 
@@ -1494,7 +1524,7 @@ async function runYouTubeDiagnostic() {
   if (btn) btn.disabled = true;
   if (out) {
     out.style.display = 'block';
-    out.textContent = '[ Выполняется 3-уровневая проверка YouTube (Direct → TLS-Split → Local Proxy)... ]';
+    out.textContent = 'Выполняется проверка YouTube (Direct, TLS-Split, Local Proxy)...';
   }
   try {
     const res = await SystemAPI.fetch(`${API_BASE}/api/network/diagnose`, {
@@ -1512,7 +1542,7 @@ async function runYouTubeDiagnostic() {
       const line = document.createElement('div');
       line.style.marginBottom = '3px';
       line.style.color = step.ok ? 'var(--color-accent)' : 'var(--color-muted)';
-      const icon = step.ok ? '✓' : '✗';
+      const icon = step.ok ? 'OK' : 'ERR';
       const ms = step.latency_ms ? ` (${step.latency_ms} мс)` : '';
       line.textContent = `[${icon}] ${step.label}: ${step.detail}${ms}`;
       out.appendChild(line);
@@ -1526,7 +1556,7 @@ async function runYouTubeDiagnostic() {
     const meta = document.createElement('div');
     meta.style.cssText = 'margin-top: 4px; font-size: 11px; color: var(--color-muted);';
     const dpiTools = Array.isArray(data.system_dpi_bypass?.tools) ? data.system_dpi_bypass.tools : [];
-    meta.textContent = `yt-dlp: ${data.yt_dlp_available ? 'установлен ✓' : 'не найден (будет использован iframe)'}`
+    meta.textContent = `yt-dlp: ${data.yt_dlp_available ? 'установлен' : 'не найден (будет использован iframe)'}`
       + (dpiTools.length ? ` · Системный обход: ${dpiTools.join(', ')}` : '');
     out.appendChild(meta);
 
@@ -1535,7 +1565,7 @@ async function runYouTubeDiagnostic() {
       applyBtn.type = 'button';
       applyBtn.className = 'btn-action';
       applyBtn.style.cssText = 'margin-top: 8px; font-size: 11px;';
-      applyBtn.textContent = `[ ПРИМЕНИТЬ РЕКОМЕНДУЕМЫЙ РЕЖИМ: ${data.recommended_mode.toUpperCase()} ]`;
+      applyBtn.textContent = `Применить режим: ${data.recommended_mode}`;
       applyBtn.onclick = () => {
         const trSel = document.getElementById('network-transport');
         if (trSel) trSel.value = data.recommended_mode;
@@ -1543,12 +1573,12 @@ async function runYouTubeDiagnostic() {
           const pIn = document.getElementById('network-proxy-url');
           if (pIn) pIn.value = data.recommended_proxy_url;
         }
-        showStatus('[ Режим подставлен — нажмите СОХРАНИТЬ НАСТРОЙКИ ]');
+        showStatus('Режим подставлен, нажмите «Сохранить настройки»');
       };
       out.appendChild(applyBtn);
     }
   } catch (err) {
-    if (out) out.textContent = `[ ✗ Ошибка диагностики: ${err.message} ]`;
+    if (out) out.textContent = `Ошибка диагностики: ${err.message}`;
   } finally {
     if (btn) btn.disabled = false;
   }

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>VOKIRY // Twitch Panel Constructor</title>
+  <title>Vokiry · Панели Twitch</title>
   <link rel="icon" type="image/svg+xml" href="../assets/brand/favicon.svg">
   <link rel="stylesheet" href="../base/fonts.css">
   <link rel="stylesheet" href="../tokens/tokens.css">
@@ -12,118 +12,97 @@
   <link rel="stylesheet" href="panels.css">
 </head>
 <body class="vk-studio-canvas">
-  <!-- Header -->
-  <div class="vk-frame page-header-frame">
-    <svg class="vk-cross vk-cross--tl" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
-    <svg class="vk-cross vk-cross--tr" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
-    <svg class="vk-cross vk-cross--bl" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
-    <svg class="vk-cross vk-cross--br" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
-    <header class="page-header vk-cell--hero">
-      <div style="display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 16px;">
-        <div>
-          <div class="page-header__brand">
-            <svg class="page-header__mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="28" height="28" fill="none" role="img" aria-label="Vokiry Mark">
-              <defs>
-                <linearGradient id="vokiry-glacial-panels" x1="15" y1="6" x2="32" y2="30" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stop-color="var(--vk-accent)"/>
-                  <stop offset="55%" stop-color="var(--vk-accent-deep)"/>
-                  <stop offset="100%" stop-color="var(--vk-soul)"/>
-                </linearGradient>
-              </defs>
-              <polygon points="3,6 9,6 17,30 11,30" fill="var(--vk-text-primary)"/>
-              <polygon points="19,6 24.5,6 17.85,25.95 15.1,17.7" fill="url(#vokiry-glacial-panels)"/>
-              <polygon points="27,6 33,6 25,30 19,30" fill="url(#vokiry-glacial-panels)"/>
-            </svg>
-            <div class="page-header__title">VOKIRY // TWITCH PANELS</div>
+  <div class="panels-shell">
+    <!-- Top Studio Header -->
+    <div class="vk-frame">
+      <header class="page-header vk-cell--hero">
+        <div class="page-header__brand">
+          <img class="page-header__mark" src="../assets/brand/vokiry-mark.svg" alt="Vokiry" width="24" height="24">
+          <div>
+            <h1 class="page-header__title">Панели Twitch</h1>
+            <p class="page-header__sub">Конструктор карточек и баннеров 320px (640px @ 2x)</p>
           </div>
-          <div class="page-header__sub">Multi-format Channel Panel Constructor · 320px width (640px @ 2x Retina) · Swiss Obsidian</div>
         </div>
-        <div class="toolbar__group">
-          <span style="font-size: 10px; color: var(--color-muted); letter-spacing: 0.08em; text-transform: uppercase;">Global Mode:</span>
-          <button class="toolbar__btn toolbar__btn--accent" id="global-mode-card" onclick="setGlobalMode('card')">[ ALL CARDS ]</button>
-          <button class="toolbar__btn" id="global-mode-banner" onclick="setGlobalMode('banner')">[ ALL BANNERS ]</button>
+
+        <div class="header-controls">
+          <div class="vk-segmented" role="group" aria-label="Режим панелей">
+            <button type="button" class="vk-segmented__item is-active" id="global-mode-card" onclick="setGlobalMode('card')">Карточки</button>
+            <button type="button" class="vk-segmented__item" id="global-mode-banner" onclick="setGlobalMode('banner')">Баннеры</button>
+          </div>
+
+          <select class="add-template-select" id="add-template-select" aria-label="Добавить панель по шаблону" onchange="if (this.value) { addPanel(this.value); this.value = ''; }">
+            <option value="">Добавить панель...</option>
+            <option value="about">О канале</option>
+            <option value="schedule">Расписание</option>
+            <option value="donate">Донат</option>
+            <option value="specs">Конфигурация ПК</option>
+            <option value="faq">Частые вопросы</option>
+            <option value="social">Соцсети</option>
+            <option value="rules">Правила чата</option>
+            <option value="commands">Команды бота</option>
+            <option value="custom">Пустая панель</option>
+          </select>
+
+          <button type="button" class="vk-btn vk-btn--secondary vk-btn--sm" onclick="exportConfigJson()">Экспорт JSON</button>
+          <label class="vk-btn vk-btn--secondary vk-btn--sm">
+            Импорт JSON
+            <input type="file" id="import-json-file" accept=".json" style="display: none;" onchange="importConfigJson(event)">
+          </label>
+          <button type="button" class="vk-btn vk-btn--danger vk-btn--sm" onclick="resetToDefaults()">Сбросить</button>
         </div>
-      </div>
-    </header>
-  </div>
-
-  <!-- Template & Preset Toolbar -->
-  <div class="toolbar">
-    <button class="toolbar__btn toolbar__btn--accent" onclick="addPanel('about')">+ ABOUT</button>
-    <button class="toolbar__btn toolbar__btn--accent" onclick="addPanel('schedule')">+ SCHEDULE</button>
-    <button class="toolbar__btn toolbar__btn--accent" onclick="addPanel('donate')">+ DONATE</button>
-    <button class="toolbar__btn toolbar__btn--accent" onclick="addPanel('specs')">+ PC SPECS</button>
-    <button class="toolbar__btn toolbar__btn--accent" onclick="addPanel('faq')">+ FAQ / Q&amp;A</button>
-    <button class="toolbar__btn toolbar__btn--accent" onclick="addPanel('social')">+ SOCIAL</button>
-    <button class="toolbar__btn toolbar__btn--accent" onclick="addPanel('rules')">+ RULES</button>
-    <button class="toolbar__btn toolbar__btn--accent" onclick="addPanel('commands')">+ COMMANDS</button>
-    <button class="toolbar__btn" onclick="addPanel('custom')">+ EMPTY CUSTOM</button>
-
-    <div style="margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap;">
-      <button class="toolbar__btn" onclick="openMarkdownModal()">[ ⎘ ALL MARKDOWN ]</button>
-      <button class="toolbar__btn" onclick="exportConfigJson()">[ EXPORT JSON ]</button>
-      <label class="toolbar__btn" style="cursor: pointer;">
-        [ IMPORT JSON ]
-        <input type="file" id="import-json-file" accept=".json" style="display: none;" onchange="importConfigJson(event)">
-      </label>
-      <button class="toolbar__btn toolbar__btn--danger" onclick="resetToDefaults()">[ RESET DEFAULTS ]</button>
+      </header>
     </div>
-  </div>
 
-  <!-- Constructor Workspace -->
-  <main class="generator">
-    <div class="editor-shell vk-frame">
-      <svg class="vk-cross vk-cross--tl" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
-      <svg class="vk-cross vk-cross--tr" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
-      <svg class="vk-cross vk-cross--bl" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
-      <svg class="vk-cross vk-cross--br" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
-      <div class="editor vk-matrix" id="editor-list">
-        <!-- Panel editors rendered dynamically -->
+    <!-- Full-Width 2-Pane Studio -->
+    <main class="generator">
+      <div class="editor-shell vk-frame">
+        <div class="editor vk-matrix" id="editor-list"></div>
       </div>
-    </div>
-    <div class="preview">
-      <div class="preview__header">
-        <span class="preview__label">Live Canvas Preview</span>
-        <span class="preview__tag" id="preview-mode-tag">[ 320px // 2X RETINA ]</span>
-      </div>
-      <div id="preview-list">
-        <!-- Live canvases rendered here -->
-      </div>
-    </div>
-  </main>
 
-  <!-- Floating Action Dock -->
-  <div class="action-dock" id="action-dock">
-    <button class="action-dock__btn action-dock__btn--primary vk-btn--ink" onclick="downloadAll()">
-      ↓ DOWNLOAD ALL PNG (<span id="dock-panel-count">0</span>)
-    </button>
-    <button class="action-dock__btn" onclick="openMarkdownModal()">
-      MD ⎘ COPY TWITCH MARKDOWN
-    </button>
+      <aside class="preview-rail vk-frame">
+        <div class="preview__header">
+          <span class="preview__label">Предпросмотр</span>
+          <div class="vk-segmented" role="group" aria-label="Фон Twitch">
+            <button type="button" class="vk-segmented__item is-active" id="preview-bg-dark" onclick="setPreviewBg('dark')">Тёмный</button>
+            <button type="button" class="vk-segmented__item" id="preview-bg-light" onclick="setPreviewBg('light')">Светлый</button>
+          </div>
+        </div>
+
+        <div class="preview__scroll is-dark" id="preview-scroll">
+          <div id="preview-list"></div>
+        </div>
+
+        <div class="preview__footer">
+          <button type="button" class="vk-btn--ink" onclick="downloadAll()">
+            Скачать все PNG (<span id="dock-panel-count">0</span>)
+          </button>
+          <button type="button" class="vk-btn vk-btn--secondary" onclick="openMarkdownModal()">
+            Markdown
+          </button>
+        </div>
+      </aside>
+    </main>
   </div>
 
   <!-- Markdown Modal -->
   <div class="modal-overlay" id="markdown-modal">
     <div class="modal-box">
       <div class="modal-box__header">
-        <div class="modal-box__title">TWITCH CHANNEL MARKDOWN BUNDLE</div>
-        <button class="panel-editor__btn" onclick="closeMarkdownModal()">✕ CLOSE</button>
+        <div class="modal-box__title">Markdown для описаний панелей</div>
+        <button type="button" class="vk-btn vk-btn--ghost vk-btn--sm" onclick="closeMarkdownModal()">Закрыть</button>
       </div>
-      <p style="font-size: 11px; color: var(--color-muted); margin-bottom: 12px; line-height: 1.5;">
-        Paste this Markdown into the description box under each corresponding Twitch panel.
-      </p>
+      <p class="modal-box__hint">Вставьте нужный блок в поле описания под соответствующей панелью на Twitch.</p>
       <textarea class="modal-box__textarea" id="markdown-bundle-text" readonly></textarea>
       <div class="modal-box__footer">
-        <button class="action-dock__btn" onclick="downloadMarkdownFile()">↓ SAVE .MD FILE</button>
-        <button class="action-dock__btn action-dock__btn--primary vk-btn--ink" onclick="copyMarkdownBundle()">⎘ COPY TO CLIPBOARD</button>
+        <button type="button" class="vk-btn vk-btn--secondary" onclick="downloadMarkdownFile()">Сохранить .md</button>
+        <button type="button" class="vk-btn--ink" onclick="copyMarkdownBundle()">Скопировать всё</button>
       </div>
     </div>
   </div>
 
   <!-- Toast -->
-  <div class="toast" id="toast"></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <!-- External modular script -->
   <script src="../components/api-client.js"></script>
   <script src="panels.js"></script>
 </body>

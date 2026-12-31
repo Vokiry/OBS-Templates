@@ -431,17 +431,19 @@
     const ctx = canvas.getContext('2d');
     ctx.scale(scale, scale);
 
-    // 1. Background
+    // 1. Background & Subtle Border
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, width, height);
 
-    // 2. Outer Border
     ctx.strokeStyle = border;
     ctx.lineWidth = 1;
     ctx.strokeRect(0.5, 0.5, width - 1, height - 1);
 
-    const title = (panel.title || 'UNTITLED').toUpperCase();
-    const tag = (panel.tag || 'VOKIRY').toUpperCase();
+    const title = String(panel.title || 'UNTITLED');
+    const tag = String(panel.tag || 'VOKIRY').toUpperCase();
+    const firstTextBlock = Array.isArray(panel.blocks)
+      ? panel.blocks.find(b => b && b.type === 'text' && String(b.content || '').trim())
+      : null;
 
     if (mode === 'banner') {
       const v = panel.bannerVariant || 'standard';
@@ -449,77 +451,68 @@
       if (v === 'mini') {
         drawSpecularBeam(ctx, 1, 1, width - 2, 1.5, colors);
         ctx.fillStyle = accent;
-        ctx.fillRect(1, 1, 3, height - 2);
+        ctx.fillRect(1, 1, 2, height - 2);
         drawVokiryMark(ctx, 12, 16, 18, colors);
 
-        ctx.font = `700 13px ${displayFont}`;
+        ctx.font = `600 13px ${displayFont}`;
         ctx.fillStyle = text;
         ctx.textAlign = 'left';
-        ctx.fillText(title, 36, 30, width - 110);
+        ctx.fillText(title.toUpperCase(), 38, 30, width - 116);
 
-        ctx.font = `600 10px ${font}`;
+        ctx.font = `500 10px ${font}`;
         ctx.fillStyle = muted;
         ctx.textAlign = 'right';
-        ctx.fillText(`[ ${tag} ]`, width - 14, 30);
+        ctx.fillText(tag, width - 14, 30);
       } else if (v === 'hero') {
         drawSpecularBeam(ctx, 1, 1, width - 2, 2, colors);
-        drawVokiryMark(ctx, 14, 13, 18, colors);
+        drawVokiryMark(ctx, 14, 14, 18, colors);
 
-        ctx.font = `600 10px ${font}`;
+        ctx.font = `500 10px ${font}`;
         ctx.fillStyle = muted;
         ctx.textAlign = 'left';
-        ctx.fillText(`VOKIRY // ${tag}`, 38, 26);
+        ctx.fillText(`VOKIRY · ${tag}`, 38, 27);
 
-        ctx.font = `700 20px ${displayFont}`;
+        ctx.font = `600 20px ${displayFont}`;
         ctx.fillStyle = text;
-        ctx.fillText(title, 14, 62, width - 44);
+        ctx.fillText(title.toUpperCase(), 14, 64, width - 44);
 
-        ctx.font = `400 11px ${bodyFont}`;
-        ctx.fillStyle = muted;
-        ctx.fillText('CHANNEL SPECIFICATION & INFO', 14, 88);
+        const heroSub = firstTextBlock ? String(firstTextBlock.content).trim() : '';
+        if (heroSub) {
+          ctx.font = `400 11.5px ${bodyFont}`;
+          ctx.fillStyle = muted;
+          ctx.fillText(heroSub, 14, 90, width - 28);
+        }
 
         ctx.fillStyle = accent;
         ctx.fillRect(width - 20, 52, 6, 6);
-        ctx.fillStyle = accent;
-        ctx.fillRect(1, height - 5, 5, 4);
-        ctx.fillStyle = colors.soul;
-        ctx.fillRect(width - 6, height - 5, 5, 4);
       } else {
         drawSpecularBeam(ctx, 1, 1, width - 2, 1.5, colors);
         drawVokiryMark(ctx, 14, 12, 16, colors);
 
-        ctx.font = `600 10px ${font}`;
+        ctx.font = `500 10px ${font}`;
         ctx.fillStyle = muted;
         ctx.textAlign = 'left';
-        ctx.fillText(`VOKIRY // ${tag}`, 36, 24);
+        ctx.fillText(`VOKIRY · ${tag}`, 36, 24);
 
-        ctx.font = `700 17px ${displayFont}`;
+        ctx.font = `600 17px ${displayFont}`;
         ctx.fillStyle = text;
-        ctx.fillText(title, 14, 54, width - 44);
+        ctx.fillText(title.toUpperCase(), 14, 56, width - 44);
 
-        ctx.font = `600 10px ${font}`;
-        ctx.fillStyle = muted;
-        ctx.textAlign = 'right';
-        ctx.fillText(`[ ${tag} ]`, width - 14, 24);
         ctx.fillStyle = accent;
-        ctx.fillRect(width - 20, 46, 6, 6);
-        ctx.fillStyle = accent;
-        ctx.fillRect(1, height - 4, 4, 3);
-        ctx.fillStyle = colors.soul;
-        ctx.fillRect(width - 5, height - 4, 4, 3);
+        ctx.fillRect(width - 20, 48, 6, 6);
       }
     } else {
       ctx.fillStyle = colors.headerTint;
       ctx.fillRect(1, 1, width - 2, 36);
       drawSpecularBeam(ctx, 1, 1, width - 2, 1.5, colors);
-      drawVokiryMark(ctx, 12, 11, 16, colors);
+      drawVokiryMark(ctx, 14, 11, 16, colors);
 
-      ctx.font = `700 13px ${font}`;
-      ctx.fillStyle = accent;
+      ctx.font = `600 13px ${bodyFont}`;
+      ctx.fillStyle = text;
       ctx.textAlign = 'left';
-      ctx.fillText(`[ ${title} ]`, 34, 23, width - 110);
+      ctx.fillText(title.toUpperCase(), 38, 24, width - 116);
 
-      ctx.font = `600 10px ${font}`;
+      ctx.font = `500 10px ${font}`;
       ctx.fillStyle = muted;
       ctx.textAlign = 'right';
       ctx.fillText(tag, width - 14, 23);
@@ -593,9 +586,11 @@
             y += 3;
           }
         } else if (entry.type === 'tags') {
-          ctx.font = `700 10px ${font}`;
+          ctx.font = `500 10px ${font}`;
           for (const p of entry.placed) {
             const ty = y + p.row * 22;
+            ctx.fillStyle = 'rgba(137, 220, 235, 0.08)';
+            ctx.fillRect(p.x, ty - 11.5, p.w, 16);
             ctx.strokeStyle = colors.accentDim;
             ctx.strokeRect(p.x + 0.5, ty - 11.5, p.w, 16);
             ctx.fillStyle = accent;
@@ -603,20 +598,25 @@
           }
           y += entry.rows * 22 + 8;
         } else if (entry.type === 'link') {
-          ctx.font = `700 12px ${font}`;
+          ctx.font = `600 12px ${font}`;
           ctx.fillStyle = accent;
           ctx.fillText('→', 14, y);
 
-          ctx.font = `600 12.5px ${bodyFont}`;
+          ctx.font = `500 12.5px ${bodyFont}`;
           ctx.fillStyle = text;
-          ctx.fillText(block.label || 'Link', 32, y, 120);
+          const labelStr = String(block.label || 'Ссылка');
+          ctx.fillText(labelStr, 30, y, 126);
 
           if (block.url) {
             ctx.textAlign = 'right';
             ctx.font = `400 11px ${font}`;
-            ctx.fillStyle = accent;
-            const cleanUrl = block.url.replace(/^https?:\/\//i, '').slice(0, 24);
-            ctx.fillText(cleanUrl, width - 14, y);
+            ctx.fillStyle = muted;
+            const maxUrlW = width - 166;
+            let cleanUrl = String(block.url).replace(/^https?:\/\//i, '');
+            while (cleanUrl.length > 4 && ctx.measureText(cleanUrl).width > maxUrlW) {
+              cleanUrl = cleanUrl.slice(0, -2) + '…';
+            }
+            ctx.fillText(cleanUrl, width - 14, y, maxUrlW);
             ctx.textAlign = 'left';
           }
           y += 26;
@@ -813,11 +813,23 @@
     panels.forEach(p => { p.mode = mode; });
     const cardBtn = document.getElementById('global-mode-card');
     const bannerBtn = document.getElementById('global-mode-banner');
-    if (cardBtn) cardBtn.className = mode === 'card' ? 'toolbar__btn toolbar__btn--accent' : 'toolbar__btn';
-    if (bannerBtn) bannerBtn.className = mode === 'banner' ? 'toolbar__btn toolbar__btn--accent' : 'toolbar__btn';
+    if (cardBtn) cardBtn.classList.toggle('is-active', mode === 'card');
+    if (bannerBtn) bannerBtn.classList.toggle('is-active', mode === 'banner');
     renderAll();
     saveState();
   }
+
+  window.setPreviewBg = function(theme) {
+    const scroll = document.getElementById('preview-scroll');
+    const darkBtn = document.getElementById('preview-bg-dark');
+    const lightBtn = document.getElementById('preview-bg-light');
+    if (scroll) {
+      scroll.classList.toggle('is-dark', theme !== 'light');
+      scroll.classList.toggle('is-light', theme === 'light');
+    }
+    if (darkBtn) darkBtn.classList.toggle('is-active', theme !== 'light');
+    if (lightBtn) lightBtn.classList.toggle('is-active', theme === 'light');
+  };
 
   window.addPanel = function(type) {
     const factory = TEMPLATES[type];
@@ -1118,27 +1130,27 @@
     let html = `<div class="panel-editor__header">
       <div class="panel-editor__title-wrap">
         <span class="panel-editor__title">${esc(panel.title)}</span>
-        <span style="font-size:10px; color:var(--color-muted);">#${panel.id}</span>
+        <span class="panel-editor__index">#${panel.id}</span>
       </div>
       <div class="panel-editor__actions">
-        <button class="panel-editor__btn ${isCard ? 'panel-editor__btn--active' : ''}" onclick="togglePanelMode(${panel.id})">${isCard ? 'CARD' : 'BANNER'}</button>
-        <button class="panel-editor__btn" onclick="copySingleMarkdown(${panel.id})" title="Copy Markdown for Twitch">MD ⎘</button>
-        <button class="panel-editor__btn" onclick="movePanel(${panel.id}, -1)" title="Move Up">↑</button>
-        <button class="panel-editor__btn" onclick="movePanel(${panel.id}, 1)" title="Move Down">↓</button>
-        <button class="panel-editor__btn panel-editor__btn--download" onclick="downloadPanel(${panel.id})" title="Download PNG">↓ PNG</button>
-        <button class="panel-editor__btn panel-editor__btn--danger" onclick="removePanel(${panel.id})" title="Remove">✕</button>
+        <button type="button" class="panel-editor__btn ${isCard ? 'panel-editor__btn--active' : ''}" onclick="togglePanelMode(${panel.id})">${isCard ? 'Карточка' : 'Баннер'}</button>
+        <button type="button" class="panel-editor__btn" onclick="copySingleMarkdown(${panel.id})" title="Скопировать Markdown">Markdown</button>
+        <button type="button" class="panel-editor__btn" onclick="movePanel(${panel.id}, -1)" title="Поднять выше">↑</button>
+        <button type="button" class="panel-editor__btn" onclick="movePanel(${panel.id}, 1)" title="Опустить ниже">↓</button>
+        <button type="button" class="panel-editor__btn panel-editor__btn--download" onclick="downloadPanel(${panel.id})" title="Скачать PNG">PNG</button>
+        <button type="button" class="panel-editor__btn panel-editor__btn--danger" onclick="removePanel(${panel.id})" title="Удалить панель">Удалить</button>
       </div>
     </div>`;
 
     // Metadata (Title, Tag)
     html += `<div class="panel-editor__meta">
       <div>
-        <label class="field__label">Header Title</label>
+        <label class="field__label">Заголовок</label>
         <input class="field__input" type="text" value="${esc(panel.title)}"
           oninput="updatePanelMeta(${panel.id}, 'title', this.value)">
       </div>
       <div>
-        <label class="field__label">Tag / Category</label>
+        <label class="field__label">Категория</label>
         <input class="field__input" type="text" value="${esc(panel.tag)}"
           oninput="updatePanelMeta(${panel.id}, 'tag', this.value)">
       </div>
@@ -1148,10 +1160,10 @@
     if (!isCard) {
       const curV = panel.bannerVariant || 'standard';
       html += `<div class="panel-editor__mode-strip">
-        <span class="panel-editor__mode-label">Banner Height:</span>
-        <button class="panel-editor__btn ${curV === 'mini' ? 'panel-editor__btn--active' : ''}" onclick="updatePanelMeta(${panel.id}, 'bannerVariant', 'mini')">MINI (50px)</button>
-        <button class="panel-editor__btn ${curV === 'standard' ? 'panel-editor__btn--active' : ''}" onclick="updatePanelMeta(${panel.id}, 'bannerVariant', 'standard')">STANDARD (80px)</button>
-        <button class="panel-editor__btn ${curV === 'hero' ? 'panel-editor__btn--active' : ''}" onclick="updatePanelMeta(${panel.id}, 'bannerVariant', 'hero')">HERO (110px)</button>
+        <span class="panel-editor__mode-label">Высота баннера:</span>
+        <button type="button" class="panel-editor__btn ${curV === 'mini' ? 'panel-editor__btn--active' : ''}" onclick="updatePanelMeta(${panel.id}, 'bannerVariant', 'mini')">Мини (50px)</button>
+        <button type="button" class="panel-editor__btn ${curV === 'standard' ? 'panel-editor__btn--active' : ''}" onclick="updatePanelMeta(${panel.id}, 'bannerVariant', 'standard')">Стандарт (80px)</button>
+        <button type="button" class="panel-editor__btn ${curV === 'hero' ? 'panel-editor__btn--active' : ''}" onclick="updatePanelMeta(${panel.id}, 'bannerVariant', 'hero')">Большой (110px)</button>
       </div>`;
     }
 
@@ -1164,15 +1176,15 @@
 
     // Add Block Bar
     html += `<div class="add-block-bar">
-      <span class="add-block-bar__label">+ ADD BLOCK:</span>
-      <button class="add-block-bar__btn" onclick="addBlock(${panel.id}, 'text')">TEXT</button>
-      <button class="add-block-bar__btn" onclick="addBlock(${panel.id}, 'kv')">KEY-VAL</button>
-      <button class="add-block-bar__btn" onclick="addBlock(${panel.id}, 'qa')">Q&amp;A</button>
-      <button class="add-block-bar__btn" onclick="addBlock(${panel.id}, 'list')">LIST</button>
-      <button class="add-block-bar__btn" onclick="addBlock(${panel.id}, 'tags')">TAGS</button>
-      <button class="add-block-bar__btn" onclick="addBlock(${panel.id}, 'link')">LINK</button>
-      <button class="add-block-bar__btn" onclick="addBlock(${panel.id}, 'divider')">DIVIDER</button>
-      <button class="add-block-bar__btn" onclick="addBlock(${panel.id}, 'progress')">PROGRESS</button>
+      <span class="add-block-bar__label">Добавить блок:</span>
+      <button type="button" class="add-block-bar__btn" onclick="addBlock(${panel.id}, 'text')">Текст</button>
+      <button type="button" class="add-block-bar__btn" onclick="addBlock(${panel.id}, 'kv')">Ключ-значение</button>
+      <button type="button" class="add-block-bar__btn" onclick="addBlock(${panel.id}, 'qa')">Вопрос-ответ</button>
+      <button type="button" class="add-block-bar__btn" onclick="addBlock(${panel.id}, 'list')">Список</button>
+      <button type="button" class="add-block-bar__btn" onclick="addBlock(${panel.id}, 'tags')">Теги</button>
+      <button type="button" class="add-block-bar__btn" onclick="addBlock(${panel.id}, 'link')">Ссылка</button>
+      <button type="button" class="add-block-bar__btn" onclick="addBlock(${panel.id}, 'divider')">Разделитель</button>
+      <button type="button" class="add-block-bar__btn" onclick="addBlock(${panel.id}, 'progress')">Прогресс</button>
     </div>`;
 
     div.innerHTML = html;
@@ -1180,13 +1192,23 @@
   }
 
   function createBlockEditorHtml(panelId, block, bIdx) {
+    const BLOCK_LABELS = {
+      text: 'Текст',
+      kv: 'Ключ-значение',
+      qa: 'Вопрос-ответ',
+      list: 'Список',
+      tags: 'Теги',
+      link: 'Ссылка',
+      divider: 'Разделитель',
+      progress: 'Прогресс',
+    };
     let bHtml = `<div class="block-item">
       <div class="block-item__header">
-        <span class="block-item__tag">[ ${esc(block.type.toUpperCase())} ]</span>
+        <span class="block-item__tag">${esc(BLOCK_LABELS[block.type] || block.type)}</span>
         <div class="block-item__actions">
-          <button class="block-item__btn" onclick="moveBlock(${panelId}, ${bIdx}, -1)" title="Move Block Up">↑</button>
-          <button class="block-item__btn" onclick="moveBlock(${panelId}, ${bIdx}, 1)" title="Move Block Down">↓</button>
-          <button class="block-item__btn block-item__btn--del" onclick="removeBlock(${panelId}, ${bIdx})" title="Delete Block">✕</button>
+          <button type="button" class="block-item__btn" onclick="moveBlock(${panelId}, ${bIdx}, -1)" title="Выше">↑</button>
+          <button type="button" class="block-item__btn" onclick="moveBlock(${panelId}, ${bIdx}, 1)" title="Ниже">↓</button>
+          <button type="button" class="block-item__btn block-item__btn--del" onclick="removeBlock(${panelId}, ${bIdx})" title="Удалить">Удалить</button>
         </div>
       </div>`;
 

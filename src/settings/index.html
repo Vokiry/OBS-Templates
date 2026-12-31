@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>VOKIRY // Configuration</title>
+  <title>Vokiry · Настройки</title>
   <link rel="icon" type="image/svg+xml" href="../assets/brand/favicon.svg">
   <link rel="stylesheet" href="../base/fonts.css">
   <link rel="stylesheet" href="../tokens/tokens.css">
@@ -12,816 +12,726 @@
   <link rel="stylesheet" href="settings.css">
 </head>
 <body class="vk-studio-canvas">
-  <div class="settings-page">
-    <!-- Header -->
-    <div class="vk-frame">
-      <svg class="vk-cross vk-cross--tl" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
-      <svg class="vk-cross vk-cross--tr" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
-      <svg class="vk-cross vk-cross--bl" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
-      <svg class="vk-cross vk-cross--br" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
-      <header class="settings-header vk-cell--hero">
-        <div class="settings-header__brand">
-          <svg class="settings-header__mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="26" height="26" fill="none" role="img" aria-label="Vokiry Mark">
-            <defs>
-              <linearGradient id="vokiry-glacial-settings" x1="15" y1="6" x2="32" y2="30" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="var(--vk-accent)"/>
-                <stop offset="55%" stop-color="var(--vk-accent-deep)"/>
-                <stop offset="100%" stop-color="var(--vk-soul)"/>
-              </linearGradient>
-            </defs>
-            <polygon points="3,6 9,6 17,30 11,30" fill="var(--vk-text-primary)"/>
-            <polygon points="19,6 24.5,6 17.85,25.95 15.1,17.7" fill="url(#vokiry-glacial-settings)"/>
-            <polygon points="27,6 33,6 25,30 19,30" fill="url(#vokiry-glacial-settings)"/>
-          </svg>
-          <div class="settings-header__title">VOKIRY // CONFIGURATION</div>
+  <div class="app-shell">
+    <!-- Left Sidebar (240px desktop / compact top bar + horizontal tabs on mobile) -->
+    <aside class="sidebar">
+      <div class="sidebar__brand-row">
+        <div class="sidebar__brand">
+          <img src="../assets/brand/vokiry-mark.svg" alt="Vokiry" width="22" height="22">
+          <div class="sidebar__brand-text">
+            <span class="sidebar__wordmark">vokiry</span>
+            <span class="sidebar__subtitle">Настройки</span>
+          </div>
         </div>
-        <div class="settings-header__actions">
-          <a href="/panels" target="_blank" rel="noopener noreferrer" class="settings-link">[ TWITCH PANELS ]</a>
-          <a href="/dock" target="_blank" rel="noopener noreferrer" class="settings-link">[ OBS DOCK ]</a>
-          <span class="settings-link settings-status-pill" id="server-status"><span class="vk-lamp vk-lamp--off"></span><span>CONNECTING...</span></span>
-        </div>
-      </header>
-    </div>
-
-    <!-- Module 00: Quick-Start & System Doctor (Widescreen Overview) -->
-    <div class="vk-frame">
-      <svg class="vk-cross vk-cross--tl" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
-      <svg class="vk-cross vk-cross--tr" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
-      <svg class="vk-cross vk-cross--bl" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
-      <svg class="vk-cross vk-cross--br" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
-      <section class="settings-card doctor-card" id="doctor-card">
-      <div class="settings-card__header">
-        <span class="settings-card__label" style="color: var(--color-accent);">[ 00 // БЫСТРЫЙ СТАРТ И ДИАГНОСТИКА СИСТЕМЫ (SYSTEM DOCTOR) ]</span>
-        <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-          <button type="button" class="btn-action" style="padding: 2px 8px; font-size: 10px;" onclick="runSystemDoctor()">[ ⟳ ДИАГНОСТИКА ]</button>
-          <button type="button" class="btn-action" id="btn-backup-export" style="padding: 2px 8px; font-size: 10px;" onclick="downloadBackupZip()" title="Скачать единый ZIP-архив с config.toml, звуками и сценами">[ ⎘ СКАЧАТЬ БЭКАП (.ZIP) ]</button>
-          <label class="btn-action" style="padding: 2px 8px; font-size: 10px; cursor: pointer;" title="Восстановить всю систему из ZIP-архива">
-            [ ⎗ ВОССТАНОВИТЬ ]
-            <input type="file" id="backup-file-input" accept=".zip" style="display: none;" onchange="handleBackupRestore(this)">
-          </label>
-        </div>
+        <span class="sidebar__status" id="server-status"><span class="vk-lamp vk-lamp--off"></span><span>Подключение</span></span>
       </div>
 
-      <!-- 3-Step Quick Start for Beginners -->
-      <div class="quick-start-grid">
-        <div class="quick-step">
-          <span class="quick-step__num">ШАГ 1</span>
-          <div class="quick-step__content">
-            <span class="quick-step__title">Twitch канал</span>
-            <span class="quick-step__desc">Введи логин в Модуле 02 и нажми кнопку Сохранить</span>
-          </div>
-        </div>
+      <nav class="sidebar__nav" aria-label="Разделы настроек">
+        <button type="button" class="nav-item is-active" data-section="doctor" onclick="switchSection('doctor')">
+          <svg class="vk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>
+          <span>Диагностика</span>
+        </button>
+        <button type="button" class="nav-item" data-section="appearance" onclick="switchSection('appearance')">
+          <svg class="vk-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+          <span>Вид и сцены</span>
+        </button>
+        <button type="button" class="nav-item" data-section="chat-tts" onclick="switchSection('chat-tts')">
+          <svg class="vk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span>Чат и озвучка</span>
+        </button>
+        <button type="button" class="nav-item" data-section="alerts-goal" onclick="switchSection('alerts-goal')">
+          <svg class="vk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <span>Алерты и сбор</span>
+        </button>
+        <button type="button" class="nav-item" data-section="integrations" onclick="switchSection('integrations')">
+          <svg class="vk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+          <span>Интеграции</span>
+        </button>
+        <button type="button" class="nav-item" data-section="media-network" onclick="switchSection('media-network')">
+          <svg class="vk-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a13 13 0 0 0 0 18M12 3a13 13 0 0 1 0 18"/></svg>
+          <span>Медиа и сеть</span>
+        </button>
+      </nav>
 
-        <div class="quick-step">
-          <span class="quick-step__num">ШАГ 2</span>
-          <div class="quick-step__content">
-            <span class="quick-step__title">Пульт в OBS</span>
-            <button type="button" class="quick-step__btn" onclick="copyDockUrl()">[ ⎘ Скопировать URL Дока OBS ]</button>
-          </div>
-        </div>
+      <div class="sidebar__footer">
+        <a href="/dock" target="_blank" rel="noopener noreferrer" class="sidebar__link">
+          <svg class="vk-icon vk-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16"/><path d="M9 4v16"/></svg>
+          <span>Пульт OBS</span>
+        </a>
+        <a href="/panels" target="_blank" rel="noopener noreferrer" class="sidebar__link">
+          <svg class="vk-icon vk-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18"/><path d="M3 9h18M9 21V9"/></svg>
+          <span>Панели Twitch</span>
+        </a>
+        <a href="/preview" target="_blank" rel="noopener noreferrer" class="sidebar__link">
+          <svg class="vk-icon vk-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>
+          <span>Витрина оверлеев</span>
+        </a>
+        <a href="/src/transitions/preview.html" target="_blank" rel="noopener noreferrer" class="sidebar__link">
+          <svg class="vk-icon vk-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          <span>Переходы сцен</span>
+        </a>
+      </div>
+    </aside>
 
-        <div class="quick-step">
-          <span class="quick-step__num">ШАГ 3</span>
-          <div class="quick-step__content">
-            <span class="quick-step__title">Проверка эфира</span>
-            <div style="display: flex; gap: 6px; margin-top: 4px;">
-              <button type="button" class="test-alert-btn" style="padding: 3px 8px; font-size: 10px;" onclick="fireTestAlert('donate')">Тест Доната</button>
-              <button type="button" class="test-alert-btn" style="padding: 3px 8px; font-size: 10px;" onclick="testTtsVoice()">Тест TTS</button>
+    <!-- Main Workspace -->
+    <div class="workspace">
+      <main class="settings-page">
+
+        <!-- Section 1: Диагностика -->
+        <div class="settings-section is-active" data-section="doctor" id="section-doctor">
+          <div class="section-head">
+            <h2 class="section-title">Диагностика и быстрый старт</h2>
+            <p class="section-desc">Проверка состояния моста, подключённых оверлеев OBS, интеграций и резервных копий.</p>
+          </div>
+
+          <div class="vk-frame">
+            <section class="settings-card vk-cell--hero" id="doctor-card">
+              <div class="settings-card__header">
+                <span class="settings-card__label">Состояние системы</span>
+                <div class="header-actions">
+                  <button type="button" class="vk-btn vk-btn--secondary vk-btn--sm" onclick="runSystemDoctor()">
+                    <svg class="vk-icon vk-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+                    <span>Обновить</span>
+                  </button>
+                  <button type="button" class="vk-btn vk-btn--secondary vk-btn--sm" id="btn-backup-export" onclick="downloadBackupZip()" title="Скачать ZIP-архив с config.toml, звуками и сценами">
+                    <svg class="vk-icon vk-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v4h16v-4"/></svg>
+                    <span>Скачать бэкап</span>
+                  </button>
+                  <label class="vk-btn vk-btn--secondary vk-btn--sm" title="Восстановить конфигурацию из ZIP-архива">
+                    <svg class="vk-icon vk-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m0 0-4 4m4-4 4 4M4 17v4h16v-4"/></svg>
+                    <span>Восстановить</span>
+                    <input type="file" id="backup-file-input" accept=".zip" style="display: none;" onchange="handleBackupRestore(this)">
+                  </label>
+                </div>
+              </div>
+
+              <!-- 2x5 Even Grid (zero orphan cells) -->
+              <div class="doctor-grid" id="doctor-status-grid">
+                <div class="doctor-badge" id="doc-server"><span class="vk-lamp vk-lamp--off"></span><span>Сервер: проверка</span></div>
+                <div class="doctor-badge" id="doc-overlays"><span class="vk-lamp vk-lamp--off"></span><span>Оверлеи OBS: 0 подключено</span></div>
+                <div class="doctor-badge" id="doc-chat"><span class="vk-lamp vk-lamp--off"></span><span>Twitch чат: проверка</span></div>
+                <div class="doctor-badge" id="doc-twitch"><span class="vk-lamp vk-lamp--off"></span><span>События Twitch: проверка</span></div>
+                <div class="doctor-badge" id="doc-da"><span class="vk-lamp vk-lamp--off"></span><span>DonationAlerts: проверка</span></div>
+                <div class="doctor-badge" id="doc-dx"><span class="vk-lamp vk-lamp--off"></span><span>DonateX: проверка</span></div>
+                <div class="doctor-badge" id="doc-sounds"><span class="vk-lamp vk-lamp--off"></span><span>Звуки: проверка</span></div>
+                <div class="doctor-badge" id="doc-tts"><span class="vk-lamp vk-lamp--off"></span><span>Озвучка TTS: проверка</span></div>
+                <div class="doctor-badge" id="doc-media"><span class="vk-lamp vk-lamp--off"></span><span>Медиаплеер: проверка</span></div>
+                <div class="doctor-badge" id="doc-network"><span class="vk-lamp vk-lamp--off"></span><span>YouTube релей: проверка</span></div>
+              </div>
+            </section>
+          </div>
+
+          <div class="vk-frame">
+            <div class="vk-matrix quick-start-matrix">
+              <div class="quick-step">
+                <span class="quick-step__title">Канал Twitch</span>
+                <span class="quick-step__desc">Укажите логин в разделе «Чат и озвучка» и сохраните настройки.</span>
+                <button type="button" class="vk-btn vk-btn--ghost vk-btn--sm" onclick="switchSection('chat-tts')">Открыть раздел</button>
+              </div>
+              <div class="quick-step">
+                <span class="quick-step__title">Пульт в OBS</span>
+                <span class="quick-step__desc">Добавьте адрес пульта как пользовательскую панель браузера в OBS.</span>
+                <button type="button" class="vk-btn vk-btn--secondary vk-btn--sm" onclick="copyDockUrl()">Скопировать URL</button>
+              </div>
+              <div class="quick-step">
+                <span class="quick-step__title">Проверка эфира</span>
+                <span class="quick-step__desc">Отправьте тестовый донат и озвучку, чтобы проверить звук в микшере.</span>
+                <div class="inline-actions">
+                  <button type="button" class="vk-btn vk-btn--secondary vk-btn--sm" onclick="fireTestAlert('donate')">Тест доната</button>
+                  <button type="button" class="vk-btn vk-btn--secondary vk-btn--sm" onclick="testTtsVoice()">Тест TTS</button>
+                </div>
+              </div>
             </div>
           </div>
         </div>
-      </div>
 
-      <!-- Live Diagnostics Status Grid -->
-      <div class="doctor-grid" id="doctor-status-grid">
-        <div class="doctor-badge" id="doc-server"><span class="vk-lamp vk-lamp--off"></span><span>Сервер: 127.0.0.1:8787</span></div>
-        <div class="doctor-badge" id="doc-overlays"><span class="vk-lamp vk-lamp--off"></span><span>Оверлеи OBS: 0 подключено</span></div>
-        <div class="doctor-badge" id="doc-chat"><span class="vk-lamp vk-lamp--off"></span><span>Twitch Чат: Проверка...</span></div>
-        <div class="doctor-badge" id="doc-twitch"><span class="vk-lamp vk-lamp--off"></span><span>Twitch Events: Проверка...</span></div>
-        <div class="doctor-badge" id="doc-da"><span class="vk-lamp vk-lamp--off"></span><span>DonationAlerts: Проверка...</span></div>
-        <div class="doctor-badge" id="doc-dx"><span class="vk-lamp vk-lamp--off"></span><span>DonateX: Проверка...</span></div>
-        <div class="doctor-badge" id="doc-sounds"><span class="vk-lamp vk-lamp--off"></span><span>Звуковой тракт: 8 файлов</span></div>
-        <div class="doctor-badge" id="doc-tts"><span class="vk-lamp vk-lamp--off"></span><span>Озвучка TTS: Проверка...</span></div>
-        <div class="doctor-badge" id="doc-media"><span class="vk-lamp vk-lamp--off"></span><span>Медиаплеер: Проверка...</span></div>
-        <div class="doctor-badge" id="doc-network"><span class="vk-lamp vk-lamp--off"></span><span>YouTube Relay: Проверка...</span></div>
-      </div>
-    </section>
-    </div>
-
-
-    <!-- 2-Column Responsive Dashboard Grid (Swiss Obsidian 1px Matrix) -->
-    <div class="settings-grid">
-      <!-- Left Column: Chat, Voice Synthesis & Screen Widgets -->
-      <div class="settings-col">
-        <div class="settings-col__title">// <span>SECTION A</span> : ЧАТ, ОЗВУЧКА И ВИДЖЕТЫ</div>
-        <div class="vk-frame">
-          <svg class="vk-cross vk-cross--tl" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
-          <svg class="vk-cross vk-cross--tr" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
-          <svg class="vk-cross vk-cross--bl" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
-          <svg class="vk-cross vk-cross--br" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
-          <div class="vk-matrix settings-col-matrix">
-
-    <!-- Module 01: Theme & Visual Appearance -->
-    <section class="settings-card" id="card-appearance">
-      <div class="settings-card__header">
-        <span class="settings-card__label">[ 01 // ТЕМА ОФОРМЛЕНИЯ И БРЕНДИНГ ]</span>
-        <span id="theme-active-tag" class="settings-status-pill" style="font-size: 10px; color: var(--color-accent); letter-spacing: var(--letter-spacing-mono); font-weight: 600;"><span class="vk-lamp vk-lamp--sky"></span><span>GLACIAL-HARMONY</span></span>
-      </div>
-      <div class="form-grid">
-        <div class="form-group" style="flex: 2;">
-          <label class="form-label" for="appearance-theme">Цветовая палитра оверлеев</label>
-          <select id="appearance-theme" class="form-select">
-            <option value="glacial-harmony">Glacial Harmony (Vokiry Default: Sky / Mauve / Teal) ★</option>
-            <option value="mocha-teal">Catppuccin Mocha — Teal (Мятный бархат)</option>
-            <option value="mocha-harmony">Catppuccin Mocha — Harmony (Смешанный: Mauve / Teal / Sky)</option>
-            <option value="mocha-mauve">Catppuccin Mocha — Mauve (Лавандовый)</option>
-            <option value="mocha-sky">Catppuccin Mocha — Sky (Небесно-голубой)</option>
-            <option value="classic">SYSTEM Classic (Оригинал: Cyan / Carbon)</option>
-          </select>
-          <span class="form-hint">Мгновенно переключает палитру всех оверлеев в OBS Studio на лету по WebSocket</span>
-        </div>
-        <div class="form-group" style="flex: 1;">
-          <label class="form-label">Превью палитры</label>
-          <div class="theme-swatches" id="theme-swatches">
-            <div class="theme-swatch-item">
-              <span class="theme-swatch-dot" id="swatch-base" title="Фон"></span>
-              <span class="theme-swatch-name">Фон</span>
-            </div>
-            <div class="theme-swatch-item">
-              <span class="theme-swatch-dot" id="swatch-surface" title="Панели"></span>
-              <span class="theme-swatch-name">Панель</span>
-            </div>
-            <div class="theme-swatch-item">
-              <span class="theme-swatch-dot" id="swatch-accent" title="Главный акцент"></span>
-              <span class="theme-swatch-name">Акцент</span>
-            </div>
-            <div class="theme-swatch-item">
-              <span class="theme-swatch-dot" id="swatch-secondary" title="Вторичный"></span>
-              <span class="theme-swatch-name">Вторичный</span>
-            </div>
+        <!-- Section 2: Вид и сцены -->
+        <div class="settings-section" data-section="appearance" id="section-appearance">
+          <div class="section-head">
+            <h2 class="section-title">Вид и сцены</h2>
+            <p class="section-desc">Палитра всех оверлеев в реальном времени, финальная карточка и переходы сцен для OBS.</p>
           </div>
-        </div>
-      </div>
-      <div class="form-grid" style="margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--color-border-faint);">
-        <div class="form-group">
-          <label class="form-label" for="ending-message">Ending Card — Заголовок</label>
-          <input type="text" id="ending-message" class="form-input" placeholder="thanks for watching">
-        </div>
-        <div class="form-group">
-          <label class="form-label" for="ending-next">Следующий стрим</label>
-          <input type="text" id="ending-next" class="form-input" placeholder="fri 20:00 (пусто — скрыть)">
-        </div>
-        <div class="form-group">
-          <label class="form-label" for="ending-twitch">Ссылка Twitch</label>
-          <input type="text" id="ending-twitch" class="form-input" placeholder="twitch.tv/your_channel">
-        </div>
-        <div class="form-group">
-          <label class="form-label" for="ending-discord">Ссылка Discord / Telegram</label>
-          <input type="text" id="ending-discord" class="form-input" placeholder="discord.gg/your_server">
-        </div>
-      </div>
-      <div style="margin-top: 10px; display: flex; justify-content: flex-end;">
-        <a href="/preview" target="_blank" rel="noopener noreferrer" class="btn-action" style="text-decoration: none;">[ ВИТРИНА ОВЕРЛЕЕВ (/preview) ]</a>
-      </div>
-    </section>
 
-    <!-- Module 02: Twitch Chat & 7TV -->
-    <section class="settings-card">
-      <div class="settings-card__header">
-        <span class="settings-card__label">[ 02 // TWITCH CHAT & 7TV ]</span>
-        <div class="settings-card__toggle">
-          <button type="button" class="toggle-btn is-active" id="btn-chat-toggle" onclick="toggleModule('chat')">ON</button>
-        </div>
-      </div>
-      <div class="form-grid">
-        <div class="form-group">
-          <label class="form-label" for="chat-channel">Twitch Channel</label>
-          <input type="text" id="chat-channel" class="form-input" placeholder="your_channel">
-          <span class="form-hint">Логин твоего канала Twitch строчными буквами</span>
-        </div>
-        <div class="form-group">
-          <label class="form-label" for="chat-7tv-source">7TV Emotes Source</label>
-          <select id="chat-7tv-source" class="form-select">
-            <option value="direct">Direct (7tv.io & cdn.7tv.app — рекомендуется с VPN)</option>
-            <option value="auto">Auto (Direct с fallback на зеркало при сбое)</option>
-            <option value="mirror">Mirror (Через зеркало JeetBot — для РФ без VPN)</option>
-          </select>
-          <span class="form-hint">Откуда загружать смайлы 7TV</span>
-        </div>
-      </div>
-      <div class="form-grid form-grid--full">
-        <div class="form-group">
-          <label class="form-label" for="chat-7tv-mirror">7TV Mirror URL</label>
-          <input type="text" id="chat-7tv-mirror" class="form-input" placeholder="https://enhanced.jeetbot.cc">
-        </div>
-      </div>
+          <div class="vk-frame">
+            <div class="vk-matrix section-matrix">
+              <section class="settings-card" id="card-appearance">
+                <div class="settings-card__header">
+                  <span class="settings-card__label">Тема оформления</span>
+                  <span id="theme-active-tag" class="settings-status-pill"><span class="vk-lamp vk-lamp--sky"></span><span>Glacial Harmony</span></span>
+                </div>
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label class="form-label" for="appearance-theme">Цветовая палитра</label>
+                    <select id="appearance-theme" class="form-select">
+                      <option value="glacial-harmony">Glacial Harmony (по умолчанию)</option>
+                      <option value="mocha-teal">Catppuccin Mocha · Teal</option>
+                      <option value="mocha-harmony">Catppuccin Mocha · Harmony</option>
+                      <option value="mocha-mauve">Catppuccin Mocha · Mauve</option>
+                      <option value="mocha-sky">Catppuccin Mocha · Sky</option>
+                      <option value="classic">SYSTEM Classic</option>
+                    </select>
+                    <span class="form-hint">Применяется ко всем открытым оверлеям OBS по WebSocket.</span>
+                  </div>
+                  <div class="form-group">
+                    <span class="form-label">Палитра</span>
+                    <div class="theme-swatches" id="theme-swatches">
+                      <div class="theme-swatch-item">
+                        <span class="theme-swatch-dot" id="swatch-base" title="Фон"></span>
+                        <span class="theme-swatch-name">Фон</span>
+                      </div>
+                      <div class="theme-swatch-item">
+                        <span class="theme-swatch-dot" id="swatch-surface" title="Панель"></span>
+                        <span class="theme-swatch-name">Панель</span>
+                      </div>
+                      <div class="theme-swatch-item">
+                        <span class="theme-swatch-dot" id="swatch-accent" title="Акцент"></span>
+                        <span class="theme-swatch-name">Акцент</span>
+                      </div>
+                      <div class="theme-swatch-item">
+                        <span class="theme-swatch-dot" id="swatch-secondary" title="Второй"></span>
+                        <span class="theme-swatch-name">Второй</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </section>
 
-      <div class="form-grid form-grid--full">
-        <div class="form-group">
-          <label class="form-label" for="chat-fade-seconds">Авто-затухание неактивного чата</label>
-          <select id="chat-fade-seconds" class="form-select">
-            <option value="30">30 секунд</option>
-            <option value="45" selected>45 секунд (По умолчанию)</option>
-            <option value="60">60 секунд (1 минута)</option>
-            <option value="90">90 секунд (1.5 минуты)</option>
-            <option value="0">Никогда не затухать (Всегда на экране)</option>
-          </select>
-          <span class="form-hint">Через сколько секунд тишины чат плавно растворяется до нового сообщения</span>
-        </div>
-      </div>
+              <section class="settings-card">
+                <div class="settings-card__header">
+                  <span class="settings-card__label">Финальная карточка эфира</span>
+                  <a href="/preview" target="_blank" rel="noopener noreferrer" class="vk-btn vk-btn--ghost vk-btn--sm">Открыть витрину</a>
+                </div>
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label class="form-label" for="ending-message">Заголовок</label>
+                    <input type="text" id="ending-message" class="form-input" placeholder="Спасибо за просмотр">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="ending-next">Следующий эфир</label>
+                    <input type="text" id="ending-next" class="form-input" placeholder="Пт 20:00 (пусто, чтобы скрыть)">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="ending-twitch">Ссылка Twitch</label>
+                    <input type="text" id="ending-twitch" class="form-input" placeholder="twitch.tv/vokiry">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="ending-discord">Telegram или Discord</label>
+                    <input type="text" id="ending-discord" class="form-input" placeholder="t.me/vokiry">
+                  </div>
+                </div>
+              </section>
 
-      <!-- Test Chat Message Simulator -->
-      <div style="margin-top: 10px; padding-top: 10px; border-top: var(--border-width) solid var(--color-border-faint); display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-        <input type="text" id="chat-test-input" class="form-input" style="flex: 1; min-width: 180px;" placeholder="Тестовое сообщение в чат..." value="Привет чат! RainTime PogChamp">
-        <button type="button" class="btn-action" onclick="sendTestChatMessage()">[ В ЧАТ ]</button>
-        <span class="test-status-line" id="chat-test-status" style="margin: 0;"></span>
-      </div>
-    </section>
-
-    <!-- Module 03: Chat TTS (Modular: Yandex Cloud / Sherpa-ONNX Local / Custom HTTP / Plugins) -->
-    <section class="settings-card">
-      <div class="settings-card__header">
-        <span class="settings-card__label">[ 03 // ЧАТ TTS (ОБЛАКО И ЛОКАЛЬНЫЙ СИНТЕЗ) ]</span>
-        <button type="button" class="toggle-btn" id="btn-tts-toggle" onclick="toggleModule('tts')">OFF</button>
-      </div>
-      <span class="form-hint">Модульная озвучка сообщений чата: облачный Yandex, локальный офлайн CPU (Sherpa-ONNX), внешний HTTP TTS или пользовательские плагины. При отключении занимает 0 МБ RAM.</span>
-
-      <div class="form-grid">
-        <div class="form-group">
-          <label class="form-label" for="tts-mode">Режим работы</label>
-          <select id="tts-mode" class="form-select" onchange="onTtsModeChange()">
-            <option value="all">Все сообщения чата (Для лампового стрима)</option>
-            <option value="rewards">Только за баллы канала Twitch (Channel Points)</option>
-            <option value="off" selected>Выключено</option>
-          </select>
-          <span class="form-hint">В режиме баллов на экране выводится карточка [TTS // USER]</span>
-        </div>
-        <div class="form-group">
-          <label class="form-label" for="tts-provider">Провайдер синтеза речи</label>
-          <select id="tts-provider" class="form-select" onchange="onTtsProviderChange()">
-            <option value="yandex">Yandex Alice (Облако · 13 голосов · 0% CPU)</option>
-            <option value="local">Локальный CPU (Sherpa-ONNX · 100% офлайн)</option>
-            <option value="auto">Auto (Yandex → автофоллбек на локальный)</option>
-            <option value="custom_http">Внешний HTTP TTS (OpenAI-compatible /v1/audio/speech)</option>
-          </select>
-          <span class="form-hint">Можно подключить свой движок в <code>bridge/tts_plugins/</code></span>
-        </div>
-      </div>
-
-      <div class="form-grid">
-        <div class="form-group" id="tts-reward-group">
-          <label class="form-label" for="tts-reward-name">Название награды Twitch</label>
-          <input type="text" id="tts-reward-name" class="form-input" placeholder="TTS" value="TTS">
-          <span class="form-hint">Точное название награды за баллы на Твиче (для режима наград)</span>
-        </div>
-        <div class="form-group">
-          <label class="form-label" for="tts-speed">Скорость речи</label>
-          <select id="tts-speed" class="form-select">
-            <option value="0.9">0.9x — Размеренная</option>
-            <option value="1.0">1.0x — Стандартная</option>
-            <option value="1.1" selected>1.1x — Бодрая стримерская</option>
-            <option value="1.2">1.2x — Быстрая</option>
-            <option value="1.4">1.4x — Максимальная</option>
-          </select>
-        </div>
-      </div>
-
-      <!-- Sub-panel: Yandex Cloud Settings -->
-      <div class="tts-subpanel vk-oled" id="tts-yandex-panel">
-        <div class="tts-subpanel__title">[ YANDEX CLOUD // ГОЛОС И ЭМОЦИЯ ]</div>
-        <div class="form-grid">
-          <div class="form-group">
-            <label class="form-label" for="tts-voice">Основной голос Yandex (Fallback)</label>
-            <select id="tts-voice" class="form-select"></select>
-            <span class="form-hint">Голос по умолчанию и для системных сообщений</span>
-          </div>
-          <div class="form-group">
-            <label class="form-label" for="tts-emotion">Эмоция / Интонация</label>
-            <select id="tts-emotion" class="form-select">
-              <option value="neutral" selected>neutral — Нейтральная</option>
-              <option value="good">good — Радостная, доброжелательная</option>
-              <option value="evil">evil — Саркастичная, дерзкая</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <!-- Sub-panel: Local Offline Engine (Sherpa-ONNX / Local Plugins) -->
-      <div class="tts-subpanel vk-oled" id="tts-local-panel" style="display: none;">
-        <div class="tts-subpanel__header">
-          <span class="tts-subpanel__title">[ LOCAL OFFLINE // SHERPA-ONNX CPU ]</span>
-          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-            <span id="tts-runtime-status" class="settings-status-pill" style="font-size: 10px; letter-spacing: var(--letter-spacing-mono);"><span class="vk-lamp vk-lamp--off"></span><span>ПРОВЕРКА...</span></span>
-            <button type="button" class="btn-action" id="btn-tts-install-runtime" style="padding: 2px 8px; font-size: 10px; display: none;" onclick="installLocalTtsRuntime()">[ УСТАНОВИТЬ SHERPA-ONNX ]</button>
-          </div>
-        </div>
-        <div class="form-grid">
-          <div class="form-group">
-            <label class="form-label" for="tts-local-engine">Локальный движок</label>
-            <select id="tts-local-engine" class="form-select" onchange="onTtsLocalEngineChange()">
-              <option value="sherpa">sherpa — Sherpa-ONNX (стандарт)</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label class="form-label" for="tts-local-threads">Потоки CPU (ONNX)</label>
-            <select id="tts-local-threads" class="form-select">
-              <option value="1">1 поток (минимум нагрузки)</option>
-              <option value="2" selected>2 потока (рекомендуется для игры + OBS)</option>
-              <option value="4">4 потока (быстрее генерация)</option>
-              <option value="6">6 потоков</option>
-            </select>
-          </div>
-        </div>
-        <div class="form-grid form-grid--full">
-          <div class="form-group">
-            <label class="form-label" for="tts-local-voice">Активный локальный голос</label>
-            <select id="tts-local-voice" class="form-select"></select>
-            <span class="form-hint">Можно скачать готовые голоса ниже или положить любую модель Piper/VITS/Kokoro/Matcha в <code>bridge/models/tts/</code></span>
-          </div>
-        </div>
-        <div id="tts-models-list" class="tts-models-list"></div>
-        <div class="test-status-line" id="tts-local-status" style="margin-top: 6px;"></div>
-      </div>
-
-      <!-- Sub-panel: External Custom HTTP TTS (OpenAI-compatible) -->
-      <div class="tts-subpanel vk-oled" id="tts-http-panel" style="display: none;">
-        <div class="tts-subpanel__title">[ CUSTOM HTTP // OPENAI-COMPATIBLE TTS ]</div>
-        <span class="form-hint">Подключает любой локальный или внешний сервер (Kokoro-FastAPI, F5-TTS, Silero API, XTTS, Piper HTTP) по контракту <code>POST /v1/audio/speech</code>.</span>
-        <div class="form-grid form-grid--full">
-          <div class="form-group">
-            <label class="form-label" for="tts-http-url">Endpoint URL</label>
-            <input type="text" id="tts-http-url" class="form-input" placeholder="http://127.0.0.1:8880/v1/audio/speech">
-          </div>
-        </div>
-        <div class="form-grid">
-          <div class="form-group">
-            <label class="form-label" for="tts-http-model">Model</label>
-            <input type="text" id="tts-http-model" class="form-input" placeholder="tts-1" value="tts-1">
-          </div>
-          <div class="form-group">
-            <label class="form-label" for="tts-http-voice">Voice ID</label>
-            <input type="text" id="tts-http-voice" class="form-input" placeholder="default" value="default">
-          </div>
-        </div>
-        <div class="form-grid form-grid--full">
-          <div class="form-group">
-            <label class="form-label" for="tts-http-api-key">API Key (опционально)</label>
-            <div class="form-input-wrap">
-              <input type="password" id="tts-http-api-key" class="form-input" placeholder="Оставьте пустым для локального сервера без ключа">
-              <button type="button" class="peek-btn" onclick="togglePeek('tts-http-api-key')">SHOW</button>
+              <section class="settings-card">
+                <div class="settings-card__header">
+                  <span class="settings-card__label">Переходы сцен</span>
+                  <button type="button" class="toggle-btn vk-switch is-active" id="btn-transitions-toggle" aria-label="Включить переходы сцен" onclick="toggleModule('transitions')"></button>
+                </div>
+                <span class="form-hint">Маски переходов для OBS Stinger в режиме Track Matte Mask. Файлы хранятся в <code>src/transitions/</code>.</span>
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label class="form-label" for="transitions-effect">Эффект перехода</label>
+                    <select id="transitions-effect" class="form-select">
+                      <option value="doom-melt">Doom Melt (800 мс)</option>
+                      <option value="datamosh">Datamosh (600 мс)</option>
+                      <option value="scanline">Scanline (400 мс)</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="transitions-duration">Длительность, мс</label>
+                    <input type="number" id="transitions-duration" class="form-input" value="600" min="200" max="2000" step="100">
+                  </div>
+                </div>
+                <div class="inline-actions">
+                  <button type="button" class="vk-btn vk-btn--secondary vk-btn--sm" onclick="openTransitionsPreview()">Открыть превью</button>
+                  <button type="button" class="vk-btn vk-btn--secondary vk-btn--sm" id="btn-transitions-regen" onclick="regenerateTransitions()">Пересобрать .mp4</button>
+                </div>
+                <span class="test-status-line" id="transitions-regen-status"></span>
+                <span class="form-hint">В OBS: Настройки → Переходы → Stinger → Track Matte Mask → длительность <span id="transitions-dur-hint">600</span> мс.</span>
+              </section>
             </div>
           </div>
         </div>
-      </div>
 
-      <div class="form-grid">
-        <div class="form-group">
-          <label class="form-label" for="tts-max-length">Максимальная длина текста</label>
-          <input type="number" id="tts-max-length" class="form-input" value="200" min="50" max="500">
-          <span class="form-hint">Символов (слишком длинные фразы обрезаются)</span>
-        </div>
-        <div class="form-group">
-          <div style="display: flex; justify-content: space-between; align-items: center;">
-            <label class="form-label" for="tts-volume" style="margin: 0;">Громкость озвучки чата</label>
-            <span id="tts-volume-val" style="font-family: var(--font-interface); font-size: 11px; color: var(--color-accent); font-weight: 600;">80%</span>
+        <!-- Section 3: Чат и озвучка -->
+        <div class="settings-section" data-section="chat-tts" id="section-chat-tts">
+          <div class="section-head">
+            <h2 class="section-title">Чат и озвучка</h2>
+            <p class="section-desc">Подключение Twitch-чата со смайлами 7TV и модульный синтез речи для сообщений зрителей.</p>
           </div>
-          <input type="range" id="tts-volume" min="0" max="100" value="80" class="form-range" oninput="document.getElementById('tts-volume-val').textContent = this.value + '%'" style="margin-top: 10px;">
-        </div>
-      </div>
 
-      <div class="form-grid form-grid--full">
-        <div class="form-group">
-          <label class="form-label" for="tts-blacklist">Чёрный список запрещённых слов (через запятую)</label>
-          <input type="text" id="tts-blacklist" class="form-input" placeholder="банворд1, банворд2, оскорбление">
-          <span class="form-hint">Слова, которые автоматически заглушаются звёздочками перед озвучкой (защита от бана на Twitch)</span>
-        </div>
-      </div>
+          <div class="vk-frame">
+            <div class="vk-matrix section-matrix">
+              <section class="settings-card">
+                <div class="settings-card__header">
+                  <span class="settings-card__label">Twitch-чат и смайлы 7TV</span>
+                  <button type="button" class="toggle-btn vk-switch is-active" id="btn-chat-toggle" aria-label="Включить чат" onclick="toggleModule('chat')"></button>
+                </div>
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label class="form-label" for="chat-channel">Канал Twitch</label>
+                    <input type="text" id="chat-channel" class="form-input" placeholder="your_channel">
+                    <span class="form-hint">Логин канала строчными буквами.</span>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="chat-7tv-source">Источник смайлов 7TV</label>
+                    <select id="chat-7tv-source" class="form-select">
+                      <option value="direct">Напрямую (7tv.io)</option>
+                      <option value="auto">Авто с переходом на зеркало</option>
+                      <option value="mirror">Через зеркало JeetBot</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label class="form-label" for="chat-7tv-mirror">Адрес зеркала 7TV</label>
+                    <input type="text" id="chat-7tv-mirror" class="form-input" placeholder="https://enhanced.jeetbot.cc">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="chat-fade-seconds">Скрывать неактивный чат</label>
+                    <select id="chat-fade-seconds" class="form-select">
+                      <option value="30">Через 30 секунд</option>
+                      <option value="45" selected>Через 45 секунд</option>
+                      <option value="60">Через 1 минуту</option>
+                      <option value="90">Через 1.5 минуты</option>
+                      <option value="0">Никогда не скрывать</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="inline-form-row">
+                  <input type="text" id="chat-test-input" class="form-input" placeholder="Тестовое сообщение в чат" value="Привет чат! RainTime PogChamp">
+                  <button type="button" class="vk-btn vk-btn--secondary vk-btn--sm" onclick="sendTestChatMessage()">Отправить в чат</button>
+                </div>
+                <span class="test-status-line" id="chat-test-status"></span>
+              </section>
 
-      <!-- VIP Voices Table -->
-      <div style="margin-top: 8px;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-          <label class="form-label" style="margin: 0;">Закрепленные голоса для чаттеров (VIP-привязка)</label>
-          <button type="button" class="btn-action" style="padding: 2px 8px; font-size: 10px;" onclick="addVipVoiceRow()">[ + ЗАКРЕПИТЬ ГОЛОС ]</button>
-        </div>
-        <span class="form-hint">Остальные зрители получают стабильный голос по хэшу ника из общего пула (0 байт RAM):</span>
-        <div id="vip-voices-container" style="display: flex; flex-direction: column; gap: 4px; margin-top: 6px;"></div>
-      </div>
+              <section class="settings-card">
+                <div class="settings-card__header">
+                  <span class="settings-card__label">Озвучка чата</span>
+                  <button type="button" class="toggle-btn vk-switch" id="btn-tts-toggle" aria-label="Включить озвучку" onclick="toggleModule('tts')"></button>
+                </div>
+                <span class="form-hint">Облачный Yandex, локальный Sherpa-ONNX, внешний HTTP-сервер или плагины из <code>bridge/tts_plugins/</code>.</span>
 
-      <!-- TTS Test Bar -->
-      <div style="margin-top: 12px; padding-top: 10px; border-top: var(--border-width) solid var(--color-border-faint); display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-        <input type="text" id="tts-test-input" class="form-input" style="flex: 1; min-width: 200px;" placeholder="Текст для проверки озвучки..." value="Привет стрим! Проверка локального и облачного синтеза речи.">
-        <button type="button" class="btn-action" onclick="testTtsVoice()">[ ТЕСТ ОЗВУЧКИ ]</button>
-        <span class="test-status-line" id="tts-test-status" style="margin: 0;"></span>
-      </div>
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label class="form-label" for="tts-mode">Режим работы</label>
+                    <select id="tts-mode" class="form-select" onchange="onTtsModeChange()">
+                      <option value="all">Все сообщения чата</option>
+                      <option value="rewards">Только за баллы канала</option>
+                      <option value="off" selected>Выключено</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="tts-provider">Провайдер синтеза</label>
+                    <select id="tts-provider" class="form-select" onchange="onTtsProviderChange()">
+                      <option value="yandex">Yandex Alice (облако)</option>
+                      <option value="local">Sherpa-ONNX (локальный CPU)</option>
+                      <option value="auto">Авто (Yandex с резервом на локальный)</option>
+                      <option value="custom_http">Внешний HTTP TTS</option>
+                    </select>
+                  </div>
+                </div>
 
-      <div class="form-hint" style="margin-top: 6px;">
-        Источник в OBS: <code>/src/overlays/tts.html?fit=1</code> (включите «Управлять аудио через OBS» и мониторинг в микшере)
-      </div>
-    </section>
+                <div class="form-grid">
+                  <div class="form-group" id="tts-reward-group">
+                    <label class="form-label" for="tts-reward-name">Название награды Twitch</label>
+                    <input type="text" id="tts-reward-name" class="form-input" placeholder="TTS" value="TTS">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="tts-speed">Скорость речи</label>
+                    <select id="tts-speed" class="form-select">
+                      <option value="0.9">0.9x</option>
+                      <option value="1.0">1.0x</option>
+                      <option value="1.1" selected>1.1x</option>
+                      <option value="1.2">1.2x</option>
+                      <option value="1.4">1.4x</option>
+                    </select>
+                  </div>
+                </div>
 
-    <!-- Module 04: Donation Goal Widget Configuration -->
-    <section class="settings-card">
-      <div class="settings-card__header">
-        <span class="settings-card__label">[ 04 // ЦЕЛЬ СБОРА (DONATION GOAL) ]</span>
-        <button type="button" class="toggle-btn" id="btn-goal-toggle" onclick="toggleModule('goal')">ON</button>
-      </div>
-      <span class="form-hint">Независимый сбор средств, автоматически суммирующий донаты с DonationAlerts и DonateX:</span>
+                <div class="tts-subpanel vk-oled" id="tts-yandex-panel">
+                  <div class="tts-subpanel__title">Yandex Cloud</div>
+                  <div class="form-grid">
+                    <div class="form-group">
+                      <label class="form-label" for="tts-voice">Основной голос</label>
+                      <select id="tts-voice" class="form-select"></select>
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label" for="tts-emotion">Интонация</label>
+                      <select id="tts-emotion" class="form-select">
+                        <option value="neutral" selected>Нейтральная</option>
+                        <option value="good">Доброжелательная</option>
+                        <option value="evil">Саркастичная</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
 
-      <div class="form-grid">
-        <div class="form-group">
-          <label class="form-label" for="goal-title">Название сбора</label>
-          <input type="text" id="goal-title" class="form-input" placeholder="Например: Новый микрофон">
-        </div>
-        <div class="form-group">
-          <label class="form-label" for="goal-currency">Валюта</label>
-          <input type="text" id="goal-currency" class="form-input" placeholder="RUB" value="RUB">
-        </div>
-        <div class="form-group">
-          <label class="form-label" for="goal-current">Собрано сейчас</label>
-          <input type="number" id="goal-current" class="form-input" placeholder="0" step="10">
-          <span class="form-hint">Автоматически увеличивается при каждом новом донате</span>
-        </div>
-        <div class="form-group">
-          <label class="form-label" for="goal-target">Целевая сумма</label>
-          <input type="number" id="goal-target" class="form-input" placeholder="10000" step="100">
-        </div>
-      </div>
-      <div class="form-hint" style="margin-top: 8px;">
-        URL для оверлея в OBS: <code>/src/overlays/goal.html?pos=top-left&amp;fit=1</code> (или <code>&amp;variant=compact</code>)
-      </div>
-    </section>
-          </div>
-        </div>
-      </div>
+                <div class="tts-subpanel vk-oled" id="tts-local-panel" style="display: none;">
+                  <div class="tts-subpanel__header">
+                    <span class="tts-subpanel__title">Локальный движок Sherpa-ONNX</span>
+                    <div class="inline-actions">
+                      <span id="tts-runtime-status" class="settings-status-pill"><span class="vk-lamp vk-lamp--off"></span><span>Проверка</span></span>
+                      <button type="button" class="vk-btn vk-btn--secondary vk-btn--sm" id="btn-tts-install-runtime" style="display: none;" onclick="installLocalTtsRuntime()">Установить runtime</button>
+                    </div>
+                  </div>
+                  <div class="form-grid">
+                    <div class="form-group">
+                      <label class="form-label" for="tts-local-engine">Движок</label>
+                      <select id="tts-local-engine" class="form-select" onchange="onTtsLocalEngineChange()">
+                        <option value="sherpa">Sherpa-ONNX</option>
+                      </select>
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label" for="tts-local-threads">Потоки CPU</label>
+                      <select id="tts-local-threads" class="form-select">
+                        <option value="1">1 поток</option>
+                        <option value="2" selected>2 потока</option>
+                        <option value="4">4 потока</option>
+                        <option value="6">6 потоков</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="tts-local-voice">Локальный голос</label>
+                    <select id="tts-local-voice" class="form-select"></select>
+                    <span class="form-hint">Модели Piper, VITS, Kokoro и Matcha хранятся в <code>bridge/models/tts/</code>.</span>
+                  </div>
+                  <div id="tts-models-list" class="tts-models-list"></div>
+                  <span class="test-status-line" id="tts-local-status"></span>
+                </div>
 
-      <!-- Right Column: Sounds, Live Testing & Platform Integrations -->
-      <div class="settings-col">
-        <div class="settings-col__title">// <span>SECTION B</span> : ЗВУКИ, АЛЕРТЫ И ИНТЕГРАЦИИ</div>
-        <div class="vk-frame">
-          <svg class="vk-cross vk-cross--tl" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
-          <svg class="vk-cross vk-cross--tr" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
-          <svg class="vk-cross vk-cross--bl" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
-          <svg class="vk-cross vk-cross--br" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
-          <div class="vk-matrix settings-col-matrix">
-    <!-- Module 05: Alert Sound Files Selection -->
-    <section class="settings-card">
-      <div class="settings-card__header">
-        <span class="settings-card__label">[ 05 // ЗВУКИ ОПОВЕЩЕНИЙ (ALERT AUDIO FILES) ]</span>
-      </div>
-      <span class="form-hint">Настройка общей громкости и привязка звуковых файлов (.wav, .mp3) к алертам:</span>
+                <div class="tts-subpanel vk-oled" id="tts-http-panel" style="display: none;">
+                  <div class="tts-subpanel__title">Внешний HTTP TTS (OpenAI-совместимый)</div>
+                  <div class="form-group">
+                    <label class="form-label" for="tts-http-url">URL эндпоинта</label>
+                    <input type="text" id="tts-http-url" class="form-input" placeholder="http://127.0.0.1:8880/v1/audio/speech">
+                  </div>
+                  <div class="form-grid">
+                    <div class="form-group">
+                      <label class="form-label" for="tts-http-model">Модель</label>
+                      <input type="text" id="tts-http-model" class="form-input" placeholder="tts-1" value="tts-1">
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label" for="tts-http-voice">Голос</label>
+                      <input type="text" id="tts-http-voice" class="form-input" placeholder="default" value="default">
+                    </div>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="tts-http-api-key">API-ключ</label>
+                    <div class="form-input-wrap">
+                      <input type="password" id="tts-http-api-key" class="form-input" placeholder="Оставьте пустым для локального сервера">
+                      <button type="button" class="peek-btn" onclick="togglePeek('tts-http-api-key')">Показать</button>
+                    </div>
+                  </div>
+                </div>
 
-      <!-- Master Volume Slider -->
-      <div style="display: flex; align-items: center; justify-content: space-between; margin: 10px 0 14px; padding: 6px 10px; background: var(--color-surface-inset); border: var(--border-width) solid var(--color-border-faint);">
-        <label class="form-label" for="alerts-volume" style="margin: 0;">Общая громкость алертов (Master Volume)</label>
-        <div style="display: flex; align-items: center; gap: 10px; min-width: 220px;">
-          <input type="range" id="alerts-volume" min="0" max="100" value="70" class="form-range" oninput="document.getElementById('alerts-volume-val').textContent = this.value + '%'">
-          <span id="alerts-volume-val" style="font-family: var(--font-interface); font-size: 11px; min-width: 36px; color: var(--color-accent); text-align: right;">70%</span>
-        </div>
-      </div>
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label class="form-label" for="tts-max-length">Макс. длина сообщения</label>
+                    <input type="number" id="tts-max-length" class="form-input" value="200" min="50" max="500">
+                  </div>
+                  <div class="form-group">
+                    <div class="range-head">
+                      <label class="form-label" for="tts-volume">Громкость озвучки</label>
+                      <span id="tts-volume-val" class="mono-val">80%</span>
+                    </div>
+                    <input type="range" id="tts-volume" min="0" max="100" value="80" class="form-range" oninput="document.getElementById('tts-volume-val').textContent = this.value + '%'">
+                  </div>
+                </div>
 
-      <div class="sounds-grid">
-        <div class="sound-row">
-          <span class="sound-label">Donate</span>
-          <select class="sound-select" id="snd-donate"></select>
-          <button type="button" class="sound-play-btn" onclick="testSound('snd-donate')">PLAY</button>
-        </div>
-        <div class="sound-row">
-          <span class="sound-label">Sub</span>
-          <select class="sound-select" id="snd-sub"></select>
-          <button type="button" class="sound-play-btn" onclick="testSound('snd-sub')">PLAY</button>
-        </div>
-        <div class="sound-row">
-          <span class="sound-label">Resub</span>
-          <select class="sound-select" id="snd-resub"></select>
-          <button type="button" class="sound-play-btn" onclick="testSound('snd-resub')">PLAY</button>
-        </div>
-        <div class="sound-row">
-          <span class="sound-label">Gift</span>
-          <select class="sound-select" id="snd-gift"></select>
-          <button type="button" class="sound-play-btn" onclick="testSound('snd-gift')">PLAY</button>
-        </div>
-        <div class="sound-row">
-          <span class="sound-label">Raid</span>
-          <select class="sound-select" id="snd-raid"></select>
-          <button type="button" class="sound-play-btn" onclick="testSound('snd-raid')">PLAY</button>
-        </div>
-        <div class="sound-row">
-          <span class="sound-label">Cheer</span>
-          <select class="sound-select" id="snd-cheer"></select>
-          <button type="button" class="sound-play-btn" onclick="testSound('snd-cheer')">PLAY</button>
-        </div>
-        <div class="sound-row">
-          <span class="sound-label">Follow</span>
-          <select class="sound-select" id="snd-follow"></select>
-          <button type="button" class="sound-play-btn" onclick="testSound('snd-follow')">PLAY</button>
-        </div>
-        <div class="sound-row">
-          <span class="sound-label">Default</span>
-          <select class="sound-select" id="snd-default"></select>
-          <button type="button" class="sound-play-btn" onclick="testSound('snd-default')">PLAY</button>
-        </div>
-      </div>
+                <div class="form-group">
+                  <label class="form-label" for="tts-blacklist">Фильтр запрещённых слов (через запятую)</label>
+                  <input type="text" id="tts-blacklist" class="form-input" placeholder="слово1, слово2">
+                </div>
 
-      <!-- Upload Custom Sound File -->
-      <div class="upload-box">
-        <div class="upload-box__info">
-          <span>Добавить новый звук (.wav, .mp3, .ogg):</span>
-        </div>
-        <div>
-          <input type="file" id="sound-upload-input" accept=".wav,.mp3,.ogg,.flac" style="display:none;" onchange="handleSoundUpload(this)">
-          <button type="button" class="btn-action" onclick="document.getElementById('sound-upload-input').click()">[ + ВЫБРАТЬ ФАЙЛ ]</button>
-        </div>
-      </div>
-    </section>
+                <div class="vip-section">
+                  <div class="range-head">
+                    <span class="form-label">Закреплённые голоса для зрителей</span>
+                    <button type="button" class="vk-btn vk-btn--ghost vk-btn--sm" onclick="addVipVoiceRow()">Добавить зрителя</button>
+                  </div>
+                  <div id="vip-voices-container" class="vip-list"></div>
+                </div>
 
-    <!-- Module 6: Test Alerts Broadcast -->
-    <section class="settings-card">
-      <div class="settings-card__header">
-        <span class="settings-card__label">[ 06 // ТЕСТИРОВАНИЕ АЛЕРТОВ (FIRE TEST ALERTS) ]</span>
-      </div>
-      <span class="form-hint">Запуск тестовых оповещений в прямом эфире OBS с реальным звуком и ASCII-анимацией:</span>
-
-      <div class="test-alerts-grid">
-        <button type="button" class="test-alert-btn" onclick="fireTestAlert('donate')">[ TEST DONATE ]</button>
-        <button type="button" class="test-alert-btn" onclick="fireTestAlert('sub')">[ TEST SUB ]</button>
-        <button type="button" class="test-alert-btn" onclick="fireTestAlert('resub')">[ TEST RESUB ]</button>
-        <button type="button" class="test-alert-btn" onclick="fireTestAlert('gift')">[ TEST GIFT SUB ]</button>
-        <button type="button" class="test-alert-btn" onclick="fireTestAlert('raid')">[ TEST RAID ]</button>
-        <button type="button" class="test-alert-btn" onclick="fireTestAlert('cheer')">[ TEST CHEER ]</button>
-        <button type="button" class="test-alert-btn" onclick="fireTestAlert('follow')">[ TEST FOLLOW ]</button>
-      </div>
-      <div class="test-status-line" id="test-alert-status"></div>
-    </section>
-
-    <!-- Module 07: Twitch Events -->
-    <section class="settings-card">
-      <div class="settings-card__header">
-        <span class="settings-card__label">[ 07 // TWITCH EVENTS & SUBS ]</span>
-        <div class="settings-card__toggle">
-          <button type="button" class="toggle-btn is-active" id="btn-twitch-toggle" onclick="toggleModule('twitch')">ON</button>
-        </div>
-      </div>
-      <div class="form-grid">
-        <div class="form-group">
-          <label class="form-label" for="twitch-client-id">Client ID</label>
-          <input type="text" id="twitch-client-id" class="form-input" placeholder="Client ID из dev.twitch.tv">
-        </div>
-        <div class="form-group">
-          <label class="form-label" for="twitch-client-secret">Client Secret</label>
-          <div class="form-input-wrap">
-            <input type="password" id="twitch-client-secret" class="form-input" placeholder="Секрет приложения">
-            <button type="button" class="peek-btn" onclick="togglePeek('twitch-client-secret')">SHOW</button>
-          </div>
-        </div>
-      </div>
-      <div class="form-grid">
-        <div class="form-group" style="flex-direction: row; align-items: center; gap: 8px; margin-top: 6px;">
-          <input type="checkbox" id="twitch-follows" style="accent-color: var(--color-accent); cursor: pointer;">
-          <label class="form-label" for="twitch-follows" style="cursor: pointer; text-transform: none;">
-            Включить алерты на новые фолловы (Follow Alerts)
-          </label>
-        </div>
-        <div class="form-group" style="align-items: flex-end; justify-content: center;">
-          <span class="btn-action btn-auth-ok" id="twitch-auth-status">[ АВТОРИЗОВАН ]</span>
-        </div>
-      </div>
-    </section>
-
-    <!-- Module 08: DonationAlerts -->
-    <section class="settings-card">
-      <div class="settings-card__header">
-        <span class="settings-card__label">[ 08 // DONATIONALERTS ]</span>
-        <div class="settings-card__toggle">
-          <button type="button" class="toggle-btn is-active" id="btn-da-toggle" onclick="toggleModule('da')">ON</button>
-        </div>
-      </div>
-      <div class="form-grid">
-        <div class="form-group">
-          <label class="form-label" for="da-client-id">DA Client ID</label>
-          <input type="text" id="da-client-id" class="form-input" placeholder="21416">
-        </div>
-        <div class="form-group">
-          <label class="form-label" for="da-client-secret">DA Client Secret / Token</label>
-          <div class="form-input-wrap">
-            <input type="password" id="da-client-secret" class="form-input" placeholder="Secret ключ приложения">
-            <button type="button" class="peek-btn" onclick="togglePeek('da-client-secret')">SHOW</button>
+                <div class="inline-form-row">
+                  <input type="text" id="tts-test-input" class="form-input" placeholder="Текст для проверки озвучки" value="Привет стрим. Проверка синтеза речи.">
+                  <button type="button" class="vk-btn vk-btn--secondary vk-btn--sm" onclick="testTtsVoice()">Проверить голос</button>
+                </div>
+                <span class="test-status-line" id="tts-test-status"></span>
+              </section>
+            </div>
           </div>
         </div>
-      </div>
-      <div class="form-grid">
-        <div class="form-group">
-          <label class="form-label" for="da-access-token">Manual Access Token (опционально)</label>
-          <div class="form-input-wrap">
-            <input type="password" id="da-access-token" class="form-input" placeholder="Оставьте пустым при использовании Client ID & Secret">
-            <button type="button" class="peek-btn" onclick="togglePeek('da-access-token')">SHOW</button>
+
+        <!-- Section 4: Алерты и сбор -->
+        <div class="settings-section" data-section="alerts-goal" id="section-alerts-goal">
+          <div class="section-head">
+            <h2 class="section-title">Алерты и сбор</h2>
+            <p class="section-desc">Звуки оповещений, проверка событий в OBS и полоса цели сбора средств.</p>
+          </div>
+
+          <div class="vk-frame">
+            <div class="vk-matrix section-matrix">
+              <section class="settings-card">
+                <div class="settings-card__header">
+                  <span class="settings-card__label">Звуки оповещений</span>
+                </div>
+                <div class="volume-strip vk-oled">
+                  <label class="form-label" for="alerts-volume">Общая громкость</label>
+                  <div class="volume-strip__control">
+                    <input type="range" id="alerts-volume" min="0" max="100" value="70" class="form-range" oninput="document.getElementById('alerts-volume-val').textContent = this.value + '%'">
+                    <span id="alerts-volume-val" class="mono-val">70%</span>
+                  </div>
+                </div>
+
+                <div class="sounds-grid">
+                  <div class="sound-row"><span class="sound-label">Донат</span><select class="sound-select" id="snd-donate"></select><button type="button" class="sound-play-btn" onclick="testSound('snd-donate')">Тест</button></div>
+                  <div class="sound-row"><span class="sound-label">Подписка</span><select class="sound-select" id="snd-sub"></select><button type="button" class="sound-play-btn" onclick="testSound('snd-sub')">Тест</button></div>
+                  <div class="sound-row"><span class="sound-label">Ресаб</span><select class="sound-select" id="snd-resub"></select><button type="button" class="sound-play-btn" onclick="testSound('snd-resub')">Тест</button></div>
+                  <div class="sound-row"><span class="sound-label">Подарок</span><select class="sound-select" id="snd-gift"></select><button type="button" class="sound-play-btn" onclick="testSound('snd-gift')">Тест</button></div>
+                  <div class="sound-row"><span class="sound-label">Рейд</span><select class="sound-select" id="snd-raid"></select><button type="button" class="sound-play-btn" onclick="testSound('snd-raid')">Тест</button></div>
+                  <div class="sound-row"><span class="sound-label">Чир</span><select class="sound-select" id="snd-cheer"></select><button type="button" class="sound-play-btn" onclick="testSound('snd-cheer')">Тест</button></div>
+                  <div class="sound-row"><span class="sound-label">Фоллоу</span><select class="sound-select" id="snd-follow"></select><button type="button" class="sound-play-btn" onclick="testSound('snd-follow')">Тест</button></div>
+                  <div class="sound-row"><span class="sound-label">По умолч.</span><select class="sound-select" id="snd-default"></select><button type="button" class="sound-play-btn" onclick="testSound('snd-default')">Тест</button></div>
+                </div>
+
+                <div class="upload-box">
+                  <span class="form-hint">Загрузить свой звук (.wav, .mp3, .ogg, .flac)</span>
+                  <div>
+                    <input type="file" id="sound-upload-input" accept=".wav,.mp3,.ogg,.flac" style="display:none;" onchange="handleSoundUpload(this)">
+                    <button type="button" class="vk-btn vk-btn--secondary vk-btn--sm" onclick="document.getElementById('sound-upload-input').click()">Выбрать файл</button>
+                  </div>
+                </div>
+              </section>
+
+              <section class="settings-card">
+                <div class="settings-card__header">
+                  <span class="settings-card__label">Проверка алертов в эфире</span>
+                </div>
+                <div class="test-alerts-grid">
+                  <button type="button" class="vk-btn vk-btn--secondary vk-btn--sm" onclick="fireTestAlert('donate')">Донат</button>
+                  <button type="button" class="vk-btn vk-btn--secondary vk-btn--sm" onclick="fireTestAlert('sub')">Подписка</button>
+                  <button type="button" class="vk-btn vk-btn--secondary vk-btn--sm" onclick="fireTestAlert('resub')">Ресаб</button>
+                  <button type="button" class="vk-btn vk-btn--secondary vk-btn--sm" onclick="fireTestAlert('gift')">Подарок</button>
+                  <button type="button" class="vk-btn vk-btn--secondary vk-btn--sm" onclick="fireTestAlert('raid')">Рейд</button>
+                  <button type="button" class="vk-btn vk-btn--secondary vk-btn--sm" onclick="fireTestAlert('cheer')">Чир</button>
+                  <button type="button" class="vk-btn vk-btn--secondary vk-btn--sm" onclick="fireTestAlert('follow')">Фоллоу</button>
+                </div>
+                <span class="test-status-line" id="test-alert-status"></span>
+              </section>
+
+              <section class="settings-card">
+                <div class="settings-card__header">
+                  <span class="settings-card__label">Цель сбора средств</span>
+                  <button type="button" class="toggle-btn vk-switch is-active" id="btn-goal-toggle" aria-label="Включить цель сбора" onclick="toggleModule('goal')"></button>
+                </div>
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label class="form-label" for="goal-title">Название цели</label>
+                    <input type="text" id="goal-title" class="form-input" placeholder="Например: Новый микрофон">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="goal-currency">Валюта</label>
+                    <input type="text" id="goal-currency" class="form-input" placeholder="RUB" value="RUB">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="goal-current">Собрано сейчас</label>
+                    <input type="number" id="goal-current" class="form-input" placeholder="0" step="10">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="goal-target">Целевая сумма</label>
+                    <input type="number" id="goal-target" class="form-input" placeholder="10000" step="100">
+                  </div>
+                </div>
+                <span class="form-hint">Адрес оверлея: <code>/src/overlays/goal.html?pos=bottom-center&amp;fit=1</code></span>
+              </section>
+            </div>
           </div>
         </div>
-        <div class="form-group" style="align-items: flex-end; justify-content: center;">
-          <button type="button" class="btn-action" id="btn-da-connect" onclick="connectDonationAlerts()">[ ПОДКЛЮЧИТЬ DONATIONALERTS ]</button>
-          <span id="da-auth-status" class="form-hint" style="margin-top: 4px;"></span>
-        </div>
-      </div>
-    </section>
 
-    <!-- Module 09: DonateX -->
-    <section class="settings-card">
-      <div class="settings-card__header">
-        <span class="settings-card__label">[ 09 // DONATEX (ДОНАТЫ И ЗАКАЗ ТРЕКОВ) ]</span>
-        <div class="settings-card__toggle">
-          <button type="button" class="toggle-btn is-active" id="btn-dx-toggle" onclick="toggleModule('dx')">ON</button>
-        </div>
-      </div>
-      <div class="form-grid form-grid--full">
-        <div class="form-group">
-          <label class="form-label" for="dx-token">External Token</label>
-          <div class="form-input-wrap">
-            <input type="password" id="dx-token" class="form-input" placeholder="Вставьте токен из donatex.gg -> Settings -> Api">
-            <button type="button" class="peek-btn" onclick="togglePeek('dx-token')">SHOW</button>
+        <!-- Section 5: Интеграции -->
+        <div class="settings-section" data-section="integrations" id="section-integrations">
+          <div class="section-head">
+            <h2 class="section-title">Интеграции</h2>
+            <p class="section-desc">Ключи доступа для Twitch EventSub, DonationAlerts и DonateX. Пустые поля не затирают сохранённые секреты.</p>
           </div>
-          <span class="form-hint">Бессрочный ключ из настроек API в личном кабинете DonateX</span>
-        </div>
-      </div>
-    </section>
 
-    <!-- Module 10: Scene Transitions -->
-    <section class="settings-card">
-      <div class="settings-card__header">
-        <span class="settings-card__label">[ 10 // ПЕРЕХОДЫ СЦЕН (SCENE TRANSITIONS) ]</span>
-        <div class="settings-card__toggle">
-          <button type="button" class="toggle-btn is-active" id="btn-transitions-toggle" onclick="toggleModule('transitions')">ON</button>
-        </div>
-      </div>
-      <span class="form-hint">Маски переходов для OBS Stinger (Track Matte → Layout: Mask). Живые пиксели сцен без кодеков с альфа-каналом.</span>
+          <div class="vk-frame">
+            <div class="vk-matrix section-matrix">
+              <section class="settings-card">
+                <div class="settings-card__header">
+                  <span class="settings-card__label">События Twitch</span>
+                  <button type="button" class="toggle-btn vk-switch is-active" id="btn-twitch-toggle" aria-label="Включить события Twitch" onclick="toggleModule('twitch')"></button>
+                </div>
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label class="form-label" for="twitch-client-id">Client ID</label>
+                    <input type="text" id="twitch-client-id" class="form-input" placeholder="Client ID из dev.twitch.tv">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="twitch-client-secret">Client Secret</label>
+                    <div class="form-input-wrap">
+                      <input type="password" id="twitch-client-secret" class="form-input" placeholder="Секрет приложения">
+                      <button type="button" class="peek-btn" onclick="togglePeek('twitch-client-secret')">Показать</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="form-footer-row">
+                  <label class="check-row" for="twitch-follows">
+                    <input type="checkbox" id="twitch-follows">
+                    <span>Показывать алерты на новых фолловеров</span>
+                  </label>
+                  <span class="auth-status-tag" id="twitch-auth-status">Проверка</span>
+                </div>
+              </section>
 
-      <div class="form-grid">
-        <div class="form-group">
-          <label class="form-label" for="transitions-effect">Эффект перехода</label>
-          <select id="transitions-effect" class="form-select">
-            <option value="doom-melt">Doom Melt — оммаж экрану загрузки Doom (800 мс)</option>
-            <option value="datamosh">Datamosh — цифровой сбой кодека (600 мс)</option>
-            <option value="scanline">Scanline — чистый горизонтальный вайп (400 мс)</option>
-          </select>
-          <span class="form-hint">Выберите стиль маски. Файлы лежат в <code>src/transitions/</code></span>
-        </div>
-        <div class="form-group">
-          <label class="form-label" for="transitions-duration">Длительность (мс)</label>
-          <input type="number" id="transitions-duration" class="form-input" value="600" min="200" max="2000" step="100">
-          <span class="form-hint">Укажите в настройках перехода OBS то же значение</span>
-        </div>
-      </div>
+              <section class="settings-card">
+                <div class="settings-card__header">
+                  <span class="settings-card__label">DonationAlerts</span>
+                  <button type="button" class="toggle-btn vk-switch is-active" id="btn-da-toggle" aria-label="Включить DonationAlerts" onclick="toggleModule('da')"></button>
+                </div>
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label class="form-label" for="da-client-id">Client ID</label>
+                    <input type="text" id="da-client-id" class="form-input" placeholder="21416">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="da-client-secret">Client Secret</label>
+                    <div class="form-input-wrap">
+                      <input type="password" id="da-client-secret" class="form-input" placeholder="Секретный ключ приложения">
+                      <button type="button" class="peek-btn" onclick="togglePeek('da-client-secret')">Показать</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="da-access-token">Токен доступа вручную (необязательно)</label>
+                  <div class="form-input-wrap">
+                    <input type="password" id="da-access-token" class="form-input" placeholder="Оставьте пустым при использовании Client ID и Secret">
+                    <button type="button" class="peek-btn" onclick="togglePeek('da-access-token')">Показать</button>
+                  </div>
+                </div>
+                <div class="form-footer-row">
+                  <span id="da-auth-status" class="form-hint"></span>
+                  <button type="button" class="vk-btn vk-btn--secondary vk-btn--sm" id="btn-da-connect" onclick="connectDonationAlerts()">Подключить DonationAlerts</button>
+                </div>
+              </section>
 
-      <div class="form-grid form-grid--full">
-        <div class="form-group">
-          <label class="form-label">Превью и пересборка масок</label>
-          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-            <button type="button" class="btn-action" style="flex: 1; min-width: 160px;" onclick="openTransitionsPreview()">[ ОТКРЫТЬ ПРЕВЬЮ ]</button>
-            <button type="button" class="btn-action" id="btn-transitions-regen" style="flex: 1; min-width: 160px;" onclick="regenerateTransitions()">[ ПЕРЕСОБРАТЬ .MP4 ]</button>
-          </div>
-          <span class="test-status-line" id="transitions-regen-status" style="margin-top: 4px;"></span>
-          <span class="form-hint">Лаконичная страница с тремя эффектами и перегенерация масок через ffmpeg</span>
-        </div>
-      </div>
-
-      <div class="form-hint" style="margin-top: 8px;">
-        Настройка в OBS Studio: Настройки → Переходы → + → Stinger → Видео: <code>src/transitions/&lt;эффект&gt;.mp4</code> → Track Matte → Layout: <b>Mask</b> → Duration: <span id="transitions-dur-hint">600</span> мс → Audio Fade Style: CrossFade
-      </div>
-    </section>
-
-    <!-- Module 11: Media Player & Synchronized Lyrics -->
-    <section class="settings-card">
-      <div class="settings-card__header">
-        <span class="settings-card__label">[ 11 // МЕДИАПЛЕЕР И КАРАОКЕ (NOW PLAYING & LYRICS) ]</span>
-        <div class="settings-card__toggle">
-          <button type="button" class="toggle-btn" id="btn-media-toggle" onclick="toggleModule('media')">OFF</button>
-        </div>
-      </div>
-      <span class="form-hint">Кроссплатформенный трекер музыки (Linux MPRIS / Windows SMTC) с обложками и караоке-текстами песен (LRCLIB).</span>
-
-      <div class="form-grid">
-        <div class="form-group">
-          <label class="form-label" for="media-player">Целевой плеер</label>
-          <input type="text" id="media-player" class="form-input" placeholder="auto (или vlc, spotify, cider, kopuz)" value="auto">
-          <span class="form-hint">"auto" выбирает первый активный системный плеер</span>
-        </div>
-        <div class="form-group">
-          <label class="form-label" for="media-ignore">Игнорировать плееры</label>
-          <input type="text" id="media-ignore" class="form-input" placeholder="firefox, chrome" value="firefox">
-          <span class="form-hint">Через запятую (чтобы вкладки браузера не перехватывали виджет)</span>
-        </div>
-      </div>
-
-      <div class="form-grid">
-        <div class="form-group">
-          <label class="form-label">Авто-пауза при донатных заказах</label>
-          <div style="margin-top: 6px;">
-            <label style="display: flex; gap: 8px; align-items: center; cursor: pointer; font-size: 13px;">
-              <input type="checkbox" id="media-auto-pause" checked>
-              <span>Ставить фон на паузу, когда играет клип из DonateX</span>
-            </label>
-          </div>
-          <span class="form-hint">После завершения клипа локальный плеер автоматически возобновит воспроизведение</span>
-        </div>
-        <div class="form-group">
-          <label class="form-label">Караоке-тексты (LRC)</label>
-          <div style="margin-top: 6px;">
-            <label style="display: flex; gap: 8px; align-items: center; cursor: pointer; font-size: 13px;">
-              <input type="checkbox" id="media-show-lyrics" checked>
-              <span>Авто-подтяжка синхронизированных слов (LRCLIB + локальные .lrc)</span>
-            </label>
-          </div>
-          <span class="form-hint">Поддерживает латиницу и кириллицу без API-ключей</span>
-        </div>
-      </div>
-
-      <div class="form-grid form-grid--full" style="margin-top: 8px;">
-        <label class="form-label">Ссылки для добавления Browser Source в OBS</label>
-        <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px;">
-          <button type="button" class="btn-action" style="flex: 1; min-width: 160px; font-size: 11px;" onclick="copyMediaOverlayUrl('compact')">[ ⎘ ОВЕРЛЕЙ: КОМПАКТ ]</button>
-          <button type="button" class="btn-action" style="flex: 1; min-width: 160px; font-size: 11px;" onclick="copyMediaOverlayUrl('full')">[ ⎘ ОВЕРЛЕЙ: С ОБЛОЖКОЙ ]</button>
-          <button type="button" class="btn-action" style="flex: 1; min-width: 160px; font-size: 11px;" onclick="copyMediaOverlayUrl('starting-soon')">[ ⎘ STARTING SOON: ТРЕК + КАРАОКЕ ]</button>
-        </div>
-        <span class="form-hint">Нажмите кнопку, чтобы скопировать готовый URL источника браузера для вашей сцены OBS</span>
-      </div>
-    </section>
-
-    <!-- Module 12: YouTube DPI Bypass & Stream Relay -->
-    <section class="settings-card">
-      <div class="settings-card__header">
-        <span class="settings-card__label">[ 12 // YOUTUBE И ОБХОД БЛОКИРОВОК (USERSPACE) ]</span>
-        <span id="network-dpi-tag" class="settings-status-pill" style="font-size: 10px; color: var(--color-muted); letter-spacing: var(--letter-spacing-mono);"><span class="vk-lamp vk-lamp--off"></span><span>READY</span></span>
-      </div>
-      <span class="form-hint">Воспроизведение заказов YouTube в OBS через встроенный HTML5-релей моста (<code>yt-dlp</code>) с userspace TLS-Split и поддержкой локальных прокси — без прав администратора.</span>
-
-      <div class="form-grid">
-        <div class="form-group">
-          <label class="form-label" for="network-playback-mode">Режим плеера YouTube</label>
-          <select id="network-playback-mode" class="form-select">
-            <option value="auto">Auto — нативный HTML5 &lt;video&gt; через мост + фоллбек на iframe ★</option>
-            <option value="relay">Relay — всегда нативный HTML5 &lt;video&gt; (обход Error 101/150/153)</option>
-            <option value="iframe">Iframe — классический YouTube embed без релея</option>
-          </select>
-          <span class="form-hint">В режиме Auto/Relay видеопоток идёт через выбранный транспорт моста</span>
-        </div>
-        <div class="form-group">
-          <label class="form-label" for="network-transport">Сетевой транспорт</label>
-          <select id="network-transport" class="form-select">
-            <option value="auto">Auto — автовыбор (gnupret → TLS-Split → локальный прокси) ★</option>
-            <option value="tls_split">TLS-Split — встроенный userspace SNI-Split прокси</option>
-            <option value="local_proxy">Local Proxy — локальный прокси (Hiddify / Nekoray / ByeDPI)</option>
-            <option value="direct">Direct — прямое соединение без прокси</option>
-          </select>
-          <span class="form-hint">Применяется к YouTube и 7TV; Twitch и локальные сервисы идут напрямую</span>
-        </div>
-      </div>
-
-      <div class="form-grid">
-        <div class="form-group">
-          <label class="form-label" for="network-proxy-url">URL локального прокси (опционально)</label>
-          <input type="text" id="network-proxy-url" class="form-input" placeholder="socks5h://127.0.0.1:10808 или http://127.0.0.1:10809">
-          <span class="form-hint" id="network-proxy-hint">Оставьте пустым для автопоиска портов v2rayN / Hiddify / Nekoray / Clash / ByeDPI</span>
-        </div>
-        <div class="form-group">
-          <label class="form-label">Принудительный IPv4</label>
-          <div style="margin-top: 6px;">
-            <label style="display: flex; gap: 8px; align-items: center; cursor: pointer; font-size: 13px;">
-              <input type="checkbox" id="network-force-ipv4" checked>
-              <span>Использовать только IPv4 для YouTube / GoogleVideo</span>
-            </label>
-          </div>
-          <span class="form-hint">Устраняет зависания на провайдерах со сломанным IPv6</span>
-        </div>
-      </div>
-
-      <div class="form-grid form-grid--full">
-        <div class="form-group">
-          <label class="form-label" for="media-youtube-domain">YouTube домен (резервный iframe)</label>
-          <select id="media-youtube-domain" class="form-select">
-            <option value="youtube-nocookie.com">youtube-nocookie.com — приватность, меньше Error 153 (рекомендуется)</option>
-            <option value="youtube.com">youtube.com — для системного Zapret / gnupret в режиме iframe</option>
-          </select>
-          <span class="form-hint">Используется только в режиме Iframe или как фоллбек, если HTML5-релей недоступен</span>
-        </div>
-      </div>
-
-      <div class="form-grid form-grid--full" style="margin-top: 8px;">
-        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-          <button type="button" class="btn-action" id="btn-yt-diagnose" style="flex: 1; min-width: 180px;" onclick="runYouTubeDiagnostic()">[ ПРОВЕРИТЬ YOUTUBE (3-TIER) ]</button>
-          <button type="button" class="btn-action" style="flex: 1; min-width: 180px;" onclick="detectLocalProxiesUI()">[ НАЙТИ ЛОКАЛЬНЫЕ ПРОКСИ ]</button>
-        </div>
-        <div id="network-diag-output" class="vk-oled network-diag-output" style="display: none;"></div>
-      </div>
-    </section>
+              <section class="settings-card">
+                <div class="settings-card__header">
+                  <span class="settings-card__label">DonateX</span>
+                  <button type="button" class="toggle-btn vk-switch is-active" id="btn-dx-toggle" aria-label="Включить DonateX" onclick="toggleModule('dx')"></button>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="dx-token">Внешний токен API</label>
+                  <div class="form-input-wrap">
+                    <input type="password" id="dx-token" class="form-input" placeholder="Токен из раздела Settings → API на donatex.gg">
+                    <button type="button" class="peek-btn" onclick="togglePeek('dx-token')">Показать</button>
+                  </div>
+                </div>
+              </section>
+            </div>
           </div>
         </div>
-      </div>
-    </div>
 
-        <!-- Sticky Bottom Save Bar -->
-    <div class="save-bar">
-      <div class="save-bar__inner">
-        <button type="button" class="save-btn vk-btn--ink" id="btn-save-config" disabled onclick="saveConfiguration()">СОХРАНИТЬ НАСТРОЙКИ</button>
-        <span class="save-status" id="save-status">Загрузка конфигурации...</span>
-      </div>
+        <!-- Section 6: Медиа и сеть -->
+        <div class="settings-section" data-section="media-network" id="section-media-network">
+          <div class="section-head">
+            <h2 class="section-title">Медиа и сеть</h2>
+            <p class="section-desc">Системный трекер музыки с текстами песен и встроенный YouTube-релей с обходом ограничений.</p>
+          </div>
+
+          <div class="vk-frame">
+            <div class="vk-matrix section-matrix">
+              <section class="settings-card">
+                <div class="settings-card__header">
+                  <span class="settings-card__label">Медиаплеер и тексты песен</span>
+                  <button type="button" class="toggle-btn vk-switch" id="btn-media-toggle" aria-label="Включить медиаплеер" onclick="toggleModule('media')"></button>
+                </div>
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label class="form-label" for="media-player">Целевой плеер</label>
+                    <input type="text" id="media-player" class="form-input" placeholder="auto, vlc, spotify, cider, kopuz" value="auto">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="media-ignore">Игнорировать плееры</label>
+                    <input type="text" id="media-ignore" class="form-input" placeholder="firefox, chrome" value="firefox">
+                  </div>
+                </div>
+                <div class="form-grid">
+                  <label class="check-row" for="media-auto-pause">
+                    <input type="checkbox" id="media-auto-pause" checked>
+                    <span>Ставить музыку на паузу при заказе клипа</span>
+                  </label>
+                  <label class="check-row" for="media-show-lyrics">
+                    <input type="checkbox" id="media-show-lyrics" checked>
+                    <span>Подгружать синхронный текст (LRCLIB и .lrc)</span>
+                  </label>
+                </div>
+                <div class="inline-actions">
+                  <button type="button" class="vk-btn vk-btn--secondary vk-btn--sm" onclick="copyMediaOverlayUrl('compact')">URL: компакт</button>
+                  <button type="button" class="vk-btn vk-btn--secondary vk-btn--sm" onclick="copyMediaOverlayUrl('full')">URL: полный</button>
+                  <button type="button" class="vk-btn vk-btn--secondary vk-btn--sm" onclick="copyMediaOverlayUrl('starting-soon')">URL: старт с текстом</button>
+                </div>
+              </section>
+
+              <section class="settings-card">
+                <div class="settings-card__header">
+                  <span class="settings-card__label">YouTube-релей и транспорт</span>
+                  <span id="network-dpi-tag" class="settings-status-pill"><span class="vk-lamp vk-lamp--off"></span><span>Готов</span></span>
+                </div>
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label class="form-label" for="network-playback-mode">Режим плеера YouTube</label>
+                    <select id="network-playback-mode" class="form-select">
+                      <option value="auto">Авто (релей с резервом на iframe)</option>
+                      <option value="relay">Только встроенный релей</option>
+                      <option value="iframe">Только классический iframe</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="network-transport">Сетевой транспорт</label>
+                    <select id="network-transport" class="form-select">
+                      <option value="auto">Автовыбор</option>
+                      <option value="tls_split">Встроенный TLS-Split</option>
+                      <option value="local_proxy">Локальный прокси</option>
+                      <option value="direct">Прямое соединение</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label class="form-label" for="network-proxy-url">URL локального прокси</label>
+                    <input type="text" id="network-proxy-url" class="form-input" placeholder="socks5h://127.0.0.1:10808">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="media-youtube-domain">Домен резервного iframe</label>
+                    <select id="media-youtube-domain" class="form-select">
+                      <option value="youtube-nocookie.com">youtube-nocookie.com</option>
+                      <option value="youtube.com">youtube.com</option>
+                    </select>
+                  </div>
+                </div>
+                <label class="check-row" for="network-force-ipv4">
+                  <input type="checkbox" id="network-force-ipv4" checked>
+                  <span>Принудительно использовать IPv4 для YouTube и GoogleVideo</span>
+                </label>
+                <div class="inline-actions">
+                  <button type="button" class="vk-btn vk-btn--secondary vk-btn--sm" id="btn-yt-diagnose" onclick="runYouTubeDiagnostic()">Проверить YouTube</button>
+                  <button type="button" class="vk-btn vk-btn--secondary vk-btn--sm" onclick="detectLocalProxiesUI()">Найти локальные прокси</button>
+                </div>
+                <div id="network-diag-output" class="vk-oled network-diag-output" style="display: none;"></div>
+              </section>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <!-- Sticky Bottom Save Bar (aligned inside workspace column) -->
+      <footer class="save-bar">
+        <div class="save-bar__inner">
+          <button type="button" class="vk-btn--ink" id="btn-save-config" disabled onclick="saveConfiguration()">Сохранить настройки</button>
+          <span class="save-status" id="save-status">Загрузка конфигурации</span>
+        </div>
+      </footer>
     </div>
   </div>
 

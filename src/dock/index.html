@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>VOKIRY // OBS Dock</title>
+  <title>Vokiry · Пульт OBS</title>
   <link rel="icon" type="image/svg+xml" href="../assets/brand/favicon.svg">
   <link rel="stylesheet" href="../base/fonts.css">
   <link rel="stylesheet" href="../tokens/tokens.css">
@@ -14,120 +14,107 @@
 <body>
   <div class="dock">
     <div class="vk-frame">
-      <svg class="vk-cross vk-cross--tl" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
-      <svg class="vk-cross vk-cross--tr" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
-      <svg class="vk-cross vk-cross--bl" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
-      <svg class="vk-cross vk-cross--br" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
       <div class="vk-matrix dock__matrix">
-    <!-- Header with 2-line mini status -->
-    <header class="dock__header vk-cell--hero">
-      <div class="dock__header-top">
-        <span class="dock__brand">
-          <svg class="dock__mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="16" height="16" fill="none" role="img" aria-label="Vokiry Mark">
-            <defs>
-              <linearGradient id="vokiry-glacial-dock" x1="15" y1="6" x2="32" y2="30" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="var(--vk-accent)"/>
-                <stop offset="55%" stop-color="var(--vk-accent-deep)"/>
-                <stop offset="100%" stop-color="var(--vk-soul)"/>
-              </linearGradient>
-            </defs>
-            <polygon points="3,6 9,6 17,30 11,30" fill="var(--vk-text-primary)"/>
-            <polygon points="19,6 24.5,6 17.85,25.95 15.1,17.7" fill="url(#vokiry-glacial-dock)"/>
-            <polygon points="27,6 33,6 25,30 19,30" fill="url(#vokiry-glacial-dock)"/>
-          </svg>
-          <span class="dock__title">VOKIRY // DOCK</span>
-        </span>
-        <div style="display: flex; align-items: center; gap: 8px;">
-          <a href="/panels" target="_blank" rel="noopener noreferrer" class="dock__config-link" id="dock-panels-btn" title="Open Twitch Panels Generator" style="display: none;">[ PANELS ]</a>
-          <a href="/settings" target="_blank" rel="noopener noreferrer" class="dock__config-link" id="dock-config-btn" title="Open Web Settings" style="display: none;">[ CONFIG ]</a>
-          <span class="dock__ovl" id="tag-ovl">0 OVL</span>
+        <!-- Header -->
+        <header class="dock__header vk-cell--hero">
+          <div class="dock__header-top">
+            <span class="dock__brand">
+              <img class="dock__mark" src="../assets/brand/vokiry-mark.svg" alt="Vokiry" width="18" height="18">
+              <span class="dock__title">Пульт</span>
+            </span>
+            <div class="dock__header-right">
+              <a href="/panels" target="_blank" rel="noopener noreferrer" class="dock__config-link" id="dock-panels-btn" title="Открыть редактор панелей Twitch" style="display: none;">Панели</a>
+              <a href="/settings" target="_blank" rel="noopener noreferrer" class="dock__config-link" id="dock-config-btn" title="Открыть настройки" style="display: none;">Настройки</a>
+              <span class="dock__ovl" id="tag-ovl">0 оверл.</span>
+            </div>
+          </div>
+          <div class="dock__status-bar">
+            <span class="dock__tag is-off" id="bridge-status"><span class="vk-lamp vk-lamp--off"></span><span>Подключение</span></span>
+            <span class="dock__tag is-off" id="tag-tw" title="События Twitch"><span class="vk-lamp vk-lamp--off"></span><span>TW</span></span>
+            <span class="dock__tag is-off" id="tag-chat" title="Twitch-чат"><span class="vk-lamp vk-lamp--off"></span><span>Чат</span></span>
+            <span class="dock__tag is-off" id="tag-da" title="DonationAlerts"><span class="vk-lamp vk-lamp--off"></span><span>DA</span></span>
+            <span class="dock__tag is-off" id="tag-dx" title="DonateX"><span class="vk-lamp vk-lamp--off"></span><span>DX</span></span>
+            <span class="dock__stream-stats" id="stream-stats">Офлайн</span>
+          </div>
+        </header>
+
+        <!-- 1. Stream State -->
+        <div class="dock__section">
+          <div class="dock__section-label">Сцена эфира</div>
+          <div class="dock__grid dock__grid--3" id="dock-state-grid">
+            <button type="button" class="dock__btn" data-state="starting" onclick="setState('starting')">Старт</button>
+            <button type="button" class="dock__btn dock__btn--active" data-state="main" onclick="setState('main')">Эфир</button>
+            <button type="button" class="dock__btn" data-state="chatting" onclick="setState('chatting')">Общение</button>
+            <button type="button" class="dock__btn" data-state="focus" onclick="setState('focus')">Фокус</button>
+            <button type="button" class="dock__btn" data-state="brb" onclick="setState('brb')">Пауза</button>
+            <button type="button" class="dock__btn" data-state="ending" onclick="setState('ending')">Финал</button>
+          </div>
+        </div>
+
+        <!-- 2. Countdown Timer -->
+        <div class="dock__section">
+          <div class="dock__section-label">Таймер</div>
+          <div class="dock__grid dock__grid--4">
+            <button type="button" class="dock__btn" onclick="setTimer(5)">5м</button>
+            <button type="button" class="dock__btn" onclick="setTimer(10)">10м</button>
+            <button type="button" class="dock__btn" onclick="setTimer(15)">15м</button>
+            <button type="button" class="dock__btn" onclick="setTimer(20)">20м</button>
+          </div>
+          <div class="dock__grid dock__grid--4">
+            <button type="button" class="dock__btn" onclick="adjustTimer(-60)">-1м</button>
+            <button type="button" class="dock__btn" onclick="adjustTimer(60)">+1м</button>
+            <button type="button" class="dock__btn" id="btn-timer-pause" onclick="toggleTimerPause()">Пауза</button>
+            <button type="button" class="dock__btn" onclick="resetTimer()">Сброс</button>
+          </div>
+        </div>
+
+        <!-- 3. Media -->
+        <div class="dock__section">
+          <div class="dock__section-label">Медиа</div>
+          <div class="dock__grid">
+            <button type="button" class="dock__btn" id="btn-media-pause" onclick="toggleMediaPause()">Пауза</button>
+            <button type="button" class="dock__btn" onclick="skipMedia()">Пропустить</button>
+          </div>
+        </div>
+
+        <!-- 4. Live Actions -->
+        <div class="dock__section">
+          <div class="dock__section-label">Эфир</div>
+          <div class="dock__grid dock__grid--3">
+            <button type="button" class="dock__btn" onclick="skipAlert()">Скип алерта</button>
+            <button type="button" class="dock__btn" onclick="replayAlert()" id="btn-replay-alert" title="Повторить последний алерт">Повтор</button>
+            <button type="button" class="dock__btn" onclick="clearChat()">Очистить чат</button>
+          </div>
+          <div class="dock__grid">
+            <button type="button" class="dock__btn dock__btn--danger" onclick="stopTTS()">Стоп TTS</button>
+            <button type="button" class="dock__btn" onclick="toggleDND()" id="btn-dnd" title="Заглушить звуки алертов и озвучку">Тихо: выкл</button>
+          </div>
         </div>
       </div>
-      <div class="dock__status-bar">
-        <span class="dock__tag is-off" id="bridge-status"><span class="vk-lamp vk-lamp--off"></span><span>CONNECTING</span></span>
-        <span class="dock__tag is-off" id="tag-tw" title="Twitch Events"><span class="vk-lamp vk-lamp--off"></span><span>TW</span></span>
-        <span class="dock__tag is-off" id="tag-chat" title="Twitch Chat"><span class="vk-lamp vk-lamp--off"></span><span>CHAT</span></span>
-        <span class="dock__tag is-off" id="tag-da" title="DonationAlerts"><span class="vk-lamp vk-lamp--off"></span><span>DA</span></span>
-        <span class="dock__tag is-off" id="tag-dx" title="DonateX"><span class="vk-lamp vk-lamp--off"></span><span>DX</span></span>
-        <span class="dock__stream-stats" id="stream-stats">[ OFFLINE ]</span>
-      </div>
-    </header>
-
-    <!-- 1. Stream State -->
-    <div class="dock__section">
-      <div class="dock__section-label">stream state</div>
-      <div class="dock__grid dock__grid--3" id="dock-state-grid">
-        <button class="dock__btn" data-state="starting" onclick="setState('starting')">STARTING</button>
-        <button class="dock__btn dock__btn--active" data-state="main" onclick="setState('main')">MAIN</button>
-        <button class="dock__btn" data-state="chatting" onclick="setState('chatting')">CHAT</button>
-        <button class="dock__btn" data-state="focus" onclick="setState('focus')">FOCUS</button>
-        <button class="dock__btn" data-state="brb" onclick="setState('brb')">BRB</button>
-        <button class="dock__btn" data-state="ending" onclick="setState('ending')">ENDING</button>
-      </div>
     </div>
 
-    <!-- 2. Countdown Timer -->
-    <div class="dock__section">
-      <div class="dock__section-label">timer control</div>
-      <div class="dock__grid dock__grid--4">
-        <button class="dock__btn" onclick="setTimer(5)">5M</button>
-        <button class="dock__btn" onclick="setTimer(10)">10M</button>
-        <button class="dock__btn" onclick="setTimer(15)">15M</button>
-        <button class="dock__btn" onclick="setTimer(20)">20M</button>
-      </div>
-      <div class="dock__grid dock__grid--4" style="margin-top: 2px;">
-        <button class="dock__btn" onclick="adjustTimer(-60)">-1M</button>
-        <button class="dock__btn" onclick="adjustTimer(60)">+1M</button>
-        <button class="dock__btn" id="btn-timer-pause" onclick="toggleTimerPause()">PAUSE</button>
-        <button class="dock__btn" onclick="resetTimer()">RESET</button>
-      </div>
-    </div>
+    <div class="dock__toast" id="toast" role="status" aria-live="polite"></div>
 
-    <!-- 3. Media (YouTube / DonateX Queue) -->
-    <div class="dock__section">
-      <div class="dock__section-label">media</div>
-      <div class="dock__grid">
-        <button class="dock__btn" id="btn-media-pause" onclick="toggleMediaPause()">PAUSE</button>
-        <button class="dock__btn" onclick="skipMedia()">SKIP</button>
+    <!-- Collapsible Dev Simulation Events -->
+    <details class="dock__dev">
+      <summary class="dock__dev-summary">Тестовые события</summary>
+      <div class="dock__dev-grid">
+        <button type="button" class="dock__dev-btn" onclick="sendAlert('sub', 'alice · уровень 1')">Подписка</button>
+        <button type="button" class="dock__dev-btn" onclick="sendAlert('resub', 'bob · 12 мес.')">Ресаб</button>
+        <button type="button" class="dock__dev-btn" onclick="sendAlert('raid', 'carol · 42 зрителя')">Рейд</button>
+        <button type="button" class="dock__dev-btn" onclick="sendAlert('donate', 'dave · 500 ₽', 'Отличный эфир')">Донат</button>
+        <button type="button" class="dock__dev-btn" onclick="sendAlert('cheer', 'erin · 500 битсов')">Чир</button>
+        <button type="button" class="dock__dev-btn" onclick="sendAlert('follow', 'frank')">Фоллоу</button>
+        <button type="button" class="dock__dev-btn" onclick="sendYouTubeTest()">YouTube</button>
+        <button type="button" class="dock__dev-btn" onclick="sendAnnouncement('Vokiry', 'Важное объявление для чата', 'PRIMARY')">Объявление</button>
+        <button type="button" class="dock__dev-btn" onclick="sendTestPoll()">Опрос</button>
+        <button type="button" class="dock__dev-btn" onclick="sendTestPrediction()">Прогноз</button>
+        <button type="button" class="dock__dev-btn" onclick="sendTestReward()">Награда</button>
+        <button type="button" class="dock__dev-btn" onclick="sendChat('Viewer', 'RainTime vibes', '#89dceb')">7TV</button>
+        <button type="button" class="dock__dev-btn" onclick="sendChat('MediaUser', 'meme https://media.tenor.com/2l3mQ2s3h38AAAAC/cat-jam.gif')">GIF</button>
+        <button type="button" class="dock__dev-btn" onclick="sendTestTTS()">TTS</button>
       </div>
-    </div>
-
-    <!-- 4. Live Actions (Alerts, Chat & TTS) -->
-    <div class="dock__section">
-      <div class="dock__section-label">live actions</div>
-      <div class="dock__grid dock__grid--3">
-        <button class="dock__btn" onclick="skipAlert()">SKIP ALERT</button>
-        <button class="dock__btn" onclick="replayAlert()" id="btn-replay-alert" title="Replay the last received alert">REPLAY</button>
-        <button class="dock__btn" onclick="clearChat()">CLEAR CHAT</button>
-      </div>
-      <div class="dock__grid" style="margin-top: 3px;">
-        <button class="dock__btn" onclick="stopTTS()" style="color: var(--color-danger);">STOP TTS</button>
-        <button class="dock__btn" onclick="toggleDND()" id="btn-dnd" title="Do Not Disturb: mute alert sounds & TTS during cutscenes">DND: OFF</button>
-      </div>
-    </div>
-      </div>
-    </div>
-
-    <div class="dock__toast" id="toast"></div>
-
-    <!-- 5. Minimalist Dev Simulation Strip -->
-    <footer class="dock__dev">
-      <span class="dock__dev-prompt">// test:</span>
-      <button class="dock__dev-btn" onclick="sendAlert('sub', 'alice · tier 1')"><u>sub</u></button>
-      <button class="dock__dev-btn" onclick="sendAlert('resub', 'bob · 12 mo')"><u>resub</u></button>
-      <button class="dock__dev-btn" onclick="sendAlert('raid', 'carol · 42 viewers')"><u>raid</u></button>
-      <button class="dock__dev-btn" onclick="sendAlert('donate', 'dave · $25.00', 'Top stream vibes!')"><u>donate</u></button>
-      <button class="dock__dev-btn" onclick="sendAlert('cheer', 'erin · 500 bits')"><u>cheer</u></button>
-      <button class="dock__dev-btn" onclick="sendAlert('follow', 'frank connected')"><u>follow</u></button>
-      <button class="dock__dev-btn" onclick="sendYouTubeTest()"><u>yt</u></button>
-      <button class="dock__dev-btn" onclick="sendAnnouncement('Streamer', 'Important announcement for chat!', 'PRIMARY')"><u>ann</u></button>
-      <button class="dock__dev-btn" onclick="sendTestPoll()"><u>poll</u></button>
-      <button class="dock__dev-btn" onclick="sendTestPrediction()"><u>pred</u></button>
-      <button class="dock__dev-btn" onclick="sendTestReward()"><u>rwd</u></button>
-      <button class="dock__dev-btn" onclick="sendChat('Viewer', 'RainTime vibes!', '#89dceb')"><u>7tv</u></button>
-      <button class="dock__dev-btn" onclick="sendChat('MediaUser', 'meme https://media.tenor.com/2l3mQ2s3h38AAAAC/cat-jam.gif')"><u>gif</u></button>
-      <button class="dock__dev-btn" onclick="sendTestTTS()"><u>tts</u></button>
-    </footer>
+    </details>
   </div>
 
   <script src="../components/api-client.js"></script>
