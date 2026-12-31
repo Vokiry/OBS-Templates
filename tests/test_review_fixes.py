@@ -421,7 +421,7 @@ def test_sync_scenes_compact_layout_migration_preserves_user_sources(tmp_path):
 
     goal_compact = next(s for s in migrated["sources"] if s["name"] == "SYSTEM: Goal")
     assert goal_compact["settings"]["width"] == 440
-    assert goal_compact["settings"]["height"] == 124
+    assert goal_compact["settings"]["height"] == 112
     assert "fit=1" in goal_compact["settings"]["url"]
 
     main_scene = next(s for s in migrated["sources"] if s["name"] == "SYSTEM: Main (Gameplay)")
@@ -429,7 +429,7 @@ def test_sync_scenes_compact_layout_migration_preserves_user_sources(tmp_path):
     assert cam_item["pos"] == {"x": 10.0, "y": 20.0}
     state_item = next(it for it in main_scene["settings"]["items"] if it["name"] == "SYSTEM: State")
     assert state_item["visible"] is False  # preserved user visibility
-    assert state_item["pos"] == {"x": 48.0, "y": 44.0}
-    assert state_item["pos_rel"]["x"] == pytest.approx((48.0 - 960.0) / 540.0)
-    assert state_item["pos_rel"]["y"] == pytest.approx((44.0 - 540.0) / 540.0)
+    assert state_item["pos"] == {"x": 32.0, "y": 32.0}
+    assert state_item["pos_rel"]["x"] == pytest.approx((32.0 - 960.0) / 540.0)
+    assert state_item["pos_rel"]["y"] == pytest.approx((32.0 - 540.0) / 540.0)
 

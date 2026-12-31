@@ -66,7 +66,7 @@
             "settings": {
                 "url": "http://localhost:8787/src/overlays/alerts.html?pos=top-center&fit=1",
                 "width": 480,
-                "height": 320,
+                "height": 188,
                 "fps": 60,
                 "reroute_audio": false,
                 "restart_when_active": true,
@@ -235,8 +235,8 @@
             "versioned_id": "browser_source",
             "settings": {
                 "url": "http://localhost:8787/src/overlays/countdown.html?minutes=10&pos=top-left&fit=1",
-                "width": 560,
-                "height": 156,
+                "width": 384,
+                "height": 132,
                 "fps": 15,
                 "reroute_audio": false,
                 "restart_when_active": true,
@@ -406,7 +406,7 @@
             "settings": {
                 "url": "http://localhost:8787/src/overlays/now-playing.html?variant=compact&fit=1",
                 "width": 420,
-                "height": 108,
+                "height": 136,
                 "fps": 30,
                 "reroute_audio": false,
                 "restart_when_active": true,
@@ -440,7 +440,7 @@
             "settings": {
                 "url": "http://localhost:8787/src/overlays/now-playing.html?variant=starting-soon&fit=1",
                 "width": 660,
-                "height": 456,
+                "height": 444,
                 "fps": 30,
                 "reroute_audio": false,
                 "restart_when_active": true,
@@ -571,11 +571,11 @@
                         "rot": 0.0,
                         "pos": {
                             "x": 48.0,
-                            "y": 100.0
+                            "y": 96.0
                         },
                         "pos_rel": {
                             "x": -1.6888888888888889,
-                            "y": -0.8148148148148148
+                            "y": -0.8222222222222222
                         },
                         "scale": {
                             "x": 1.0,
@@ -598,11 +598,11 @@
                         "rot": 0.0,
                         "pos": {
                             "x": 48.0,
-                            "y": 280.0
+                            "y": 248.0
                         },
                         "pos_rel": {
                             "x": -1.6888888888888889,
-                            "y": -0.48148148148148145
+                            "y": -0.5407407407407407
                         },
                         "scale": {
                             "x": 1.0,
@@ -706,11 +706,11 @@
                         "rot": 0.0,
                         "pos": {
                             "x": 48.0,
-                            "y": 756.0
+                            "y": 724.0
                         },
                         "pos_rel": {
                             "x": -1.6888888888888889,
-                            "y": 0.4
+                            "y": 0.34074074074074073
                         },
                         "scale": {
                             "x": 1.0,

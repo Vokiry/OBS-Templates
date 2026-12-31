@@ -153,13 +153,16 @@ def test_wave3_frontend_hygiene_and_dead_files_removed():
 
     settings_html = (SRC_DIR / "settings" / "index.html").read_text("utf-8")
     assert "btn-secondary" not in settings_html
-    assert settings_html.count("[ 00 //") == 1
+    for section in ("doctor", "appearance", "chat-tts", "alerts-goal", "integrations", "media-network"):
+        assert f'data-section="{section}"' in settings_html, f"Missing settings section: {section}"
 
     for path in SRC_DIR.rglob("*"):
         if not path.is_file() or path.suffix not in {".html", ".css", ".js"}:
             continue
         content = path.read_text("utf-8")
         assert "backdrop-filter" not in content, f"backdrop-filter found in {path}"
+        assert "vk-cross" not in content, f"Removed crosshair class vk-cross found in {path}"
+        assert not re.search(r"transition:\s*all\b", content), f"transition: all found in {path}"
         assert "vokkiry" not in content.lower(), f"personal handle found in {path}"
         assert "RTX 4070" not in content, f"personal GPU spec found in {path}"
         if path.name != "tokens.css":
@@ -169,9 +172,10 @@ def test_wave3_frontend_hygiene_and_dead_files_removed():
 
 def test_vokiry_brandbook_compliance_hygiene():
     """Verify Vokiry Design System v1.0 (Swiss Obsidian / Glacial Harmony) invariants across src/."""
-    # 1. Brand SVG assets and all woff2 fonts referenced by fonts.css exist on disk
-    for asset in ("favicon.svg", "vokiry-mark.svg", "vokiry-mark-mono-light.svg"):
+    # 1. Brand SVG assets, studio backdrop, and all woff2 fonts referenced by fonts.css exist on disk
+    for asset in ("favicon.svg", "vokiry-mark.svg", "vokiry-mark-mono-light.svg", "vokiry-lockup.svg"):
         assert (SRC_DIR / "assets" / "brand" / asset).exists(), f"Missing brand asset: {asset}"
+    assert (SRC_DIR / "assets" / "bg" / "studio-backdrop.webp").exists(), "Missing studio backdrop asset"
 
     fonts_css = (SRC_DIR / "base" / "fonts.css").read_text("utf-8")
     font_refs = sorted(set(re.findall(r"url\(\.\./(fonts/[^)]+\.woff2)\)", fonts_css)))

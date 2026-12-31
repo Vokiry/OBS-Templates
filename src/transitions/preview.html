@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>VOKIRY // Transition Mask Preview</title>
+  <title>Vokiry · Переходы сцен</title>
   <link rel="icon" type="image/svg+xml" href="../assets/brand/favicon.svg">
   <link rel="stylesheet" href="../base/fonts.css">
   <link rel="stylesheet" href="../tokens/tokens.css">
@@ -19,7 +19,7 @@
 
     body {
       color: var(--color-text);
-      font-family: var(--font-interface);
+      font-family: var(--vk-font-sans);
       padding: 24px 28px 48px;
       min-height: 100vh;
     }
@@ -38,28 +38,28 @@
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      padding: 14px 18px;
+      padding: 16px 20px;
     }
 
     .tr-brand {
       display: inline-flex;
       align-items: center;
-      gap: 10px;
+      gap: 12px;
     }
 
     .tr-title {
-      font-family: var(--font-display);
+      font-family: var(--vk-font-display);
       font-size: 16px;
-      font-weight: var(--text-weight-bold);
-      letter-spacing: var(--vk-track-display);
-      color: var(--color-text);
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--vk-text-primary);
+      margin: 0;
     }
 
     .tr-sub {
-      font-size: 11px;
-      letter-spacing: var(--letter-spacing-mono);
+      font-family: var(--vk-font-mono);
+      font-size: 12px;
       color: var(--vk-text-dim);
-      text-transform: uppercase;
     }
 
     .tr-matrix {
@@ -71,182 +71,149 @@
       flex-wrap: wrap;
       gap: 12px;
       align-items: center;
-      background: var(--vk-grad-cell);
+      background: var(--vk-surface-panel);
       box-shadow: inset 0 1px 0 var(--vk-specular-top);
-      padding: 14px 18px;
+      padding: 16px 20px;
     }
 
     .tr-label {
-      font-size: 11px;
-      font-weight: 600;
-      letter-spacing: var(--letter-spacing-mono);
-      text-transform: uppercase;
-      color: var(--vk-text-dim);
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--vk-text-muted);
     }
 
     .tr-select {
+      min-height: 32px;
       background: var(--vk-surface-oled);
-      color: var(--color-text);
-      border: 1px solid var(--color-border-faint);
-      box-shadow: var(--vk-shadow-oled);
-      font-family: var(--font-chat);
+      color: var(--vk-text-primary);
+      border: 1px solid var(--vk-seam-strong);
+      font-family: var(--vk-font-sans);
       font-size: 13px;
-      padding: 6px 12px;
+      padding: 4px 12px;
       outline: none;
     }
 
     .tr-select:focus {
-      border-color: var(--color-accent);
-    }
-
-    .tr-dur {
-      font-size: 12px;
-      color: var(--color-accent);
-      font-variant-numeric: tabular-nums;
-      letter-spacing: var(--letter-spacing-mono);
+      border-color: var(--vk-accent);
     }
 
     .tr-play {
       margin-left: auto;
-      font-size: 11px;
-      padding: 7px 16px;
     }
 
     .tr-stage {
-      background: var(--vk-grad-cell);
+      background: var(--vk-surface-panel);
       box-shadow: inset 0 1px 0 var(--vk-specular-top);
-      padding: 18px;
+      padding: 20px;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 12px;
+      gap: 16px;
     }
 
-    .tr-stage__head {
+    .tr-canvas-wrap {
       width: 100%;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 11px;
-      letter-spacing: var(--letter-spacing-mono);
-      text-transform: uppercase;
-      color: var(--color-muted);
-    }
-
-    .tr-stage__tag {
-      color: var(--color-accent);
-      font-weight: 600;
-    }
-
-    .tr-video-frame {
+      max-width: 720px;
+      aspect-ratio: 16 / 9;
+      background: var(--vk-surface-oled);
+      border: 1px solid var(--vk-seam-strong);
       position: relative;
-      width: 100%;
-      max-width: 640px;
-      padding: 6px;
-      background:
-        linear-gradient(rgba(var(--vk-text-rgb), 0.045) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(var(--vk-text-rgb), 0.045) 1px, transparent 1px),
-        var(--vk-surface-oled);
-      background-size: 16px 16px;
-      border: 1px solid var(--color-border-faint);
-      box-shadow: var(--vk-shadow-oled);
+      overflow: hidden;
     }
 
-    .tr-video-frame::before,
-    .tr-video-frame::after {
-      content: "";
+    .tr-canvas-wrap canvas,
+    .tr-canvas-wrap video {
       position: absolute;
-      width: 10px;
-      height: 10px;
-      border: 1.5px solid var(--color-accent);
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+    }
+
+    .tr-canvas-wrap.mode-mask canvas {
+      display: none;
+    }
+
+    .tr-canvas-wrap.mode-sim video {
+      opacity: 0;
       pointer-events: none;
     }
 
-    .tr-video-frame::before {
-      top: -1px;
-      left: -1px;
-      border-right: none;
-      border-bottom: none;
-    }
-
-    .tr-video-frame::after {
-      bottom: -1px;
-      right: -1px;
-      border-left: none;
-      border-top: none;
-      border-color: var(--vk-soul);
-    }
-
-    .tr-video-frame video {
+    .tr-specs {
       width: 100%;
-      height: auto;
-      display: block;
-      background: var(--vk-surface-oled);
+      max-width: 720px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--vk-seam);
+      font-family: var(--vk-font-mono);
+      font-size: 12px;
+      color: var(--vk-text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tr-specs span strong {
+      color: var(--vk-text-primary);
+      font-weight: 500;
+    }
+
+    .tr-note {
+      font-size: 12px;
+      color: var(--vk-text-dim);
+      max-width: 720px;
+      width: 100%;
+      margin: 0;
     }
   </style>
 </head>
 <body class="vk-studio-canvas">
   <div class="tr-shell">
     <div class="vk-frame">
-      <svg class="vk-cross vk-cross--tl" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
-      <svg class="vk-cross vk-cross--tr" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
-      <svg class="vk-cross vk-cross--bl" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
-      <svg class="vk-cross vk-cross--br" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
       <header class="tr-header vk-cell--hero">
         <div class="tr-brand">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="22" height="22" fill="none" role="img" aria-label="Vokiry Mark">
-            <defs>
-              <linearGradient id="vokiry-glacial-tr" x1="15" y1="6" x2="32" y2="30" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="var(--vk-accent)"/>
-                <stop offset="55%" stop-color="var(--vk-accent-deep)"/>
-                <stop offset="100%" stop-color="var(--vk-soul)"/>
-              </linearGradient>
-            </defs>
-            <polygon points="3,6 9,6 17,30 11,30" fill="var(--vk-text-primary)"/>
-            <polygon points="19,6 24.5,6 17.85,25.95 15.1,17.7" fill="url(#vokiry-glacial-tr)"/>
-            <polygon points="27,6 33,6 25,30 19,30" fill="url(#vokiry-glacial-tr)"/>
-          </svg>
-          <div class="tr-title">VOKIRY // TRANSITION MASK PREVIEW</div>
+          <img src="../assets/brand/vokiry-mark.svg" alt="Vokiry" width="22" height="22">
+          <h1 class="tr-title">Переходы сцен</h1>
         </div>
-        <span class="tr-sub">OBS STINGER · TRACK MATTE MASK</span>
+        <span class="tr-sub">OBS Stinger · Track Matte Mask</span>
       </header>
     </div>
 
     <div class="vk-frame">
-      <svg class="vk-cross vk-cross--tl" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
-      <svg class="vk-cross vk-cross--tr" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
-      <svg class="vk-cross vk-cross--bl" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
-      <svg class="vk-cross vk-cross--br" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
       <div class="vk-matrix tr-matrix">
         <div class="tr-controls">
-          <label class="tr-label" for="effect">[ EFFECT ]</label>
+          <label class="tr-label" for="effect">Эффект</label>
           <select id="effect" class="tr-select">
-            <option value="doom-melt">Doom Melt (800 ms)</option>
-            <option value="datamosh">Datamosh (600 ms)</option>
-            <option value="scanline">Scanline (400 ms)</option>
+            <option value="doom-melt">Doom Melt (800 мс)</option>
+            <option value="datamosh">Datamosh (600 мс)</option>
+            <option value="scanline">Scanline (400 мс)</option>
           </select>
-          <span class="tr-label">[ DURATION ]</span>
-          <span id="dur" class="tr-dur">—</span>
-          <button id="play" class="tr-play vk-btn--ink">▶ PLAY MASK</button>
+
+          <div class="vk-segmented" role="group" aria-label="Режим просмотра">
+            <button type="button" class="vk-segmented__item is-active" id="mode-sim">Симуляция A → B</button>
+            <button type="button" class="vk-segmented__item" id="mode-mask">Маска (Ч/Б)</button>
+          </div>
+
+          <button type="button" id="play" class="tr-play vk-btn--ink vk-btn--sm">Проиграть</button>
         </div>
 
-        <div class="tr-stage" data-card="doom-melt">
-          <div class="tr-stage__head"><span class="tr-stage__tag">[ DOOM MELT ]</span><span class="tr-stage__meta">800 MS · TRACK MATTE</span></div>
-          <div class="tr-video-frame">
-            <video id="vid-doom-melt" src="../transitions/doom-melt.mp4" preload="metadata" muted playsinline></video>
+        <div class="tr-stage">
+          <div class="tr-canvas-wrap mode-sim" id="stage-wrap">
+            <video id="vid-doom-melt" src="../transitions/doom-melt.mp4" preload="auto" muted playsinline></video>
+            <video id="vid-datamosh" src="../transitions/datamosh.mp4" preload="auto" muted playsinline></video>
+            <video id="vid-scanline" src="../transitions/scanline.mp4" preload="auto" muted playsinline></video>
+            <canvas id="sim-canvas" width="640" height="360"></canvas>
           </div>
-        </div>
-        <div class="tr-stage" data-card="datamosh">
-          <div class="tr-stage__head"><span class="tr-stage__tag">[ DATAMOSH ]</span><span class="tr-stage__meta">600 MS · TRACK MATTE</span></div>
-          <div class="tr-video-frame">
-            <video id="vid-datamosh" src="../transitions/datamosh.mp4" preload="metadata" muted playsinline></video>
+
+          <div class="tr-specs">
+            <span>Разрешение: <strong>1920×1080</strong></span>
+            <span>Кадры: <strong>60 fps</strong></span>
+            <span>Длительность: <strong id="dur">800 мс</strong></span>
+            <span>Файл: <strong id="file-name">doom-melt.mp4</strong></span>
           </div>
-        </div>
-        <div class="tr-stage" data-card="scanline">
-          <div class="tr-stage__head"><span class="tr-stage__tag">[ SCANLINE ]</span><span class="tr-stage__meta">400 MS · TRACK MATTE</span></div>
-          <div class="tr-video-frame">
-            <video id="vid-scanline" src="../transitions/scanline.mp4" preload="metadata" muted playsinline></video>
-          </div>
+          <p class="tr-note" id="sim-note">В режиме симуляции люма-маска видео в реальном времени открывает сцену «Эфир» поверх сцены «Скоро начнём».</p>
         </div>
       </div>
     </div>
@@ -262,8 +229,7 @@
       };
       let urlTheme = null;
       try {
-        const params = new URLSearchParams(location.search);
-        urlTheme = params.get('theme');
+        urlTheme = new URLSearchParams(location.search).get('theme');
         applyPageTheme(urlTheme || localStorage.getItem('system_theme'));
       } catch (e) {}
       if (!urlTheme && window.SystemAPI) {
@@ -280,59 +246,171 @@
 
       const select = document.getElementById('effect');
       const dur = document.getElementById('dur');
+      const fileName = document.getElementById('file-name');
       const playBtn = document.getElementById('play');
+      const wrap = document.getElementById('stage-wrap');
+      const modeSimBtn = document.getElementById('mode-sim');
+      const modeMaskBtn = document.getElementById('mode-mask');
+      const simNote = document.getElementById('sim-note');
+      const simCanvas = document.getElementById('sim-canvas');
+      const ctx = simCanvas.getContext('2d', { willReadFrequently: true });
+
+      const W = 640;
+      const H = 360;
+
+      // Offscreen mock scenes A (Starting Soon) & B (Live Main)
+      const makeSceneCanvas = (label, timeText, bgColor, accentColor) => {
+        const c = document.createElement('canvas');
+        c.width = W;
+        c.height = H;
+        const g = c.getContext('2d');
+        g.fillStyle = bgColor;
+        g.fillRect(0, 0, W, H);
+        g.strokeStyle = 'rgba(205, 214, 244, 0.06)';
+        g.lineWidth = 1;
+        for (let x = 0; x < W; x += 32) {
+          g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke();
+        }
+        for (let y = 0; y < H; y += 32) {
+          g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke();
+        }
+        g.strokeStyle = accentColor;
+        g.lineWidth = 2;
+        g.strokeRect(20, 20, W - 40, H - 40);
+        g.fillStyle = accentColor;
+        g.fillRect(44, 48, 8, 8);
+        g.font = '600 13px "JetBrains Mono", monospace';
+        g.fillStyle = '#cdd6f4';
+        g.fillText(label, 62, 57);
+        g.font = '600 54px "Unbounded", "Geologica", sans-serif';
+        g.fillStyle = '#cdd6f4';
+        g.textAlign = 'center';
+        g.fillText(timeText, W / 2, H / 2 + 18);
+        return c;
+      };
+
+      const sceneA = makeSceneCanvas('СЦЕНА A · СКОРО НАЧНЁМ', '10:00', '#11111b', '#f9e2af');
+      const sceneB = makeSceneCanvas('СЦЕНА B · ЭФИР', 'LIVE', '#181825', '#89dceb');
+      const aData = sceneA.getContext('2d').getImageData(0, 0, W, H).data;
+      const bData = sceneB.getContext('2d').getImageData(0, 0, W, H).data;
+      const outImg = ctx.createImageData(W, H);
+
+      const maskCanvas = document.createElement('canvas');
+      maskCanvas.width = W;
+      maskCanvas.height = H;
+      const maskCtx = maskCanvas.getContext('2d', { willReadFrequently: true });
+
       const videos = {
         'doom-melt': document.getElementById('vid-doom-melt'),
         'datamosh': document.getElementById('vid-datamosh'),
         'scanline': document.getElementById('vid-scanline'),
       };
-
       const labels = {
         'doom-melt': 'Doom Melt',
         'datamosh': 'Datamosh',
         'scanline': 'Scanline',
       };
-
       const durations = {
-        'doom-melt': '800 ms',
-        'datamosh': '600 ms',
-        'scanline': '400 ms',
+        'doom-melt': '800 мс',
+        'datamosh': '600 мс',
+        'scanline': '400 мс',
       };
+
+      let viewMode = 'sim';
+      let rafId = null;
+
+      function compositeFrame(video) {
+        if (viewMode !== 'sim') return;
+        try {
+          maskCtx.drawImage(video, 0, 0, W, H);
+          const mData = maskCtx.getImageData(0, 0, W, H).data;
+          const out = outImg.data;
+          for (let i = 0; i < mData.length; i += 4) {
+            const alpha = mData[i] / 255;
+            const inv = 1 - alpha;
+            out[i] = aData[i] * inv + bData[i] * alpha;
+            out[i + 1] = aData[i + 1] * inv + bData[i + 1] * alpha;
+            out[i + 2] = aData[i + 2] * inv + bData[i + 2] * alpha;
+            out[i + 3] = 255;
+          }
+          ctx.putImageData(outImg, 0, 0);
+        } catch (e) {
+          // Graceful fallback if opened via file:// where canvas pixel read is tainted
+          setViewMode('mask');
+          simNote.textContent = 'Режим симуляции недоступен для file://, показана исходная маска.';
+        }
+      }
+
+      function stopLoop() {
+        if (rafId !== null) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+      }
+
+      function playCurrent() {
+        stopLoop();
+        const v = videos[select.value];
+        v.currentTime = 0;
+        const tick = () => {
+          compositeFrame(v);
+          if (!v.paused && !v.ended) {
+            rafId = requestAnimationFrame(tick);
+          } else {
+            rafId = null;
+          }
+        };
+        v.play().then(() => {
+          rafId = requestAnimationFrame(tick);
+        }).catch(() => {
+          // Render static midpoint preview frame if autoplay is blocked
+          v.addEventListener('seeked', () => compositeFrame(v), { once: true });
+          if (Number.isFinite(v.duration) && v.duration > 0) v.currentTime = v.duration * 0.45;
+        });
+      }
+
+      function setViewMode(mode) {
+        viewMode = mode === 'mask' ? 'mask' : 'sim';
+        wrap.classList.toggle('mode-sim', viewMode === 'sim');
+        wrap.classList.toggle('mode-mask', viewMode === 'mask');
+        modeSimBtn.classList.toggle('is-active', viewMode === 'sim');
+        modeMaskBtn.classList.toggle('is-active', viewMode === 'mask');
+        Object.entries(videos).forEach(([key, v]) => {
+          v.style.visibility = key === select.value ? 'visible' : 'hidden';
+        });
+        if (viewMode === 'sim') {
+          compositeFrame(videos[select.value]);
+        }
+      }
 
       Object.entries(videos).forEach(([effect, video]) => {
         video.addEventListener('loadedmetadata', () => {
           if (!Number.isFinite(video.duration) || video.duration <= 0) return;
           const ms = Math.round(video.duration * 1000);
-          durations[effect] = `${ms} ms`;
+          durations[effect] = `${ms} мс`;
           const opt = select.querySelector(`option[value="${effect}"]`);
-          if (opt) opt.textContent = `${labels[effect]} (${ms} ms)`;
-          const stage = video.closest('.tr-stage');
-          const meta = stage ? stage.querySelector('.tr-stage__meta') : null;
-          if (meta) meta.textContent = `${ms} MS · TRACK MATTE`;
+          if (opt) opt.textContent = `${labels[effect]} (${ms} мс)`;
           if (select.value === effect) dur.textContent = durations[effect];
         });
       });
 
       function show(effect) {
+        stopLoop();
         dur.textContent = durations[effect];
-        Object.values(videos).forEach(v => {
+        fileName.textContent = `${effect}.mp4`;
+        Object.entries(videos).forEach(([key, v]) => {
           v.pause();
-          const stage = v.closest('.tr-stage');
-          if (stage) stage.style.display = 'none';
+          v.style.visibility = key === effect ? 'visible' : 'hidden';
         });
-        const target = videos[effect];
-        const targetStage = target.closest('.tr-stage');
-        if (targetStage) targetStage.style.display = 'flex';
-        target.currentTime = 0;
-        target.play().catch(() => {});
+        // Show crisp midpoint in simulation frame first, then play
+        ctx.drawImage(sceneA, 0, 0);
+        playCurrent();
       }
 
+      modeSimBtn.addEventListener('click', () => setViewMode('sim'));
+      modeMaskBtn.addEventListener('click', () => setViewMode('mask'));
       select.addEventListener('change', () => show(select.value));
-      playBtn.addEventListener('click', () => {
-        const v = videos[select.value];
-        v.currentTime = 0;
-        v.play().catch(() => {});
-      });
+      playBtn.addEventListener('click', playCurrent);
 
       show(select.value);
     })();

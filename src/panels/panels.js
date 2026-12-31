@@ -1215,15 +1215,15 @@
     if (block.type === 'text') {
       bHtml += `<div class="block-item__grid-2" style="margin-bottom:6px;">
         <div>
-          <label class="field__label">Style</label>
+          <label class="field__label">Стиль</label>
           <select class="field__select" onchange="updateBlockProp(${panelId}, ${bIdx}, 'style', this.value)">
-            <option value="normal" ${block.style === 'normal' ? 'selected' : ''}>Normal Text</option>
-            <option value="lead" ${block.style === 'lead' ? 'selected' : ''}>Bold / Accent Header</option>
-            <option value="dim" ${block.style === 'dim' ? 'selected' : ''}>Muted / Dim</option>
+            <option value="normal" ${block.style === 'normal' ? 'selected' : ''}>Обычный текст</option>
+            <option value="lead" ${block.style === 'lead' ? 'selected' : ''}>Заголовок</option>
+            <option value="dim" ${block.style === 'dim' ? 'selected' : ''}>Приглушённый</option>
           </select>
         </div>
       </div>
-      <textarea class="field__textarea" placeholder="Text paragraph..."
+      <textarea class="field__textarea" placeholder="Текст абзаца..."
         oninput="updateBlockProp(${panelId}, ${bIdx}, 'content', this.value)">${esc(block.content || '')}</textarea>`;
 
     } else if (block.type === 'kv') {

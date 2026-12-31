@@ -448,6 +448,7 @@
             img.src = badgeUrl;
             img.alt = b.set;
             img.title = `${b.set} (${b.version})`;
+            img.onerror = () => img.remove();
             badgesEl.append(img);
           }
         }

@@ -147,7 +147,7 @@ def build_collection(base_url: str = BASE_URL) -> dict:
         "alerts.html",
         "pos=top-center&fit=1",
         width=480,
-        height=320,
+        height=188,
         fps=60,
         shutdown=False,
         audio_monitor=True,
@@ -190,8 +190,8 @@ def build_collection(base_url: str = BASE_URL) -> dict:
         "SYSTEM: Countdown",
         "countdown.html",
         "minutes=10&pos=top-left&fit=1",
-        width=560,
-        height=156,
+        width=384,
+        height=132,
         fps=15,
         shutdown=True,
     )
@@ -238,7 +238,7 @@ def build_collection(base_url: str = BASE_URL) -> dict:
         "now-playing.html",
         "variant=compact&fit=1",
         width=420,
-        height=108,
+        height=136,
         fps=30,
         shutdown=False,
     )
@@ -247,7 +247,7 @@ def build_collection(base_url: str = BASE_URL) -> dict:
         "now-playing.html",
         "variant=starting-soon&fit=1",
         width=660,
-        height=456,
+        height=444,
         fps=30,
         shutdown=True,
     )
@@ -284,12 +284,12 @@ def build_collection(base_url: str = BASE_URL) -> dict:
         [
             (bg, (0, 0)),
             (state_ind, (48, 40)),
-            (countdown, (48, 100)),
-            (now_playing_starting, (48, 280)),
+            (countdown, (48, 96)),
+            (now_playing_starting, (48, 248)),
             (chat_half, (980, 32)),
             (alerts, (460, 40)),
             (media_request, (48, 512)),
-            (tts, (48, 756)),
+            (tts, (48, 724)),
             (goal, (48, 928)),
         ],
     )

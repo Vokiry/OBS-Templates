@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>VOKIRY // Visual Showcase & Theme Lab</title>
+  <title>Vokiry · Витрина оверлеев</title>
   <link rel="icon" type="image/svg+xml" href="../assets/brand/favicon.svg">
   <link rel="stylesheet" href="../base/fonts.css">
   <link rel="stylesheet" href="../tokens/tokens.css">
@@ -19,78 +19,67 @@
 
     body {
       color: var(--color-text);
-      font-family: var(--font-interface);
+      font-family: var(--vk-font-sans);
       min-height: 100vh;
-      padding: 20px 28px 40px;
+      padding: 20px 24px 40px;
       box-sizing: border-box;
     }
 
-    .topbar-frame {
-      margin-bottom: 20px;
+    .showcase-shell {
+      max-width: 1480px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
     }
 
     .topbar {
       position: relative;
       display: flex;
+      flex-direction: column;
+      gap: 16px;
+      padding: 16px 20px;
+    }
+
+    .topbar__row {
+      display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      padding: 12px 16px;
     }
 
     .topbar__brand {
-      display: inline-flex;
+      display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 12px;
     }
 
     .topbar__title {
-      font-family: var(--font-display);
-      font-size: var(--text-sm);
-      font-weight: var(--text-weight-bold);
-      letter-spacing: var(--vk-track-display);
-      color: var(--color-text);
-      text-transform: uppercase;
+      font-family: var(--vk-font-display);
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--vk-text-primary);
+      margin: 0;
+    }
+
+    .status-toast {
+      font-size: 12px;
+      color: var(--vk-text-dim);
+      min-height: 18px;
     }
 
     .topbar__group {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 6px;
+      gap: 8px;
     }
 
     .topbar__label {
-      font-size: 11px;
-      color: var(--color-muted);
-      letter-spacing: var(--letter-spacing-mono);
-      margin-right: 4px;
-    }
-
-    .btn {
-      background: var(--color-base);
-      color: var(--color-text);
-      border: 1px solid var(--color-border);
-      padding: 5px 10px;
-      font-family: var(--font-interface);
-      font-size: 11px;
-      letter-spacing: var(--letter-spacing-mono);
-      text-transform: uppercase;
-      cursor: pointer;
-      transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
-    }
-
-    .btn:hover {
-      border-color: var(--color-accent);
-      color: var(--color-accent);
-    }
-
-    .btn.is-active {
-      border-color: var(--color-accent);
-      background: var(--color-accent-tint);
-      color: var(--color-accent);
-      font-weight: 700;
+      font-size: 12px;
+      color: var(--vk-text-muted);
     }
 
     .grid {
@@ -101,131 +90,174 @@
     .tile {
       display: flex;
       flex-direction: column;
-      background: var(--vk-grad-cell);
+      gap: 12px;
+      background: var(--vk-surface-panel);
       box-shadow: inset 0 1px 0 var(--vk-specular-top);
-      padding: 12px 14px 14px;
+      padding: 16px;
+    }
+
+    .tile--wide {
+      grid-column: 1 / -1;
     }
 
     .tile__head {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 11px;
-      letter-spacing: var(--letter-spacing-mono);
-      color: var(--color-muted);
-      margin-bottom: 8px;
-      padding-bottom: 6px;
-      border-bottom: 1px solid var(--color-border-faint);
+      gap: 12px;
+      font-size: 12px;
+      color: var(--vk-text-muted);
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--vk-seam);
     }
 
-    .tile__tag {
-      color: var(--color-accent);
+    .tile__title {
+      font-size: 14px;
       font-weight: 600;
+      color: var(--vk-text-primary);
+    }
+
+    .tile__meta {
+      font-family: var(--vk-font-mono);
+      font-size: 12px;
+      color: var(--vk-text-dim);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tile__stack {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
     }
 
     .tile__frame {
-      border: 1px solid var(--color-border-faint);
+      border: 1px solid var(--vk-seam);
       background: var(--vk-surface-oled);
-      box-shadow: var(--vk-shadow-oled);
       width: 100%;
       display: block;
     }
 
-    .status-toast {
-      font-size: 11px;
-      color: var(--color-accent);
-      letter-spacing: var(--letter-spacing-mono);
-      min-height: 16px;
+    .tile__frame--studio {
+      aspect-ratio: 16 / 9;
+      height: auto;
+      max-height: 460px;
+    }
+
+    @media (max-width: 640px) {
+      body {
+        padding: 12px;
+      }
+
+      .grid {
+        grid-template-columns: 1fr;
+      }
     }
   </style>
 </head>
 <body class="vk-studio-canvas">
-  <div class="vk-frame topbar-frame">
-    <svg class="vk-cross vk-cross--tl" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
-    <svg class="vk-cross vk-cross--tr" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
-    <svg class="vk-cross vk-cross--bl" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
-    <svg class="vk-cross vk-cross--br" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
-    <header class="topbar vk-cell--hero">
-      <div>
-        <div class="topbar__brand">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="20" height="20" fill="none" role="img" aria-label="Vokiry Mark">
-            <defs>
-              <linearGradient id="vokiry-glacial-preview" x1="15" y1="6" x2="32" y2="30" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="var(--vk-accent)"/>
-                <stop offset="55%" stop-color="var(--vk-accent-deep)"/>
-                <stop offset="100%" stop-color="var(--vk-soul)"/>
-              </linearGradient>
-            </defs>
-            <polygon points="3,6 9,6 17,30 11,30" fill="var(--vk-text-primary)"/>
-            <polygon points="19,6 24.5,6 17.85,25.95 15.1,17.7" fill="url(#vokiry-glacial-preview)"/>
-            <polygon points="27,6 33,6 25,30 19,30" fill="url(#vokiry-glacial-preview)"/>
-          </svg>
-          <div class="topbar__title">VOKIRY // VISUAL SHOWCASE &amp; THEME LAB</div>
+  <div class="showcase-shell">
+    <div class="vk-frame">
+      <header class="topbar vk-cell--hero">
+        <div class="topbar__row">
+          <div class="topbar__brand">
+            <img src="../assets/brand/vokiry-mark.svg" alt="Vokiry" width="24" height="24">
+            <div>
+              <h1 class="topbar__title">Витрина оверлеев</h1>
+              <div class="status-toast" id="toast">Живой предпросмотр компактных источников (?fit=1) без OBS</div>
+            </div>
+          </div>
+
+          <div class="topbar__group" id="theme-bar" role="group" aria-label="Тема оверлеев">
+            <span class="topbar__label">Тема</span>
+            <div class="vk-segmented">
+              <button type="button" class="vk-segmented__item" data-theme="glacial-harmony">Glacial</button>
+              <button type="button" class="vk-segmented__item" data-theme="mocha-teal">Teal</button>
+              <button type="button" class="vk-segmented__item" data-theme="mocha-harmony">Harmony</button>
+              <button type="button" class="vk-segmented__item" data-theme="mocha-mauve">Mauve</button>
+              <button type="button" class="vk-segmented__item" data-theme="mocha-sky">Sky</button>
+              <button type="button" class="vk-segmented__item" data-theme="classic">Classic</button>
+            </div>
+          </div>
         </div>
-        <div class="status-toast" id="toast">Compact ?fit=1 live preview — zero OBS required</div>
-      </div>
 
-      <div class="topbar__group" id="theme-bar">
-        <span class="topbar__label">THEME:</span>
-        <button class="btn" data-theme="glacial-harmony">glacial-harmony</button>
-        <button class="btn" data-theme="mocha-teal">mocha-teal</button>
-        <button class="btn" data-theme="mocha-harmony">mocha-harmony</button>
-        <button class="btn" data-theme="mocha-mauve">mocha-mauve</button>
-        <button class="btn" data-theme="mocha-sky">mocha-sky</button>
-        <button class="btn" data-theme="classic">classic</button>
-      </div>
+        <div class="topbar__group">
+          <span class="topbar__label">Отправить событие</span>
+          <button type="button" class="vk-btn vk-btn--secondary vk-btn--sm" onclick="fireEvent('donate')">Донат</button>
+          <button type="button" class="vk-btn vk-btn--secondary vk-btn--sm" onclick="fireEvent('sub')">Подписка</button>
+          <button type="button" class="vk-btn vk-btn--secondary vk-btn--sm" onclick="fireEvent('raid')">Рейд</button>
+          <button type="button" class="vk-btn vk-btn--secondary vk-btn--sm" onclick="fireEvent('cheer')">Чир</button>
+          <button type="button" class="vk-btn vk-btn--secondary vk-btn--sm" onclick="fireEvent('chat')">Чат</button>
+          <button type="button" class="vk-btn vk-btn--secondary vk-btn--sm" onclick="fireEvent('poll')">Опрос</button>
+          <button type="button" class="vk-btn vk-btn--secondary vk-btn--sm" onclick="fireEvent('reward')">Награда</button>
+        </div>
+      </header>
+    </div>
 
-      <div class="topbar__group">
-        <span class="topbar__label">EVENTS:</span>
-        <button class="btn" onclick="fireEvent('donate')">donate</button>
-        <button class="btn" onclick="fireEvent('sub')">sub</button>
-        <button class="btn" onclick="fireEvent('raid')">raid</button>
-        <button class="btn" onclick="fireEvent('cheer')">cheer</button>
-        <button class="btn" onclick="fireEvent('chat')">chat roles</button>
-        <button class="btn" onclick="fireEvent('poll')">poll</button>
-        <button class="btn" onclick="fireEvent('reward')">reward</button>
-      </div>
-    </header>
-  </div>
+    <div class="vk-frame">
+      <main class="grid vk-matrix">
+        <section class="tile tile--wide">
+          <div class="tile__head">
+            <span class="tile__title">Студийный фон сцен (Starting Soon / Ending)</span>
+            <span class="tile__meta">1920×1080 · WebP 17 КБ</span>
+          </div>
+          <iframe class="tile__frame tile__frame--studio" src="../overlays/background.html?visual=studio&ws=off"></iframe>
+        </section>
 
-  <div class="vk-frame">
-    <svg class="vk-cross vk-cross--tl" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
-    <svg class="vk-cross vk-cross--tr" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
-    <svg class="vk-cross vk-cross--bl" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
-    <svg class="vk-cross vk-cross--br" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0V11M0 5.5H11" stroke="currentColor" stroke-width="1"/></svg>
-    <main class="grid vk-matrix">
-    <section class="tile">
-      <div class="tile__head"><span class="tile__tag">[ STATE + GOAL ]</span><span>340×52 &amp; 440×124 @ 15–20fps</span></div>
-      <iframe class="tile__frame" src="../overlays/scene-indicator.html?state=main&fit=1" style="height: 60px; margin-bottom: 10px;"></iframe>
-      <iframe class="tile__frame" src="../overlays/goal.html?pos=bottom-center&fit=1" style="height: 128px;"></iframe>
-    </section>
+        <section class="tile">
+          <div class="tile__head">
+            <span class="tile__title">Статус и цель сбора</span>
+            <span class="tile__meta">320×44 · 440×112</span>
+          </div>
+          <div class="tile__stack">
+            <iframe class="tile__frame" src="../overlays/scene-indicator.html?state=main&fit=1" style="height: 52px;"></iframe>
+            <iframe class="tile__frame" src="../overlays/goal.html?pos=bottom-center&fit=1&current=6400&target=10000&title=%D0%9D%D0%BE%D0%B2%D1%8B%D0%B9%20%D0%BC%D0%B8%D0%BA%D1%80%D0%BE%D1%84%D0%BE%D0%BD" style="height: 120px;"></iframe>
+          </div>
+        </section>
 
-    <section class="tile">
-      <div class="tile__head"><span class="tile__tag">[ ALERTS ]</span><span>520×340 @ 60fps</span></div>
-      <iframe class="tile__frame" src="../overlays/alerts.html?pos=top-center&fit=1&sfx=off" style="height: 300px;"></iframe>
-    </section>
+        <section class="tile">
+          <div class="tile__head">
+            <span class="tile__title">Алерты</span>
+            <span class="tile__meta">480×320 · 60 fps</span>
+          </div>
+          <iframe class="tile__frame" src="../overlays/alerts.html?pos=top-center&fit=1&sfx=off&demo=static" style="height: 220px;"></iframe>
+        </section>
 
-    <section class="tile">
-      <div class="tile__head"><span class="tile__tag">[ CHAT ]</span><span>416×540 @ 30fps</span></div>
-      <iframe class="tile__frame" src="../overlays/chat.html?pos=bottom-right&fit=1" style="height: 460px;"></iframe>
-    </section>
+        <section class="tile">
+          <div class="tile__head">
+            <span class="tile__title">Чат</span>
+            <span class="tile__meta">400×540 · 30 fps</span>
+          </div>
+          <iframe class="tile__frame" src="../overlays/chat.html?pos=bottom-right&fit=1&demo=static" style="height: 440px;"></iframe>
+        </section>
 
-    <section class="tile">
-      <div class="tile__head"><span class="tile__tag">[ NOW PLAYING ]</span><span>440×124 (compact) &amp; 540×420 (full)</span></div>
-      <iframe class="tile__frame" src="../overlays/now-playing.html?variant=compact&fit=1&ws=off" style="height: 128px; margin-bottom: 10px;"></iframe>
-      <iframe class="tile__frame" src="../overlays/now-playing.html?variant=full&fit=1&ws=off" style="height: 390px;"></iframe>
-    </section>
+        <section class="tile">
+          <div class="tile__head">
+            <span class="tile__title">Сейчас играет</span>
+            <span class="tile__meta">420×132 · 540×460</span>
+          </div>
+          <div class="tile__stack">
+            <iframe class="tile__frame" src="../overlays/now-playing.html?variant=compact&fit=1&ws=off" style="height: 144px;"></iframe>
+            <iframe class="tile__frame" src="../overlays/now-playing.html?variant=full&fit=1&ws=off" style="height: 460px;"></iframe>
+          </div>
+        </section>
 
-    <section class="tile">
-      <div class="tile__head"><span class="tile__tag">[ COUNTDOWN ]</span><span>460×180 @ 15fps</span></div>
-      <iframe class="tile__frame" src="../overlays/countdown.html?minutes=10&pos=center&fit=1" style="height: 184px;"></iframe>
-    </section>
+        <section class="tile">
+          <div class="tile__head">
+            <span class="tile__title">Таймер</span>
+            <span class="tile__meta">560×156 · 15 fps</span>
+          </div>
+          <iframe class="tile__frame" src="../overlays/countdown.html?minutes=10&pos=center&fit=1" style="height: 180px;"></iframe>
+        </section>
 
-    <section class="tile">
-      <div class="tile__head"><span class="tile__tag">[ ENDING CARD ]</span><span>720×400 @ 15fps</span></div>
-      <iframe class="tile__frame" src="../overlays/ending-card.html?pos=center&fit=1" style="height: 340px;"></iframe>
-    </section>
-  </main>
+        <section class="tile">
+          <div class="tile__head">
+            <span class="tile__title">Финальная карточка</span>
+            <span class="tile__meta">760×420 · 15 fps</span>
+          </div>
+          <iframe class="tile__frame" src="../overlays/ending-card.html?pos=center&fit=1&twitch=twitch.tv/vokiry&discord=t.me/vokiry" style="height: 360px;"></iframe>
+        </section>
+      </main>
+    </div>
   </div>
 
   <script src="../components/api-client.js"></script>
@@ -247,7 +279,7 @@
 
       function applyThemeLocal(theme) {
         document.documentElement.dataset.theme = theme;
-        document.querySelectorAll('#theme-bar .btn').forEach(b => {
+        document.querySelectorAll('#theme-bar .vk-segmented__item').forEach(b => {
           b.classList.toggle('is-active', b.dataset.theme === theme);
         });
         frames().forEach(f => {
@@ -280,44 +312,43 @@
         if (!res.ok) throw new Error('HTTP ' + res.status);
       }
 
-      document.querySelectorAll('#theme-bar .btn').forEach(btn => {
+      document.querySelectorAll('#theme-bar .vk-segmented__item').forEach(btn => {
         btn.addEventListener('click', async () => {
           const theme = btn.dataset.theme;
           applyThemeLocal(theme);
           try {
             await postNotify({ type: 'theme_update', theme });
-            setStatus(`[ THEME BROADCAST -> ${theme} ]`);
+            setStatus(`Тема применена и отправлена в OBS: ${theme}`);
           } catch (e) {
-            setStatus(`[ LOCAL PREVIEW -> ${theme} ]`);
+            setStatus(`Локальный предпросмотр темы: ${theme}`);
           }
         });
       });
 
       window.fireEvent = async function(kind) {
         const payloads = {
-          donate: { type: 'alert', kind: 'donate', title: 'NEW DONATION', user: 'Alex', amount: '500 ₽', body: 'Alex · 500 ₽', message: 'Чистейший TUI дизайн!', isTest: true },
-          sub: { type: 'alert', kind: 'sub', title: 'NEW SUB', body: 'alice · tier 1', isTest: true },
-          raid: { type: 'alert', kind: 'raid', title: 'RAID', body: 'carol · 42 viewers', isTest: true },
-          cheer: { type: 'alert', kind: 'cheer', title: 'CHEER', body: 'erin · 500 bits', isTest: true },
+          donate: { type: 'alert', kind: 'donate', title: 'NEW DONATION', user: 'Alex', amount: '500 ₽', body: 'Alex · 500 ₽', message: 'Чистый интерфейс без лишнего шума.', isTest: true },
+          sub: { type: 'alert', kind: 'sub', title: 'NEW SUB', body: 'alice · уровень 1', isTest: true },
+          raid: { type: 'alert', kind: 'raid', title: 'RAID', body: 'carol · 42 зрителя', isTest: true },
+          cheer: { type: 'alert', kind: 'cheer', title: 'CHEER', body: 'erin · 500 битсов', isTest: true },
           poll: { type: 'poll', action: 'begin', id: 'preview-poll', title: 'Какая тема лучше?', choices: [{ id: '1', title: 'Glacial Harmony', votes: 18, percent: 60 }, { id: '2', title: 'Mocha Teal', votes: 12, percent: 40 }], totalVotes: 30, status: 'active' },
-          reward: { type: 'chat', subtype: 'reward', user: 'Viewer', rewardTitle: 'Hydrate', rewardCost: 500, text: 'Не забудь попить воды!' },
+          reward: { type: 'chat', subtype: 'reward', user: 'Viewer', rewardTitle: 'Вода', rewardCost: 500, text: 'Не забудь попить воды.' },
         };
         try {
           if (kind === 'chat') {
-            await postNotify({ type: 'chat', subtype: 'message', user: 'Streamer', text: 'Всем привет в чате! RainTime', color: '#f38ba8', badges: [{ set: 'broadcaster', version: '1' }] });
-            await postNotify({ type: 'chat', subtype: 'message', user: 'ModGuy', text: 'Проверяем ролевые маркеры', color: '#94e2d5', badges: [{ set: 'moderator', version: '1' }] });
-            await postNotify({ type: 'chat', subtype: 'message', user: 'VipStar', text: 'Выглядит мега-чисто', color: '#cba6f7', badges: [{ set: 'vip', version: '1' }] });
-            await postNotify({ type: 'chat', subtype: 'message', user: 'SubViewer', text: 'Ноль нагрузки на CPU!', color: '#89dceb', badges: [{ set: 'subscriber', version: '6' }] });
+            await postNotify({ type: 'chat', subtype: 'message', user: 'vokiry', text: 'Всем привет в чате RainTime', color: '#f38ba8', badges: [{ set: 'broadcaster', version: '1' }] });
+            await postNotify({ type: 'chat', subtype: 'message', user: 'mod_guy', text: 'Проверяем ролевые маркеры', color: '#94e2d5', badges: [{ set: 'moderator', version: '1' }] });
+            await postNotify({ type: 'chat', subtype: 'message', user: 'vip_star', text: 'Выглядит очень спокойно', color: '#cba6f7', badges: [{ set: 'vip', version: '1' }] });
+            await postNotify({ type: 'chat', subtype: 'message', user: 'sub_viewer', text: 'Ноль нагрузки на CPU в простое', color: '#89dceb', badges: [{ set: 'subscriber', version: '6' }] });
           } else if (payloads[kind]) {
             await postNotify(payloads[kind]);
           }
-          setStatus(`[ SENT TEST: ${kind.toUpperCase()} ]`);
+          setStatus(`Отправлено тестовое событие: ${kind}`);
         } catch (e) {
-          setStatus(`[ ERROR: ${e.message} ]`);
+          setStatus(`Ошибка отправки: ${e.message}`);
         }
       };
 
-      // Sync initial active theme from /health
       SystemAPI.fetch('/health')
         .then(r => r.ok ? r.json() : null)
         .then(data => {
