@@ -60,7 +60,7 @@
   --vk-grad-hero:
     radial-gradient(ellipse 82% 62% at 15% 0%, rgba(var(--vk-accent-rgb), 0.085), transparent 65%),
     radial-gradient(ellipse 65% 55% at 92% 100%, rgba(var(--vk-soul-rgb), 0.065), transparent 65%),
-    linear-gradient(180deg, rgba(30, 30, 46, 0.95) 0%, rgba(17, 17, 27, 0.95) 100%);
+    linear-gradient(180deg, rgba(var(--vk-base-rgb), 0.95) 0%, rgba(var(--vk-crust-rgb), 0.95) 100%);
   --vk-grad-keycap:     linear-gradient(180deg, rgba(var(--vk-surface0-rgb), 0.62) 0%, rgba(var(--vk-base-rgb), 0.86) 100%);
   --vk-grad-beam:       linear-gradient(90deg, var(--vk-accent) 0%, rgba(var(--vk-accent-rgb), 0.56) 45%, rgba(var(--vk-soul-rgb), 0.62) 80%, transparent 100%);
   --vk-grad-brand:      linear-gradient(135deg, var(--vk-accent) 0%, var(--vk-accent-deep) 55%, var(--vk-soul) 100%);
@@ -367,6 +367,7 @@
   --vk-mantle-rgb:        21, 28, 36;
   --vk-base-rgb:          27, 36, 46;
   --vk-surface0-rgb:      34, 46, 58;
+  --vk-surface1-rgb:      44, 58, 72;
   --vk-text-rgb:          232, 238, 242;
   --vk-accent-rgb:        99, 230, 190;
   --vk-accent2-rgb:       56, 189, 248;

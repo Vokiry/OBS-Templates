@@ -8,7 +8,7 @@
 
 .countdown__value {
   font-family: var(--font-display);
-  font-size: var(--text-hero);
+  font-size: clamp(44px, 16vw, var(--text-hero));
   font-weight: var(--text-weight-bold);
   letter-spacing: var(--vk-track-display);
   line-height: 1.0;

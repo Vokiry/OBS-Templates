@@ -167,7 +167,6 @@
 .vk-lamp--live {
   background: var(--vk-danger);
   box-shadow: 0 0 8px rgba(var(--vk-danger-rgb), 0.65);
-  animation: vk-lamp-heartbeat 1.8s ease-in-out infinite;
 }
 
 .vk-lamp--off {
@@ -194,13 +193,13 @@
 .vk-spectrum {
   display: inline-flex;
   align-items: flex-end;
-  gap: 2.5px;
+  gap: 2px;
   height: 14px;
   flex-shrink: 0;
 }
 
 .vk-spectrum span {
-  width: 2.5px;
+  width: 2px;
   height: 100%;
   background: var(--vk-surface-control-hover);
   transform-origin: bottom;

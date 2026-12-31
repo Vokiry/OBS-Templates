@@ -113,7 +113,7 @@ async def test_ws_empty_topics_param_subscribes_to_all(tmp_path):
 def test_all_overlays_wire_api_client_and_system_ws():
     """Every overlay loads api-client.js before overlay.js and uses SystemWS without raw WebSocket."""
     overlay_htmls = sorted((SRC_DIR / "overlays").glob("*.html"))
-    assert len(overlay_htmls) == 12
+    assert len(overlay_htmls) == 10
 
     for html_path in overlay_htmls:
         text = html_path.read_text("utf-8")

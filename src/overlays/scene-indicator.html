@@ -32,10 +32,11 @@
       brb: 'PAUSED / BRB',
       ending: 'ENDING',
     };
-    const state = new URLSearchParams(location.search).get('state') || 'main';
+    const rawState = new URLSearchParams(location.search).get('state');
+    const state = rawState ? rawState.trim().toLowerCase() : 'offline';
     const el = document.querySelector('.scene-indicator');
     el.dataset.state = state;
-    el.querySelector('.scene-indicator__value').textContent = STATES[state] || state;
+    el.querySelector('.scene-indicator__value').textContent = STATES[state] || state.toUpperCase();
 
     SystemWS.connect({
       topics: ['theme_update', 'status'],

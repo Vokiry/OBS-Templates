@@ -22,13 +22,11 @@
   }
 
   // 2. Anti-Freeze Repaint Trigger for OBS Browser (CEF OSR)
-  // On Linux with software rendering, OBS CEF destroys GPU textures when an overlay is hidden.
-  // To recreate the texture when returning to the scene, Chromium MUST generate a paint event.
+  // Event-driven only: zero idle timers / 0% idle CPU.
   let canvas = null;
   let ctx = null;
   let toggle = false;
   let obsVisible = true;
-  let keepaliveTimer = null;
 
   function ensureCanvas() {
     if (!canvas && document.body) {
@@ -69,21 +67,6 @@
     requestAnimationFrame(burst);
   }
 
-  function syncObsKeepalive() {
-    // Keep-alive pulse runs strictly inside OBS CEF and only while the source is visible.
-    if (!window.obsstudio) return;
-    if (obsVisible && !document.hidden) {
-      if (keepaliveTimer === null) {
-        keepaliveTimer = setInterval(() => {
-          if (obsVisible && !document.hidden) touchCompositor();
-        }, 2500);
-      }
-    } else if (keepaliveTimer !== null) {
-      clearInterval(keepaliveTimer);
-      keepaliveTimer = null;
-    }
-  }
-
   window.systemWakeup = triggerWakeup;
 
   // OBS Studio native callback (called directly by obs-browser C++ layer)
@@ -91,17 +74,14 @@
     if (window.obsstudio) {
       window.obsstudio.onVisibilityChange = function(visible) {
         obsVisible = Boolean(visible);
-        syncObsKeepalive();
         if (obsVisible) triggerWakeup();
       };
       window.obsstudio.onActiveChange = function(active) {
         if (active) {
           obsVisible = true;
-          syncObsKeepalive();
           triggerWakeup();
         }
       };
-      syncObsKeepalive();
       triggerWakeup();
     }
   }
@@ -126,7 +106,6 @@
   window.addEventListener('obsSourceVisibleChanged', (e) => {
     if (e && e.detail && typeof e.detail.visible === 'boolean') {
       obsVisible = e.detail.visible;
-      syncObsKeepalive();
       if (obsVisible) triggerWakeup();
     }
   });
@@ -134,7 +113,6 @@
   window.addEventListener('obsSourceActiveChanged', (e) => {
     if (e && e.detail && e.detail.active) {
       obsVisible = true;
-      syncObsKeepalive();
       triggerWakeup();
     }
   });
@@ -145,7 +123,6 @@
 
   // Standard web visibility events
   document.addEventListener('visibilitychange', () => {
-    syncObsKeepalive();
     if (!document.hidden) {
       triggerWakeup();
     }
@@ -156,40 +133,54 @@
 
   // Initial wake-up on load (OBS only)
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => {
-      syncObsKeepalive();
-      triggerWakeup();
-    });
+    document.addEventListener('DOMContentLoaded', triggerWakeup);
   } else {
-    syncObsKeepalive();
     triggerWakeup();
   }
 
   // 3. Theme management (Catppuccin Mocha presets & Classic)
-  function applyTheme(themeName) {
+  function applyTheme(themeName, { persist = true } = {}) {
     if (!themeName) return;
     document.documentElement.dataset.theme = themeName;
     if (document.body) document.body.dataset.theme = themeName;
-    try {
-      localStorage.setItem('system_theme', themeName);
-    } catch (e) {}
+    if (persist) {
+      try {
+        localStorage.setItem('system_theme', themeName);
+      } catch (e) {}
+    }
     window.dispatchEvent(new CustomEvent('systemThemeChanged', { detail: { theme: themeName } }));
   }
 
   // Pre-apply theme from URL parameter (?theme=...) or cached theme to prevent flash of unstyled content
-  const themeParam = params.get('theme') || (() => {
+  const urlThemeOverride = params.get('theme');
+  const cachedTheme = (() => {
     try { return localStorage.getItem('system_theme'); } catch(e) { return null; }
   })();
-  if (themeParam) {
-    applyTheme(themeParam);
+  if (urlThemeOverride) {
+    applyTheme(urlThemeOverride, { persist: false });
+  } else if (cachedTheme) {
+    applyTheme(cachedTheme, { persist: false });
   }
 
   window.systemApplyTheme = applyTheme;
 
   // 4. Unified WebSocket client (single JSON.parse, wss/ws aware, ?topics= filtering, SystemAPI key)
+  function isAllowedWsOrigin(rawUrl) {
+    try {
+      const u = new URL(rawUrl, location.href);
+      if (u.protocol !== 'ws:' && u.protocol !== 'wss:') return false;
+      if (u.host === location.host) return true;
+      const host = u.hostname.toLowerCase();
+      return host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]';
+    } catch (e) {
+      return false;
+    }
+  }
+
   function buildWsUrl(customUrl, topics) {
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const baseUrl = customUrl || `${proto}//${location.host || '127.0.0.1:8787'}/events`;
+    const defaultUrl = `${proto}//${location.host || '127.0.0.1:8787'}/events`;
+    const baseUrl = (customUrl && isAllowedWsOrigin(customUrl)) ? customUrl : defaultUrl;
     let urlStr = baseUrl;
     try {
       const u = new URL(baseUrl, location.href);
@@ -224,16 +215,32 @@
     let retryTimer = null;
     let closed = false;
 
+    const cleanup = () => {
+      closed = true;
+      if (retryTimer) {
+        clearTimeout(retryTimer);
+        retryTimer = null;
+      }
+      if (socket) {
+        const old = socket;
+        socket = null;
+        try { old.close(); } catch (e) {}
+      }
+    };
+
     const connect = () => {
       if (closed) return;
-      socket = new WebSocket(url);
-      socket.onopen = () => {
+      const ws = new WebSocket(url);
+      socket = ws;
+      ws.onopen = () => {
+        if (socket !== ws) return;
         retryDelay = initialDelay;
         if (typeof options.onOpen === 'function') {
-          try { options.onOpen(socket); } catch (e) {}
+          try { options.onOpen(ws); } catch (e) {}
         }
       };
-      socket.onmessage = (event) => {
+      ws.onmessage = (event) => {
+        if (socket !== ws) return;
         let data;
         try {
           data = JSON.parse(event.data);
@@ -241,46 +248,41 @@
           return;
         }
         if (!data || typeof data !== 'object') return;
-        if (data.type === 'theme_update' && data.theme && !params.get('theme')) {
-          applyTheme(data.theme);
+        if (data.type === 'theme_update' && data.theme && !urlThemeOverride) {
+          applyTheme(data.theme, { persist: true });
         }
         if (typeof options.onMessage === 'function') {
           try {
-            options.onMessage(data, socket);
+            options.onMessage(data, ws);
           } catch (e) {
             console.warn('[SystemWS] onMessage error:', e);
           }
         }
       };
-      socket.onclose = () => {
-        const prev = socket;
+      ws.onclose = () => {
+        if (socket !== ws) return;
         socket = null;
         if (typeof options.onClose === 'function') {
-          try { options.onClose(prev); } catch (e) {}
+          try { options.onClose(ws); } catch (e) {}
         }
         if (!closed) {
-          retryTimer = setTimeout(connect, retryDelay);
+          const jitter = 0.8 + Math.random() * 0.4;
+          retryTimer = setTimeout(connect, Math.round(retryDelay * jitter));
           retryDelay = Math.min(retryDelay * 2, maxDelay);
         }
       };
-      socket.onerror = () => {
-        try { if (socket) socket.close(); } catch (e) {}
+      ws.onerror = () => {
+        try { ws.close(); } catch (e) {}
       };
     };
 
+    window.addEventListener('pagehide', cleanup, { once: true });
     connect();
     return {
       getSocket: () => socket,
       close: () => {
-        closed = true;
-        if (retryTimer) {
-          clearTimeout(retryTimer);
-          retryTimer = null;
-        }
-        if (socket) {
-          try { socket.close(); } catch (e) {}
-          socket = null;
-        }
+        window.removeEventListener('pagehide', cleanup);
+        cleanup();
       },
     };
   }

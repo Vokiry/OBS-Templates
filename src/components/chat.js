@@ -39,11 +39,12 @@
     ResidentSleeper: 'https://static-cdn.jtvnw.net/emoticons/v2/245/default/dark/2.0',
   };
 
-  const emotesMap = { ...TWITCH_GLOBALS };
+  const emotesMap = new Map(Object.entries(TWITCH_GLOBALS));
   function refreshSeedEmotes() {
     for (const [name, id] of Object.entries(SEED_IDS)) {
-      if (!emotesMap[name] || emotesMap[name].includes('7tv')) {
-        emotesMap[name] = get7TvEmoteUrl(id);
+      const cur = emotesMap.get(name);
+      if (!cur || cur.includes('7tv')) {
+        emotesMap.set(name, get7TvEmoteUrl(id));
       }
     }
   }
@@ -62,11 +63,17 @@
     "bits/1": "https://static-cdn.jtvnw.net/badges/v1/73b5c3fb-245e-4f5c-add5-bdae25160bdf/2",
     "artist-badge/1": "https://static-cdn.jtvnw.net/badges/v1/4300a897-d3c8-43e6-ac07-55e2d1eb97d1/2",
   };
-  const badgesMap = { ...SEED_BADGES };
+  const badgesMap = new Map(Object.entries(SEED_BADGES));
 
   const chatEl = document.querySelector('.chat');
-  if (params.get('width') && chatEl) chatEl.style.width = params.get('width') + 'px';
-  if (params.get('height') && chatEl) chatEl.style.height = params.get('height') + 'px';
+  if (params.get('width') && chatEl) {
+    const w = parseInt(params.get('width'), 10);
+    if (Number.isFinite(w) && w > 0) chatEl.style.width = w + 'px';
+  }
+  if (params.get('height') && chatEl) {
+    const h = parseInt(params.get('height'), 10);
+    if (Number.isFinite(h) && h > 0) chatEl.style.height = h + 'px';
+  }
   const posParam = params.get('pos');
   if (posParam === 'main-right' && chatEl) {
     chatEl.classList.add('chat--main-sidebar');
@@ -98,6 +105,16 @@
     return !!(document.getElementById('pinned-poll') || document.getElementById('pinned-pred'));
   }
 
+  function setIdleVideosPaused(paused) {
+    if (!chatBody) return;
+    chatBody.querySelectorAll('video').forEach(video => {
+      try {
+        if (paused) video.pause();
+        else video.play().catch(() => {});
+      } catch (e) {}
+    });
+  }
+
   function resetIdleTimer() {
     if (idleTimer) {
       clearTimeout(idleTimer);
@@ -105,6 +122,7 @@
     }
     if (chatEl) {
       chatEl.classList.remove('is-idle');
+      setIdleVideosPaused(false);
     }
     if (isHalfLayout || fadeSeconds <= 0) {
       return; // Pre-stream lobby or fade off never hides
@@ -113,6 +131,7 @@
       idleTimer = setTimeout(() => {
         if (!hasActivePinnedWidget() && chatEl && !isHalfLayout) {
           chatEl.classList.add('is-idle');
+          setIdleVideosPaused(true);
         }
       }, fadeSeconds * 1000);
     }
@@ -125,68 +144,73 @@
   const isOfflineMode = params.get('ws') === 'off';
 
   let hasLoadedTwitchBadges = false;
-  async function loadTwitchBadges() {
-    if (isOfflineMode) return;
-    try {
-      const resp = await apiFetch('/api/twitch/badges');
-      if (resp.ok) {
-        const data = await resp.json();
-        Object.assign(badgesMap, data);
-        hasLoadedTwitchBadges = true;
-      }
-    } catch (e) {}
-  }
-  if (!isOfflineMode) loadTwitchBadges();
-
-  let hasLoadedGlobalEmotes = false;
-  async function loadGlobalEmotes() {
-    if (isOfflineMode) return;
-    try {
-      const cfgResp = await apiFetch('/api/7tv/config');
-      if (cfgResp.ok) {
-        const cfg = await cfgResp.json();
-        if (cfg.cdnBase && !params.get('source')) {
-          cdnBase = cfg.cdnBase;
-          refreshSeedEmotes();
-        }
-      }
-    } catch (e) {}
-
-    const urls = [
-      '/api/7tv/global',
-      'https://7tv.io/v3/emote-sets/global',
-      'https://enhanced.jeetbot.cc/https://7tv.io/v3/emote-sets/global'
-    ];
-    for (const url of urls) {
+  let badgesLoadPromise = null;
+  function loadTwitchBadges() {
+    if (isOfflineMode) return Promise.resolve();
+    if (badgesLoadPromise) return badgesLoadPromise;
+    badgesLoadPromise = (async () => {
       try {
-        const resp = url.startsWith('/') ? await apiFetch(url) : await fetch(url);
+        const resp = await apiFetch('/api/twitch/badges');
         if (resp.ok) {
-          const serverCdn = resp.headers.get('X-7TV-CDN-Base');
-          if (serverCdn && !params.get('source')) cdnBase = serverCdn;
           const data = await resp.json();
-          for (const emote of data.emotes || []) {
-            if (emote.id && emote.name) {
-              emotesMap[emote.name] = get7TvEmoteUrl(emote.id);
+          if (data && typeof data === 'object') {
+            for (const [k, v] of Object.entries(data)) {
+              if (typeof v === 'string') badgesMap.set(k, v);
             }
+            hasLoadedTwitchBadges = true;
           }
-          refreshSeedEmotes();
-          hasLoadedGlobalEmotes = true;
-          break;
         }
       } catch (e) {}
-    }
+    })().finally(() => { badgesLoadPromise = null; });
+    return badgesLoadPromise;
   }
-  if (!isOfflineMode) loadGlobalEmotes();
+  const initialBadgesReady = isOfflineMode ? Promise.resolve() : loadTwitchBadges();
 
-  function escapeHtml(str) {
-    if (!str) return '';
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
+  let hasLoadedGlobalEmotes = false;
+  let emotesLoadPromise = null;
+  function loadGlobalEmotes() {
+    if (isOfflineMode) return Promise.resolve();
+    if (emotesLoadPromise) return emotesLoadPromise;
+    emotesLoadPromise = (async () => {
+      try {
+        const cfgResp = await apiFetch('/api/7tv/config');
+        if (cfgResp.ok) {
+          const cfg = await cfgResp.json();
+          if (cfg.cdnBase && !params.get('source')) {
+            cdnBase = cfg.cdnBase;
+            refreshSeedEmotes();
+          }
+        }
+      } catch (e) {}
+
+      const urls = [
+        '/api/7tv/global',
+        'https://7tv.io/v3/emote-sets/global',
+        'https://enhanced.jeetbot.cc/https://7tv.io/v3/emote-sets/global'
+      ];
+      for (const url of urls) {
+        try {
+          const resp = url.startsWith('/') ? await apiFetch(url) : await fetch(url);
+          if (resp.ok) {
+            const serverCdn = resp.headers.get('X-7TV-CDN-Base');
+            if (serverCdn && !params.get('source')) cdnBase = serverCdn;
+            const data = await resp.json();
+            for (const emote of data.emotes || []) {
+              if (emote.id && emote.name) {
+                emotesMap.set(emote.name, get7TvEmoteUrl(emote.id));
+              }
+            }
+            refreshSeedEmotes();
+            hasLoadedGlobalEmotes = true;
+            break;
+          }
+        } catch (e) {}
+      }
+    })().finally(() => { emotesLoadPromise = null; });
+    return emotesLoadPromise;
   }
+  const initialEmotesReady = isOfflineMode ? Promise.resolve() : loadGlobalEmotes();
+  const initialAssetsReady = Promise.allSettled([initialBadgesReady, initialEmotesReady]);
 
   async function loadChannelEmotes(roomId) {
     if (!roomId || isOfflineMode) return;
@@ -202,7 +226,7 @@
           const data = await resp.json();
           for (const emote of (data.emote_set?.emotes || [])) {
             if (emote.id && emote.name) {
-              emotesMap[emote.name] = get7TvEmoteUrl(emote.id);
+              emotesMap.set(emote.name, get7TvEmoteUrl(emote.id));
             }
           }
           break;
@@ -226,9 +250,19 @@
     return { cleanText, mediaUrl };
   }
 
+  function isDrisnyaPostUrl(rawUrl) {
+    try {
+      const u = new URL(rawUrl);
+      const host = u.hostname.toLowerCase();
+      return (host === 'drisnya.online' || host.endsWith('.drisnya.online')) && u.pathname.startsWith('/post/');
+    } catch (e) {
+      return false;
+    }
+  }
+
   async function resolveMediaUrl(rawUrl) {
     if (!rawUrl) return null;
-    if (rawUrl.includes('drisnya.online/post/') && !isOfflineMode) {
+    if (isDrisnyaPostUrl(rawUrl) && !isOfflineMode) {
       try {
         const res = await apiFetch(`/api/resolve-media?url=${encodeURIComponent(rawUrl)}`);
         if (res.ok) {
@@ -258,9 +292,22 @@
     chatBody.innerHTML = '';
   }
 
-  function populateMediaContainer(mediaContainer, mediaUrl) {
-    if (!mediaUrl || !isSafeHttpUrl(mediaUrl)) {
+  function restoreFallbackLink(mediaContainer, fallbackUrl) {
+    mediaContainer.textContent = '';
+    if (fallbackUrl && isSafeHttpUrl(fallbackUrl)) {
+      const linkText = document.createElement('span');
+      linkText.className = 'chat__text';
+      linkText.textContent = fallbackUrl;
+      mediaContainer.append(linkText);
+      mediaContainer.classList.remove('chat__media--hidden');
+    } else {
       mediaContainer.classList.add('chat__media--hidden');
+    }
+  }
+
+  function populateMediaContainer(mediaContainer, mediaUrl, fallbackUrl = mediaUrl) {
+    if (!mediaUrl || !isSafeHttpUrl(mediaUrl)) {
+      restoreFallbackLink(mediaContainer, fallbackUrl);
       return;
     }
     const isVideo = /\.(mp4|webm)(\?[^\s]*)?$/i.test(mediaUrl);
@@ -271,7 +318,7 @@
       video.loop = true;
       video.muted = true;
       video.playsInline = true;
-      video.onerror = () => { mediaContainer.classList.add('chat__media--hidden'); };
+      video.onerror = () => { restoreFallbackLink(mediaContainer, fallbackUrl); };
       mediaContainer.append(video);
     } else {
       const img = document.createElement('img');
@@ -279,7 +326,7 @@
       img.alt = 'media';
       img.loading = 'lazy';
       img.referrerPolicy = 'no-referrer';
-      img.onerror = () => { mediaContainer.classList.add('chat__media--hidden'); };
+      img.onerror = () => { restoreFallbackLink(mediaContainer, fallbackUrl); };
       mediaContainer.append(img);
     }
     mediaContainer.classList.remove('chat__media--hidden');
@@ -295,10 +342,11 @@
     for (let i = 0; i < words.length; i++) {
       if (i > 0) fragment.appendChild(document.createTextNode(' '));
       const w = words[i];
-      if (w && Object.hasOwn(emotesMap, w) && isSafeHttpUrl(emotesMap[w])) {
+      const emoteUrl = w ? emotesMap.get(w) : null;
+      if (emoteUrl && isSafeHttpUrl(emoteUrl)) {
         const img = document.createElement('img');
         img.className = 'chat__emote';
-        img.src = emotesMap[w];
+        img.src = emoteUrl;
         img.alt = w;
         img.title = w;
         fragment.appendChild(img);
@@ -350,6 +398,8 @@
 
     const msg = document.createElement('div');
     msg.className = 'chat__msg';
+    if (extra.msgId) msg.dataset.msgId = String(extra.msgId);
+    if (user) msg.dataset.user = String(user).toLowerCase();
     if (!extra.skipAnimation) {
       msg.classList.add('chat__msg--animated');
     }
@@ -389,12 +439,9 @@
         const badgesEl = document.createElement('span');
         badgesEl.className = 'chat__badges';
         for (const b of extra.badges) {
-          const keyExact = `${b.set}/${b.version}`;
-          const keyV1 = `${b.set}/1`;
-          const keyV0 = `${b.set}/0`;
-          const badgeUrl = (Object.hasOwn(badgesMap, keyExact) && badgesMap[keyExact])
-            || (Object.hasOwn(badgesMap, keyV1) && badgesMap[keyV1])
-            || (Object.hasOwn(badgesMap, keyV0) && badgesMap[keyV0]);
+          const badgeUrl = badgesMap.get(`${b.set}/${b.version}`)
+            || badgesMap.get(`${b.set}/1`)
+            || badgesMap.get(`${b.set}/0`);
           if (badgeUrl && isSafeHttpUrl(badgeUrl)) {
             const img = document.createElement('img');
             img.className = 'chat__badge';
@@ -428,15 +475,15 @@
     if (rawMediaUrl) {
       const mediaContainer = document.createElement('div');
       mediaContainer.className = 'chat__media';
-      if (rawMediaUrl.includes('drisnya.online/post/')) {
+      if (isDrisnyaPostUrl(rawMediaUrl)) {
         mediaContainer.classList.add('chat__media--hidden');
         resolveMediaUrl(rawMediaUrl).then(resolvedUrl => {
           if (!msg.isConnected) return;
-          populateMediaContainer(mediaContainer, resolvedUrl);
+          populateMediaContainer(mediaContainer, resolvedUrl, rawMediaUrl);
           if (chatBody) chatBody.scrollTop = chatBody.scrollHeight;
         });
       } else {
-        populateMediaContainer(mediaContainer, rawMediaUrl);
+        populateMediaContainer(mediaContainer, rawMediaUrl, rawMediaUrl);
       }
       contentEl.append(mediaContainer);
     }
@@ -530,31 +577,63 @@
       return `[ ${m}:${s} ]`;
     }
 
-    let choicesHtml = '';
-    (data.choices || []).forEach((c, idx) => {
+    const choices = Array.isArray(data.choices) ? data.choices : [];
+    const pollKey = String(data.id || '') + '|' + choices.map(c => c.id || c.title).join(',');
+    let choicesContainer = pollBox.querySelector('.chat__poll-choices');
+    if (pollBox.dataset.key !== pollKey || !choicesContainer) {
+      pollBox.dataset.key = pollKey;
+      pollBox.textContent = '';
+
+      const header = document.createElement('div');
+      header.className = 'chat__poll-header';
+      const titleSpan = document.createElement('span');
+      titleSpan.className = 'chat__poll-title';
+      titleSpan.textContent = `[ POLL // ${data.title || 'Vote'} ]`;
+      const timerSpan = document.createElement('span');
+      timerSpan.className = 'chat__poll-timer';
+      timerSpan.textContent = formatTimer();
+      header.append(titleSpan, timerSpan);
+
+      choicesContainer = document.createElement('div');
+      choicesContainer.className = 'chat__poll-choices';
+      choices.forEach((c, idx) => {
+        const chDiv = document.createElement('div');
+        chDiv.className = 'chat__poll-choice';
+        const lbl = document.createElement('div');
+        lbl.className = 'chat__poll-choice-label';
+        const nameSpan = document.createElement('span');
+        nameSpan.textContent = `${idx + 1}. ${c.title || ''}`;
+        const statSpan = document.createElement('span');
+        statSpan.className = 'chat__poll-choice-stat';
+        lbl.append(nameSpan, statSpan);
+        const bar = document.createElement('div');
+        bar.className = 'chat__poll-bar';
+        const fill = document.createElement('div');
+        fill.className = 'chat__poll-bar-fill';
+        bar.append(fill);
+        chDiv.append(lbl, bar);
+        choicesContainer.append(chDiv);
+      });
+      pollBox.append(header, choicesContainer);
+    } else {
+      const titleSpan = pollBox.querySelector('.chat__poll-title');
+      if (titleSpan) titleSpan.textContent = `[ POLL // ${data.title || 'Vote'} ]`;
+      const timerSpan = pollBox.querySelector('.chat__poll-timer');
+      if (timerSpan) timerSpan.textContent = formatTimer();
+    }
+
+    const choiceEls = choicesContainer.querySelectorAll('.chat__poll-choice');
+    choices.forEach((c, idx) => {
+      const el = choiceEls[idx];
+      if (!el) return;
       const rawPct = c.percent !== undefined ? Number(c.percent) : (totalVotes > 0 ? Math.round((Number(c.votes) || 0) / totalVotes * 100) : 0);
       const pct = Number.isFinite(rawPct) ? Math.max(0, Math.min(100, rawPct)) : 0;
       const votes = Number.isFinite(Number(c.votes)) ? Number(c.votes) : 0;
-      choicesHtml += `
-        <div class="chat__poll-choice">
-          <div class="chat__poll-choice-label">
-            <span>${idx + 1}. ${escapeHtml(c.title)}</span>
-            <span>${pct}% (${votes})</span>
-          </div>
-          <div class="chat__poll-bar">
-            <div class="chat__poll-bar-fill" style="width: ${pct}%"></div>
-          </div>
-        </div>
-      `;
+      const statSpan = el.querySelector('.chat__poll-choice-stat');
+      if (statSpan) statSpan.textContent = `${pct}% (${votes})`;
+      const fill = el.querySelector('.chat__poll-bar-fill');
+      if (fill) fill.style.width = `${pct}%`;
     });
-
-    pollBox.innerHTML = `
-      <div class="chat__poll-header">
-        <span class="chat__poll-title">[ POLL // ${escapeHtml(data.title || 'Vote')} ]</span>
-        <span class="chat__poll-timer">${formatTimer()}</span>
-      </div>
-      <div class="chat__poll-choices">${choicesHtml}</div>
-    `;
 
     if (pollTimerInterval) clearInterval(pollTimerInterval);
     if (endsTimestamp) {
@@ -621,33 +700,64 @@
     resetIdleTimer();
 
     const totalPoints = data.totalPoints || (data.outcomes ? data.outcomes.reduce((a, b) => a + (b.points || 0), 0) : 0);
-    let outcomesHtml = '';
-    (data.outcomes || []).forEach((o, idx) => {
-      const rawColor = String(o.color || (idx === 0 ? 'blue' : 'pink')).toLowerCase();
-      const colorClass = rawColor === 'pink' ? 'pink' : 'blue';
+    const outcomes = Array.isArray(data.outcomes) ? data.outcomes : [];
+    const predKey = String(data.id || '') + '|' + outcomes.map(o => o.id || o.title).join(',');
+    let outcomesContainer = predBox.querySelector('.chat__pred-outcomes');
+    if (predBox.dataset.key !== predKey || !outcomesContainer) {
+      predBox.dataset.key = predKey;
+      predBox.textContent = '';
+
+      const header = document.createElement('div');
+      header.className = 'chat__pred-header';
+      const titleSpan = document.createElement('span');
+      titleSpan.className = 'chat__pred-title';
+      titleSpan.textContent = `[ PREDICTION // ${data.title || 'Bet'} ]`;
+      const statusSpan = document.createElement('span');
+      statusSpan.className = 'chat__pred-status';
+      statusSpan.textContent = `[ ${String(data.status || 'ACTIVE').toUpperCase()} ]`;
+      header.append(titleSpan, statusSpan);
+
+      outcomesContainer = document.createElement('div');
+      outcomesContainer.className = 'chat__pred-outcomes';
+      outcomes.forEach((o, idx) => {
+        const rawColor = String(o.color || (idx === 0 ? 'blue' : 'pink')).toLowerCase();
+        const colorClass = rawColor === 'pink' ? 'pink' : 'blue';
+        const outDiv = document.createElement('div');
+        outDiv.className = `chat__pred-outcome chat__pred-outcome--${colorClass}`;
+        outDiv.dataset.id = String(o.id || '');
+        const topRow = document.createElement('div');
+        topRow.style.cssText = 'display:flex; justify-content:space-between; font-weight:bold;';
+        const nameSpan = document.createElement('span');
+        nameSpan.textContent = o.title || '';
+        const pctSpan = document.createElement('span');
+        pctSpan.className = 'chat__pred-outcome-pct';
+        topRow.append(nameSpan, pctSpan);
+        const ptsRow = document.createElement('div');
+        ptsRow.className = 'chat__pred-outcome-pts';
+        ptsRow.style.cssText = 'font-size:10px; color:var(--color-muted);';
+        outDiv.append(topRow, ptsRow);
+        outcomesContainer.append(outDiv);
+      });
+      predBox.append(header, outcomesContainer);
+    } else {
+      const titleSpan = predBox.querySelector('.chat__pred-title');
+      if (titleSpan) titleSpan.textContent = `[ PREDICTION // ${data.title || 'Bet'} ]`;
+      const statusSpan = predBox.querySelector('.chat__pred-status');
+      if (statusSpan) statusSpan.textContent = `[ ${String(data.status || 'ACTIVE').toUpperCase()} ]`;
+    }
+
+    const outEls = outcomesContainer.querySelectorAll('.chat__pred-outcome');
+    outcomes.forEach((o, idx) => {
+      const el = outEls[idx];
+      if (!el) return;
       const rawPct = o.percent !== undefined ? Number(o.percent) : (totalPoints > 0 ? Math.round((Number(o.points) || 0) / totalPoints * 100) : 0);
       const pct = Number.isFinite(rawPct) ? Math.max(0, Math.min(100, rawPct)) : 0;
       const pts = Number.isFinite(Number(o.points)) ? Number(o.points) : 0;
-      outcomesHtml += `
-        <div class="chat__pred-outcome chat__pred-outcome--${colorClass}" data-id="${escapeHtml(o.id || '')}">
-          <div style="display:flex; justify-content:space-between; font-weight:bold;">
-            <span>${escapeHtml(o.title)}</span>
-            <span>${pct}%</span>
-          </div>
-          <div style="font-size:10px; color:var(--color-muted);">
-            ${pts ? pts.toLocaleString() + ' pts' : '0 pts'}
-          </div>
-        </div>
-      `;
+      const pctSpan = el.querySelector('.chat__pred-outcome-pct');
+      if (pctSpan) pctSpan.textContent = `${pct}%`;
+      const ptsRow = el.querySelector('.chat__pred-outcome-pts');
+      if (ptsRow) ptsRow.textContent = pts ? `${pts.toLocaleString()} pts` : '0 pts';
     });
-
-    predBox.innerHTML = `
-      <div class="chat__pred-header">
-        <span class="chat__pred-title">[ PREDICTION // ${escapeHtml(data.title || 'Bet')} ]</span>
-        <span class="chat__pred-status">[ ${escapeHtml(String(data.status || 'ACTIVE').toUpperCase())} ]</span>
-      </div>
-      <div class="chat__pred-outcomes">${outcomesHtml}</div>
-    `;
   }
 
   const demoMode = params.get('demo');
@@ -673,6 +783,8 @@
       'chat',
       'chat_history',
       'chat_clear',
+      'chat_delete',
+      'chat_delete_user',
       'chat_config',
       '7tv_emotes',
       'twitch_badges',
@@ -690,37 +802,64 @@
     onMessage: (data) => {
       if (data.type === 'chat_clear') {
         clearChatBody();
-      } else if (data.type === 'chat_history' && Array.isArray(data.messages)) {
-        clearChatBody();
-        hasLiveMessage = true;
-        for (const m of data.messages) {
-          if (m && m.user) {
-            addMessage(m.user, m.text || '', m.color, m.emotes, m.subtype || 'message', {
-              announcementColor: m.announcementColor,
-              rewardTitle: m.rewardTitle,
-              rewardCost: m.rewardCost,
-              badges: m.badges,
-              skipAnimation: true
-            });
+      } else if (data.type === 'chat_delete' && data.msgId) {
+        const target = String(data.msgId);
+        chatBody?.querySelectorAll('.chat__msg').forEach(node => {
+          if (node.dataset.msgId === target) {
+            releaseNodeMedia(node);
+            node.remove();
           }
-        }
+        });
+      } else if (data.type === 'chat_delete_user' && data.user) {
+        const targetUser = String(data.user).toLowerCase();
+        chatBody?.querySelectorAll('.chat__msg').forEach(node => {
+          if (node.dataset.user === targetUser) {
+            releaseNodeMedia(node);
+            node.remove();
+          }
+        });
+      } else if (data.type === 'chat_history' && Array.isArray(data.messages)) {
+        const snapshot = data.messages.slice();
+        initialAssetsReady.then(() => {
+          clearChatBody();
+          hasLiveMessage = true;
+          for (const m of snapshot) {
+            if (m && m.user) {
+              addMessage(m.user, m.text || '', m.color, m.emotes, m.subtype || 'message', {
+                msgId: m.msgId,
+                announcementColor: m.announcementColor,
+                rewardTitle: m.rewardTitle,
+                rewardCost: m.rewardCost,
+                badges: m.badges,
+                skipAnimation: true
+              });
+            }
+          }
+        });
       } else if (data.type === '7tv_emotes') {
         if (data.cdnBase && !params.get('source')) {
           cdnBase = data.cdnBase;
         }
-        if (data.emotes) {
-          Object.assign(emotesMap, data.emotes);
+        if (data.emotes && typeof data.emotes === 'object') {
+          for (const [k, v] of Object.entries(data.emotes)) {
+            if (typeof v === 'string') emotesMap.set(k, v);
+          }
           refreshSeedEmotes();
         }
-      } else if (data.type === 'twitch_badges' && data.badges) {
-        Object.assign(badgesMap, data.badges);
+      } else if (data.type === 'twitch_badges' && data.badges && typeof data.badges === 'object') {
+        for (const [k, v] of Object.entries(data.badges)) {
+          if (typeof v === 'string') badgesMap.set(k, v);
+        }
       } else if (data.type === 'chat_config') {
         if (!isHalfLayout && !hasExplicitFade && data.fadeSeconds !== undefined) {
           const parsed = parseInt(data.fadeSeconds, 10);
           if (Number.isFinite(parsed) && parsed >= 0) {
             fadeSeconds = parsed;
             if (fadeSeconds === 0) {
-              if (chatEl) chatEl.classList.remove('is-idle');
+              if (chatEl) {
+                chatEl.classList.remove('is-idle');
+                setIdleVideosPaused(false);
+              }
               if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
             } else {
               resetIdleTimer();
@@ -733,6 +872,7 @@
         handlePredictionEvent(data);
       } else if (data.type === 'chat' && data.user) {
         addMessage(data.user, data.text || '', data.color, data.emotes, data.subtype || 'message', {
+          msgId: data.msgId,
           announcementColor: data.announcementColor,
           rewardTitle: data.rewardTitle,
           rewardCost: data.rewardCost,

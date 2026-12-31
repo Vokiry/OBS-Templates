@@ -213,7 +213,7 @@
     <section class="tile">
       <div class="tile__head"><span class="tile__tag">[ NOW PLAYING ]</span><span>440×124 (compact) &amp; 540×420 (full)</span></div>
       <iframe class="tile__frame" src="../overlays/now-playing.html?variant=compact&fit=1&ws=off" style="height: 128px; margin-bottom: 10px;"></iframe>
-      <iframe class="tile__frame" src="../overlays/now-playing.html?variant=full&fit=1&ws=off" style="height: 330px;"></iframe>
+      <iframe class="tile__frame" src="../overlays/now-playing.html?variant=full&fit=1&ws=off" style="height: 390px;"></iframe>
     </section>
 
     <section class="tile">
@@ -253,11 +253,23 @@
         frames().forEach(f => {
           try {
             if (f.contentWindow && typeof f.contentWindow.systemApplyTheme === 'function') {
-              f.contentWindow.systemApplyTheme(theme);
+              f.contentWindow.systemApplyTheme(theme, { persist: false });
             }
           } catch (e) {}
         });
       }
+
+      frames().forEach(f => {
+        f.addEventListener('load', () => {
+          const theme = document.documentElement.dataset.theme;
+          if (!theme) return;
+          try {
+            if (f.contentWindow && typeof f.contentWindow.systemApplyTheme === 'function') {
+              f.contentWindow.systemApplyTheme(theme, { persist: false });
+            }
+          } catch (e) {}
+        });
+      });
 
       async function postNotify(payload) {
         const res = await SystemAPI.fetch('/notify', {

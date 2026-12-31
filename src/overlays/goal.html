@@ -91,8 +91,13 @@
       goalBox.classList.toggle('is-completed', pct >= 100);
     }
 
-    // Initial render
-    updateDisplay({});
+    // Initial render: stay hidden until server sends goal_update (unless explicit query override is given)
+    const hasQueryOverride = params.has('current') || params.has('target') || params.has('title');
+    if (hasQueryOverride) {
+      updateDisplay({});
+    } else {
+      goalBox.style.display = 'none';
+    }
 
     SystemWS.connect({
       topics: ['theme_update', 'goal_update'],
@@ -105,7 +110,7 @@
             updateDisplay({
               title: data.title || state.title,
               current: typeof data.current === 'number' ? data.current : state.current,
-              target: typeof data.target === 'number' ? data.target : state.target,
+              target: typeof data.target === 'number' ? Math.max(0.01, data.target) : state.target,
               currency: data.currency || state.currency
             });
           }
