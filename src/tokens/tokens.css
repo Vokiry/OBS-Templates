@@ -57,10 +57,7 @@
   /* Machined Surface Gradients (zero heavy blur; 100% CEF OSR friendly) */
   --vk-grad-cell:       linear-gradient(180deg, #1b1b2a 0%, #151521 100%);
   --vk-grad-cell-hover: linear-gradient(180deg, #212133 0%, #171725 100%);
-  --vk-grad-hero:
-    radial-gradient(ellipse 82% 62% at 15% 0%, rgba(var(--vk-accent-rgb), 0.085), transparent 65%),
-    radial-gradient(ellipse 65% 55% at 92% 100%, rgba(var(--vk-soul-rgb), 0.065), transparent 65%),
-    linear-gradient(180deg, rgba(var(--vk-base-rgb), 0.95) 0%, rgba(var(--vk-crust-rgb), 0.95) 100%);
+  --vk-grad-hero:       linear-gradient(180deg, rgba(var(--vk-base-rgb), 0.96) 0%, rgba(var(--vk-mantle-rgb), 0.96) 100%);
   --vk-grad-keycap:     linear-gradient(180deg, rgba(var(--vk-surface0-rgb), 0.62) 0%, rgba(var(--vk-base-rgb), 0.86) 100%);
   --vk-grad-beam:       linear-gradient(90deg, var(--vk-accent) 0%, rgba(var(--vk-accent-rgb), 0.56) 45%, rgba(var(--vk-soul-rgb), 0.62) 80%, transparent 100%);
   --vk-grad-brand:      linear-gradient(135deg, var(--vk-accent) 0%, var(--vk-accent-deep) 55%, var(--vk-soul) 100%);
@@ -100,17 +97,17 @@
   --vk-danger-tint:      rgba(var(--vk-danger-rgb), 0.12);
 
   /* ------------------------------------------------------------------------
-     5. Hairline Seams (19% outer / 9.5% inner), Specular & OLED Depth
+     5. Hairline Seams (16% outer / 8% inner), Specular & OLED Depth
      ------------------------------------------------------------------------ */
-  --vk-seam:           rgba(var(--vk-text-rgb), 0.095);
-  --vk-seam-strong:    rgba(var(--vk-text-rgb), 0.19);
-  --vk-seam-hover:     rgba(var(--vk-accent-rgb), 0.48);
-  --vk-specular-top:   rgba(var(--vk-text-rgb), 0.065);
+  --vk-seam:           rgba(var(--vk-text-rgb), 0.08);
+  --vk-seam-strong:    rgba(var(--vk-text-rgb), 0.16);
+  --vk-seam-hover:     rgba(var(--vk-accent-rgb), 0.44);
+  --vk-specular-top:   rgba(var(--vk-text-rgb), 0.06);
   --vk-hover-wash:     rgba(var(--vk-text-rgb), 0.04);
 
   --vk-shadow-oled:     inset 0 2px 10px rgba(0, 0, 0, 0.72), 0 1px 0 rgba(var(--vk-text-rgb), 0.04);
   --vk-shadow-elevated: 0 14px 36px rgba(5, 5, 11, 0.56);
-  --vk-glow-accent:     0 0 22px rgba(var(--vk-accent-rgb), 0.22);
+  --vk-glow-accent:     none;
 
   /* ------------------------------------------------------------------------
      6. Typography — Native Cyrillic Self-Hosted Trio
@@ -126,6 +123,12 @@
   --font-display:   var(--vk-font-display);
   --font-chat:      var(--vk-font-sans);
   --font-interface: var(--vk-font-mono);
+
+  /* 3-step body discipline + title/display */
+  --vk-fs-caption: 12px;
+  --vk-fs-body:    14px;
+  --vk-fs-heading: 18px;
+  --vk-fs-title:   24px;
 
   --text-xs:   12px;
   --text-sm:   14px;
@@ -178,15 +181,15 @@
      8. Motion — Calm & Reactive
      ------------------------------------------------------------------------ */
   --vk-dur-fast:   140ms;
-  --vk-dur-normal: 220ms;
-  --vk-dur-scene:  380ms;
-  --vk-ease:       cubic-bezier(0.33, 1, 0.68, 1);
+  --vk-dur-normal: 200ms;
+  --vk-dur-scene:  320ms;
+  --vk-ease:       cubic-bezier(0.22, 1, 0.36, 1);
   --vk-pulse:      2.8s;
 
   --anim-fast:      140ms;
-  --anim-normal:    220ms;
-  --anim-scene:     380ms;
-  --anim-ease:      cubic-bezier(0.33, 1, 0.68, 1);
+  --anim-normal:    200ms;
+  --anim-scene:     320ms;
+  --anim-ease:      var(--vk-ease);
   --alert-duration: 4200ms;
   --pulse-speed:    2.8s;
 
@@ -410,11 +413,11 @@
   --vk-success:           #4ade80;
   --vk-warning:           #E9B13C;
   --vk-danger:            #E5484D;
-  --vk-seam:              rgba(232, 238, 242, 0.12);
-  --vk-seam-strong:       rgba(232, 238, 242, 0.25);
-  --vk-seam-hover:        rgba(99, 230, 190, 0.50);
+  --vk-seam:              rgba(232, 238, 242, 0.08);
+  --vk-seam-strong:       rgba(232, 238, 242, 0.16);
+  --vk-seam-hover:        rgba(99, 230, 190, 0.44);
   --vk-grad-beam:         linear-gradient(90deg, #63E6BE 0%, rgba(56, 189, 248, 0.56) 55%, rgba(192, 132, 252, 0.55) 85%, transparent 100%);
-  --vk-grad-hero:         linear-gradient(180deg, rgba(21, 28, 36, 0.94) 0%, rgba(11, 15, 20, 0.94) 100%);
+  --vk-grad-hero:         linear-gradient(180deg, rgba(27, 36, 46, 0.96) 0%, rgba(21, 28, 36, 0.96) 100%);
 
   --color-base:             #0B0F14;
   --color-surface:          #151C24;
