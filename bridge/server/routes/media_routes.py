@@ -143,6 +143,8 @@ def register_media_routes(
             headers={
                 "Access-Control-Allow-Origin": "*",
                 "Cache-Control": "public, max-age=60",
+                "X-Content-Type-Options": "nosniff",
+                "Content-Security-Policy": "default-src 'none'; sandbox",
             },
         )
 
@@ -226,9 +228,13 @@ def register_media_routes(
                 return web.json_response({"error": f"stream unavailable: {exc}"}, status=502)
 
             # Honor YouTube's server-enforced available_at / sefc=1 activation window (typically ~5s)
-            wait_sec = resolved.available_at - time.time()
+            avail_mono = getattr(resolved, "available_at_mono", 0.0)
+            if avail_mono > 0.0:
+                wait_sec = avail_mono - time.monotonic()
+            else:
+                wait_sec = resolved.available_at - time.time()
             if wait_sec > 0:
-                await asyncio.sleep(min(wait_sec + 0.15, 8.0))
+                await asyncio.sleep(min(wait_sec + 0.15, 20.0))
 
             req_headers = dict(resolved.http_headers)
             range_hdr = request.headers.get("Range")
@@ -243,6 +249,7 @@ def register_media_routes(
                     headers=req_headers,
                     proxy=resolved.proxy_url or None,
                     timeout=timeout,
+                    allow_redirects=False,
                 ) as upstream:
                     if upstream.status in (403, 410) and attempt == 0:
                         network_service.invalidate_stream_cache(yt_id)
@@ -298,11 +305,13 @@ def register_media_routes(
 
     async def network_proxies_handler(request: web.Request) -> web.Response:
         detected = await detect_local_proxies()
+        status = network_service.get_public_status() if network_service else {}
+        dpi = status.get("systemDpiBypass") if status else await asyncio.to_thread(detect_system_dpi_bypass)
         return web.json_response(
             {
                 "detected_proxies": detected,
-                "system_dpi_bypass": detect_system_dpi_bypass(),
-                "status": network_service.get_public_status() if network_service else {},
+                "system_dpi_bypass": dpi,
+                "status": status,
             }
         )
 

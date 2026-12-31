@@ -27,8 +27,15 @@ def register_events_routes(app: web.Application, broadcaster) -> None:
         return await broadcaster.attach(request)
 
     async def notify_handler(request: web.Request) -> web.Response:
+        if request.content_length is not None and request.content_length > 1024 * 1024:
+            return web.json_response({"error": "payload too large"}, status=413)
+        raw = await request.read()
+        if len(raw) > 1024 * 1024:
+            return web.json_response({"error": "payload too large"}, status=413)
         try:
-            payload = await request.json()
+            import json as _json
+
+            payload = _json.loads(raw)
         except Exception:
             return web.json_response({"error": "invalid json"}, status=400)
         if not isinstance(payload, dict):

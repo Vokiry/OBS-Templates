@@ -46,8 +46,10 @@ async function waitForServer() {
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(`${base}/settings?key=${encodeURIComponent(key)}`);
     await page.waitForFunction(() => document.getElementById('appearance-theme').value === 'mocha-harmony');
-    const backupHref = await page.locator('a[href*="/api/backup/export"]').getAttribute('href');
-    if (!backupHref.includes('key=')) throw new Error('Backup link lost external authorization');
+    const backupBtn = page.locator('#btn-backup-export');
+    if (await backupBtn.count() !== 1) throw new Error('Backup export button missing');
+    const leakedLinks = await page.locator('a[href*="/api/backup/export"]').count();
+    if (leakedLinks !== 0) throw new Error('Backup export must not expose ?key= in URL link');
     await page.locator('.save-btn').click();
     await page.waitForFunction(() => document.getElementById('save-status').textContent.includes('СОХРАНЕНЫ'));
 

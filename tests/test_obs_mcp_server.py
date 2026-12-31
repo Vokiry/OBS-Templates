@@ -57,7 +57,8 @@ async def test_mcp_initialize_and_tools_list():
 
 
 @pytest.mark.asyncio
-async def test_obs_get_screenshot_strips_prefix_and_saves(tmp_path):
+async def test_obs_get_screenshot_strips_prefix_and_saves(tmp_path, monkeypatch):
+    monkeypatch.setenv("OBS_MCP_SAVE_DIR", str(tmp_path))
     client = obs_mcp.ObsWebSocketClient()
     png_bytes = b"\x89PNG\r\n\x1a\nfake"
     b64 = base64.b64encode(png_bytes).decode("ascii")
@@ -68,7 +69,7 @@ async def test_obs_get_screenshot_strips_prefix_and_saves(tmp_path):
         if req_type == "GetSourceScreenshot":
             assert req_data["sourceName"] == "SYSTEM: Main"
             assert req_data["imageWidth"] == 1280
-            assert req_data["imageHeight"] == 720
+            assert "imageHeight" not in req_data
             return {"imageData": f"data:image/png;base64,{b64}"}
         raise AssertionError(f"Unexpected call: {req_type}")
 
@@ -77,6 +78,13 @@ async def test_obs_get_screenshot_strips_prefix_and_saves(tmp_path):
 
     res = await obs_mcp.execute_tool(client, "obs_get_screenshot", {"savePath": str(out_file)})
     assert res["isError"] is False
+    assert out_file.read_bytes() == png_bytes
+
+    # Path escape outside OBS_MCP_SAVE_DIR must be blocked
+    escape_res = await obs_mcp.execute_tool(
+        client, "obs_get_screenshot", {"savePath": str(tmp_path.parent / "escape.png")}
+    )
+    assert escape_res["isError"] is True
     assert res["content"][0]["type"] == "image"
     assert res["content"][0]["mimeType"] == "image/png"
     assert res["content"][0]["data"] == b64

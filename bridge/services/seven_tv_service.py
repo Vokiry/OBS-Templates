@@ -6,19 +6,25 @@ System Doctor never eagerly import chat adapters when twitch_chat is disabled.
 
 from __future__ import annotations
 
+import html as html_mod
 import json
 import logging
-import os
 import re
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 import aiohttp
+
+from core.net_guard import is_safe_http_url, is_valid_public_https_url, resolve_public_addrs
+from services.file_service import atomic_write_text
 
 log = logging.getLogger("bridge.services.seven_tv")
 
 DEFAULT_SEVEN_TV_MIRROR = "https://enhanced.jeetbot.cc"
 DEFAULT_BADGES_CACHE_FILE = Path(__file__).parent.parent / ".twitch_badges_cache.json"
+MAX_7TV_RESPONSE_BYTES = 4 * 1024 * 1024
+MAX_DRISNYA_RESPONSE_BYTES = 512 * 1024
 
 SEED_BADGES: dict[str, str] = {
     "broadcaster/1": "https://static-cdn.jtvnw.net/badges/v1/5527c58c-fb7d-422d-b71b-f309dcb85cc1/2",
@@ -36,49 +42,63 @@ SEED_BADGES: dict[str, str] = {
     "artist-badge/1": "https://static-cdn.jtvnw.net/badges/v1/4300a897-d3c8-43e6-ac07-55e2d1eb97d1/2",
 }
 
-_badges_cache: dict[str, str] | None = None
+_badges_cache: dict[Path, dict[str, str]] = {}
 
 
 def get_cached_badges(cache_file: Path | None = None) -> dict[str, str]:
-    """Lazily load and return the cached Twitch badge map."""
-    global _badges_cache
-    if _badges_cache is None:
+    """Lazily load and return a shallow copy of the cached Twitch badge map."""
+    target = (cache_file or DEFAULT_BADGES_CACHE_FILE).resolve()
+    cached = _badges_cache.get(target)
+    if cached is None:
         loaded = dict(SEED_BADGES)
-        target = cache_file or DEFAULT_BADGES_CACHE_FILE
         if target.exists():
             try:
                 raw = json.loads(target.read_text(encoding="utf-8"))
                 if isinstance(raw, dict):
-                    loaded.update(raw)
+                    loaded.update(
+                        {str(k): str(v) for k, v in raw.items() if isinstance(v, str) and is_safe_http_url(v)}
+                    )
             except Exception:
                 pass
-        _badges_cache = loaded
-    return _badges_cache
+        _badges_cache[target] = loaded
+        cached = loaded
+    return dict(cached)
 
 
 def update_cached_badges(new_badges: dict[str, str], cache_file: Path | None = None) -> dict[str, str]:
-    """Merge *new_badges* into in-memory cache and persist to disk with 0600 permissions."""
-    cache = get_cached_badges(cache_file)
-    cache.update(new_badges)
-    target = cache_file or DEFAULT_BADGES_CACHE_FILE
+    """Merge *new_badges* into in-memory cache and persist atomically with 0600 permissions."""
+    target = (cache_file or DEFAULT_BADGES_CACHE_FILE).resolve()
+    cache = get_cached_badges(target)
+    cache.update({str(k): str(v) for k, v in new_badges.items() if isinstance(v, str) and is_safe_http_url(v)})
+    _badges_cache[target] = dict(cache)
     try:
-        flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_BINARY", 0)
-        fd = os.open(str(target), flags, 0o600)
-        try:
-            os.write(fd, json.dumps(cache).encode("utf-8"))
-        finally:
-            os.close(fd)
+        atomic_write_text(target, json.dumps(cache), mode=0o600)
     except Exception as exc:
         log.debug("could not persist Twitch badges cache: %s", exc)
-    return cache
+    return dict(cache)
 
 
 def get_7tv_cdn_base(source: str = "direct", mirror: str = DEFAULT_SEVEN_TV_MIRROR) -> str:
     clean_source = (source or "direct").strip().lower()
-    clean_mirror = (mirror or DEFAULT_SEVEN_TV_MIRROR).strip().rstrip("/")
+    raw_mirror = (mirror or DEFAULT_SEVEN_TV_MIRROR).strip().rstrip("/")
+    clean_mirror = raw_mirror if is_valid_public_https_url(raw_mirror, allow_empty=False) else DEFAULT_SEVEN_TV_MIRROR
     if clean_source == "mirror":
         return f"{clean_mirror}/https://cdn.7tv.app/emote"
     return "https://cdn.7tv.app/emote"
+
+
+async def _read_bounded(resp: aiohttp.ClientResponse, limit: int) -> bytes | None:
+    chunks: list[bytes] = []
+    total = 0
+    async for chunk in resp.content.iter_chunked(65536):
+        if not chunk:
+            continue
+        total += len(chunk)
+        if total > limit:
+            log.warning("response exceeded %d byte safety cap", limit)
+            return None
+        chunks.append(chunk)
+    return b"".join(chunks)
 
 
 async def fetch_7tv_raw(
@@ -91,22 +111,25 @@ async def fetch_7tv_raw(
 ) -> tuple[bytes | None, str, str]:
     """Fetch a 7TV v3 JSON endpoint using configured source/mirror and NetworkService transport."""
     clean_source = (source or "direct").strip().lower()
-    clean_mirror = (mirror or DEFAULT_SEVEN_TV_MIRROR).strip().rstrip("/")
+    raw_mirror = (mirror or DEFAULT_SEVEN_TV_MIRROR).strip().rstrip("/")
+    clean_mirror = raw_mirror if is_valid_public_https_url(raw_mirror, allow_empty=False) else ""
+    if raw_mirror and not clean_mirror:
+        log.warning("7TV mirror URL rejected by SSRF guard: %s", raw_mirror)
+
     path = api_path.lstrip("/")
     direct_url = f"https://7tv.io/{path}"
-    mirror_url = f"{clean_mirror}/{direct_url}"
     direct_cdn = "https://cdn.7tv.app/emote"
-    mirror_cdn = f"{clean_mirror}/{direct_cdn}"
+    mirror_url = f"{clean_mirror}/{direct_url}" if clean_mirror else ""
+    mirror_cdn = f"{clean_mirror}/{direct_cdn}" if clean_mirror else direct_cdn
 
     if clean_source == "mirror":
-        targets = [(mirror_url, mirror_cdn, "mirror")]
+        targets = [(mirror_url, mirror_cdn, "mirror")] if mirror_url else []
     elif clean_source == "direct":
         targets = [(direct_url, direct_cdn, "direct")]
     else:  # auto
-        targets = [
-            (direct_url, direct_cdn, "direct"),
-            (mirror_url, mirror_cdn, "mirror"),
-        ]
+        targets = [(direct_url, direct_cdn, "direct")]
+        if mirror_url:
+            targets.append((mirror_url, mirror_cdn, "mirror"))
 
     proxy_for_direct = None
     if network_service is not None and any(m == "direct" for _, _, m in targets):
@@ -123,10 +146,22 @@ async def fetch_7tv_raw(
     try:
         for url, cdn, mode in targets:
             try:
+                if mode == "mirror":
+                    parsed = urlparse(url)
+                    if not parsed.hostname:
+                        continue
+                    await resolve_public_addrs(parsed.hostname, parsed.port or 443)
                 use_proxy = proxy_for_direct if mode == "direct" else None
-                async with session.get(url, proxy=use_proxy, timeout=timeout) as resp:
+                async with session.get(
+                    url, proxy=use_proxy, timeout=timeout, allow_redirects=False
+                ) as resp:
                     if resp.status == 200:
-                        return await resp.read(), cdn, mode
+                        body = await _read_bounded(resp, MAX_7TV_RESPONSE_BYTES)
+                        if body is not None:
+                            return body, cdn, mode
+                    elif resp.status == 404 and mode == "direct":
+                        # Channel simply has no 7TV account; don't waste a fallback call to mirror
+                        return None, direct_cdn, mode
             except Exception as exc:
                 log.debug("7TV fetch failed from %s: %s", url, exc)
     finally:
@@ -143,6 +178,8 @@ async def fetch_7tv_channel_emotes(
     network_service: Any = None,
 ) -> tuple[dict[str, str], str]:
     """Fetch and parse channel 7TV emotes into {name: url} mapping."""
+    if not str(room_id).isdigit():
+        return {}, get_7tv_cdn_base(source, mirror)
     raw, cdn, mode = await fetch_7tv_raw(
         f"v3/users/twitch/{room_id}",
         source=source,
@@ -156,21 +193,34 @@ async def fetch_7tv_channel_emotes(
         data = json.loads(raw)
     except Exception:
         return {}, cdn
+    if not isinstance(data, dict):
+        return {}, cdn
+    emote_set = data.get("emote_set") or {}
+    emote_list = emote_set.get("emotes") if isinstance(emote_set, dict) else []
     emotes: dict[str, str] = {}
-    for emote in data.get("emote_set", {}).get("emotes", []):
+    for emote in emote_list or []:
+        if not isinstance(emote, dict):
+            continue
         name = emote.get("name")
         eid = emote.get("id")
         if name and eid:
-            emotes[name] = f"{cdn}/{eid}/2x.webp"
+            emotes[str(name)] = f"{cdn}/{eid}/2x.webp"
     log.info("loaded %d 7TV channel emotes for room %s (source: %s)", len(emotes), room_id, mode)
     return emotes, cdn
 
 
 async def resolve_drisnya_media(url: str, *, network_service: Any = None) -> str:
-    """Resolve drisnya.online post links to their direct CDN media URL."""
-    match = re.search(r"drisnya\.online/post/([A-Za-z0-9_-]+)", url)
+    """Resolve drisnya.online post links to their direct HTTPS CDN media URL."""
+    raw = str(url or "").strip()
+    if not is_safe_http_url(raw):
+        return ""
+    parsed = urlparse(raw)
+    hostname = (parsed.hostname or "").lower()
+    if hostname != "drisnya.online" and not hostname.endswith(".drisnya.online"):
+        return raw
+    match = re.match(r"^/post/([A-Za-z0-9_-]+)(?:/|$)", parsed.path or "")
     if not match:
-        return url
+        return raw
     slug = match.group(1)
     api_url = f"https://img.drisnya.online/api/posts/{slug}"
     timeout = aiohttp.ClientTimeout(total=4.0)
@@ -179,32 +229,50 @@ async def resolve_drisnya_media(url: str, *, network_service: Any = None) -> str
     if owns_session:
         session = aiohttp.ClientSession(timeout=timeout)
     try:
-        async with session.get(api_url, headers={"Accept": "application/json"}, timeout=timeout) as resp:
+        async with session.get(
+            api_url,
+            headers={"Accept": "application/json"},
+            timeout=timeout,
+            allow_redirects=False,
+        ) as resp:
             if resp.status == 200:
-                payload = await resp.json()
-                cdn_base = (payload.get("cdnBase") or "").rstrip("/")
-                media_list = payload.get("media") or []
-                if media_list and isinstance(media_list, list):
-                    media = media_list[0]
-                    file_path = (media.get("filePath") or media.get("thumbnailPath") or "").lstrip("/")
-                    if cdn_base and file_path:
-                        return f"{cdn_base}/{file_path}"
+                body = await _read_bounded(resp, MAX_DRISNYA_RESPONSE_BYTES)
+                if body:
+                    payload = json.loads(body)
+                    if isinstance(payload, dict):
+                        cdn_base = str(payload.get("cdnBase") or "").rstrip("/")
+                        media_list = payload.get("media") or []
+                        if isinstance(media_list, list) and media_list and isinstance(media_list[0], dict):
+                            media = media_list[0]
+                            file_path = str(
+                                media.get("filePath") or media.get("thumbnailPath") or ""
+                            ).lstrip("/")
+                            if cdn_base and file_path:
+                                candidate = f"{cdn_base}/{file_path}"
+                                if is_valid_public_https_url(candidate, allow_empty=False):
+                                    return candidate
         async with session.get(
             f"https://img.drisnya.online/post/{slug}",
             headers={"Accept": "text/html"},
             timeout=timeout,
+            allow_redirects=False,
         ) as resp:
             if resp.status == 200:
-                html = await resp.text()
-                og_match = re.search(
-                    r'<meta\s+property=["\x27]og:image["\x27]\s+content=["\x27]([^"\x27]+)["\x27]',
-                    html,
-                )
-                if og_match:
-                    return og_match.group(1)
+                body = await _read_bounded(resp, MAX_DRISNYA_RESPONSE_BYTES)
+                if body:
+                    page_html = body.decode("utf-8", errors="replace")
+                    og_match = re.search(
+                        r'<meta\s+property=["\x27]og:image["\x27]\s+content=["\x27]([^"\x27]+)["\x27]',
+                        page_html,
+                        re.IGNORECASE,
+                    )
+                    if og_match:
+                        candidate = html_mod.unescape(og_match.group(1).strip())
+                        if is_valid_public_https_url(candidate, allow_empty=False):
+                            return candidate
     except Exception as exc:
         log.debug("could not resolve drisnya post %s: %s", slug, exc)
     finally:
         if owns_session:
             await session.close()
-    return url
+    return raw

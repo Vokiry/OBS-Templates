@@ -358,10 +358,15 @@ async def test_tts_toml_validation_secret_masking_and_routes(aiohttp_client, tmp
     res_bad = await client.delete("/api/tts/models/..evil", headers=headers)
     assert res_bad.status == 400
 
-    # Stream Mode (enable_settings=False) must NOT expose /api/tts/providers
+    # Stream Mode (enable_settings=False) must gate /api/tts/providers (401 unauth, 404 when auth)
     app_stream = build_app(Broadcaster(), cfg, enable_settings=False, config_path=cfg_path)
     client_stream = await aiohttp_client(app_stream)
-    res_stream = await client_stream.get("/api/tts/providers")
+    res_stream_unauth = await client_stream.get("/api/tts/providers")
+    assert res_stream_unauth.status == 401
+    res_stream = await client_stream.get(
+        "/api/tts/providers",
+        headers={"Referer": str(client_stream.make_url("/dock"))},
+    )
     assert res_stream.status == 404
 
 

@@ -34,9 +34,9 @@ def register_static_routes(app: web.Application, src_dir: Path, enable_settings:
     """Register top-level browser redirects and static directory mount."""
     app.router.add_get("/", root_redirect)
     app.router.add_get("/dock", dock_redirect)
-    app.router.add_get("/panels", panels_redirect)
     if enable_settings:
         app.router.add_get("/settings", settings_redirect)
+        app.router.add_get("/panels", panels_redirect)
         app.router.add_get("/preview", preview_redirect)
 
     favicon_path = src_dir / "assets" / "brand" / "favicon.svg"

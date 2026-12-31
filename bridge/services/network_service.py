@@ -11,21 +11,24 @@ system-wide firewall or routing changes.
 from __future__ import annotations
 
 import asyncio
+import base64
 import importlib.util
-import ipaddress
 import json
 import logging
 import re
 import shutil
 import socket
+import ssl
 import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 import aiohttp
+
+from core.net_guard import is_non_public_host_literal, resolve_public_addrs
 
 log = logging.getLogger("bridge.services.network")
 
@@ -180,21 +183,8 @@ def is_valid_proxy_url(url: str) -> bool:
 
 
 def _is_loopback_or_private_host(host: str) -> bool:
-    """Return True if *host* is localhost or a loopback/private/link-local IP literal."""
-    clean = host.strip("[]").lower()
-    if clean in ("localhost", "localhost.localdomain"):
-        return True
-    try:
-        addr = ipaddress.ip_address(clean)
-        return (
-            addr.is_loopback
-            or addr.is_private
-            or addr.is_link_local
-            or addr.is_reserved
-            or addr.is_multicast
-        )
-    except ValueError:
-        return False
+    """Return True if *host* is localhost or a non-public IP literal (incl. short/octal/CGNAT)."""
+    return is_non_public_host_literal(host)
 
 
 def _set_tcp_nodelay(writer: asyncio.StreamWriter) -> None:
@@ -212,25 +202,42 @@ async def _dial_via_upstream_proxy(
     target_port: int,
     timeout: float = 10.0,
 ) -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
-    """Open a TCP tunnel to *target_host*:*target_port* through an HTTP or SOCKS5 proxy."""
+    """Open a TCP tunnel to *target_host*:*target_port* through an HTTP(S) or SOCKS5 proxy."""
     parsed = urlparse(proxy_url)
     scheme = (parsed.scheme or "").lower()
     proxy_host = parsed.hostname or "127.0.0.1"
-    proxy_port = parsed.port or (1080 if scheme.startswith("socks") else 8080)
+    proxy_port = parsed.port or (1080 if scheme.startswith("socks") else (443 if scheme == "https" else 8080))
+    username = unquote(parsed.username) if parsed.username is not None else None
+    password = unquote(parsed.password) if parsed.password is not None else ""
 
+    ssl_ctx = ssl.create_default_context() if scheme == "https" else None
     reader, writer = await asyncio.wait_for(
-        asyncio.open_connection(proxy_host, proxy_port),
+        asyncio.open_connection(proxy_host, proxy_port, ssl=ssl_ctx),
         timeout=timeout,
     )
     try:
         _set_tcp_nodelay(writer)
         if scheme in ("socks5", "socks5h"):
-            # Greeting: VER=5, NMETHODS=1, METHOD=0 (no auth)
-            writer.write(b"\x05\x01\x00")
+            if username is not None:
+                writer.write(b"\x05\x02\x00\x02")
+            else:
+                writer.write(b"\x05\x01\x00")
             await writer.drain()
             resp = await asyncio.wait_for(reader.readexactly(2), timeout=timeout)
-            if resp[0] != 0x05 or resp[1] != 0x00:
+            if resp[0] != 0x05 or resp[1] not in (0x00, 0x02):
                 raise ConnectionError(f"SOCKS5 proxy rejected auth: {resp!r}")
+            if resp[1] == 0x02:
+                if username is None:
+                    raise ConnectionError("SOCKS5 proxy requires credentials")
+                u_bytes = username.encode("utf-8")
+                p_bytes = password.encode("utf-8")
+                if len(u_bytes) > 255 or len(p_bytes) > 255:
+                    raise ValueError("SOCKS5 credentials exceed 255 bytes")
+                writer.write(b"\x01" + bytes([len(u_bytes)]) + u_bytes + bytes([len(p_bytes)]) + p_bytes)
+                await writer.drain()
+                auth_resp = await asyncio.wait_for(reader.readexactly(2), timeout=timeout)
+                if auth_resp[1] != 0x00:
+                    raise ConnectionError("SOCKS5 username/password authentication failed")
 
             host_bytes = target_host.encode("idna")
             if len(host_bytes) > 255:
@@ -261,9 +268,14 @@ async def _dial_via_upstream_proxy(
 
         if scheme in ("http", "https"):
             host_fmt = f"[{target_host}]" if ":" in target_host else target_host
+            auth_line = ""
+            if username is not None:
+                token = base64.b64encode(f"{username}:{password}".encode()).decode("ascii")
+                auth_line = f"Proxy-Authorization: Basic {token}\r\n"
             connect_req = (
                 f"CONNECT {host_fmt}:{target_port} HTTP/1.1\r\n"
                 f"Host: {host_fmt}:{target_port}\r\n"
+                f"{auth_line}"
                 f"Proxy-Connection: keep-alive\r\n\r\n"
             ).encode("ascii")
             writer.write(connect_req)
@@ -274,11 +286,13 @@ async def _dial_via_upstream_proxy(
             parts = status_line.decode("latin-1", errors="replace").split()
             if len(parts) < 2 or not parts[1].startswith("2"):
                 raise ConnectionError(f"upstream HTTP CONNECT failed: {status_line!r}")
-            # Drain remaining response headers
-            while True:
+            # Drain remaining response headers (bounded to prevent DoS)
+            for _ in range(64):
                 line = await asyncio.wait_for(reader.readline(), timeout=timeout)
                 if not line or line in (b"\r\n", b"\n"):
                     break
+            else:
+                raise ConnectionError("upstream HTTP proxy returned too many headers")
             return reader, writer
 
         raise ValueError(f"unsupported upstream proxy scheme: {scheme}")
@@ -321,6 +335,7 @@ class TlsSplitProxy:
         self._server: asyncio.AbstractServer | None = None
         self._port: int = 0
         self._active_tasks: set[asyncio.Task] = set()
+        self._conn_sem: asyncio.Semaphore | None = None
 
     @property
     def running(self) -> bool:
@@ -369,9 +384,26 @@ class TlsSplitProxy:
             self._active_tasks.clear()
 
     def _on_client(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
-        task = asyncio.create_task(self._handle_client(reader, writer))
+        if self._conn_sem is None:
+            self._conn_sem = asyncio.Semaphore(128)
+        task = asyncio.create_task(self._handle_client_bounded(reader, writer))
         self._active_tasks.add(task)
         task.add_done_callback(self._active_tasks.discard)
+
+    async def _handle_client_bounded(
+        self, client_reader: asyncio.StreamReader, client_writer: asyncio.StreamWriter
+    ) -> None:
+        assert self._conn_sem is not None
+        if self._conn_sem.locked():
+            await self._send_error(client_writer, "http", forbidden=False)
+            client_writer.close()
+            try:
+                await client_writer.wait_closed()
+            except Exception:
+                pass
+            return
+        async with self._conn_sem:
+            await self._handle_client(client_reader, client_writer)
 
     async def _handle_client(
         self, client_reader: asyncio.StreamReader, client_writer: asyncio.StreamWriter
@@ -402,9 +434,21 @@ class TlsSplitProxy:
                     )
                     do_split = False
                 else:
-                    family = socket.AF_INET if self.force_ipv4 else 0
+                    if not self.allow_loopback:
+                        try:
+                            addrs = await asyncio.wait_for(
+                                resolve_public_addrs(host, port, force_ipv4=self.force_ipv4),
+                                timeout=self.connect_timeout,
+                            )
+                        except ValueError:
+                            await self._send_error(client_writer, proto, forbidden=True)
+                            return
+                        dial_family, dial_host = addrs[0]
+                    else:
+                        dial_family = socket.AF_INET if self.force_ipv4 else 0
+                        dial_host = host
                     up_reader, up_writer = await asyncio.wait_for(
-                        asyncio.open_connection(host, port, family=family),
+                        asyncio.open_connection(dial_host, port, family=dial_family),
                         timeout=self.connect_timeout,
                     )
                     do_split = self.split_enabled and should_route
@@ -526,20 +570,27 @@ class TlsSplitProxy:
             line = await asyncio.wait_for(reader.readline(), timeout=5.0)
             if not line or line in (b"\r\n", b"\n"):
                 break
+        else:
+            writer.write(b"HTTP/1.1 431 Request Header Fields Too Large\r\nConnection: close\r\n\r\n")
+            await writer.drain()
+            return None
 
         authority = parts[1]
-        if authority.startswith("["):
-            end_bracket = authority.find("]")
-            if end_bracket == -1:
-                return None
-            host = authority[1:end_bracket]
-            port_part = authority[end_bracket + 1 :]
-            port = int(port_part[1:]) if port_part.startswith(":") else 443
-        elif ":" in authority:
-            host, port_str = authority.rsplit(":", 1)
-            port = int(port_str)
-        else:
-            host, port = authority, 443
+        try:
+            if authority.startswith("["):
+                end_bracket = authority.find("]")
+                if end_bracket == -1:
+                    return None
+                host = authority[1:end_bracket]
+                port_part = authority[end_bracket + 1 :]
+                port = int(port_part[1:]) if port_part.startswith(":") else 443
+            elif ":" in authority:
+                host, port_str = authority.rsplit(":", 1)
+                port = int(port_str)
+            else:
+                host, port = authority, 443
+        except ValueError:
+            return None
         if not host or not (1 <= port <= 65535):
             return None
         return host, port
@@ -548,12 +599,14 @@ class TlsSplitProxy:
     async def _pipe(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         try:
             while True:
-                chunk = await reader.read(65536)
+                chunk = await asyncio.wait_for(reader.read(65536), timeout=300.0)
                 if not chunk:
                     break
                 writer.write(chunk)
                 await writer.drain()
-        except (ConnectionError, OSError, asyncio.CancelledError):
+        except asyncio.CancelledError:
+            raise
+        except (ConnectionError, OSError, asyncio.TimeoutError):
             pass
         finally:
             try:
@@ -592,8 +645,16 @@ async def detect_local_proxies(timeout: float = 0.2) -> list[dict[str, Any]]:
     return [item for item in results if item is not None]
 
 
-def detect_system_dpi_bypass() -> dict[str, Any]:
+_DPI_CACHE: tuple[float, dict[str, Any]] | None = None
+_DPI_CACHE_TTL_SEC = 20.0
+
+
+def detect_system_dpi_bypass(*, use_cache: bool = True) -> dict[str, Any]:
     """Read-only detection of external Linux DPI bypass tools (gnupret/nfqws/zapret/etc.)."""
+    global _DPI_CACHE
+    now = time.monotonic()
+    if use_cache and _DPI_CACHE is not None and (now - _DPI_CACHE[0]) < _DPI_CACHE_TTL_SEC:
+        return dict(_DPI_CACHE[1])
     found: set[str] = set()
     if sys.platform.startswith("linux"):
         proc_dir = Path("/proc")
@@ -607,7 +668,9 @@ def detect_system_dpi_bypass() -> dict[str, Any]:
                     continue
                 if comm in DPI_BYPASS_PROCESS_NAMES:
                     found.add(comm)
-    return {"active": bool(found), "tools": sorted(found)}
+    result = {"active": bool(found), "tools": sorted(found)}
+    _DPI_CACHE = (now, result)
+    return dict(result)
 
 
 def has_yt_dlp() -> bool:
@@ -790,6 +853,7 @@ class ResolvedYouTubeStream:
     proxy_url: str = ""
     expires_at: float = 0.0
     available_at: float = 0.0
+    available_at_mono: float = 0.0
 
 
 class NetworkService:
@@ -811,6 +875,7 @@ class NetworkService:
         self._auto_detected_proxy_url: str = ""
         self._stream_cache: dict[str, ResolvedYouTubeStream] = {}
         self._inflight: dict[str, asyncio.Task] = {}
+        self._proxy_lock = asyncio.Lock()
 
         self._apply_config_values(net_cfg)
 
@@ -893,35 +958,45 @@ class NetworkService:
         self._auto_mode_expires_at = 0.0
         self._auto_detected_proxy_url = ""
         self._stream_cache.clear()
+        for session_attr in ("_http_session_ipv4", "_http_session_any"):
+            session: aiohttp.ClientSession | None = getattr(self, session_attr)
+            if session is not None:
+                if not session.closed:
+                    await session.close()
+                setattr(self, session_attr, None)
         await self._sync_proxy_state()
 
     async def _ensure_split_proxy(self) -> str:
-        if self._split_proxy is None:
-            self._split_proxy = TlsSplitProxy(
-                split_enabled=True,
-                upstream_proxy_url="",
-                force_ipv4=self.force_ipv4,
-            )
-            await self._split_proxy.start()
-        else:
-            self._split_proxy.force_ipv4 = self.force_ipv4
-        return self._split_proxy.http_proxy_url
+        async with self._proxy_lock:
+            if self._split_proxy is None:
+                proxy = TlsSplitProxy(
+                    split_enabled=True,
+                    upstream_proxy_url="",
+                    force_ipv4=self.force_ipv4,
+                )
+                await proxy.start()
+                self._split_proxy = proxy
+            else:
+                self._split_proxy.force_ipv4 = self.force_ipv4
+            return self._split_proxy.http_proxy_url
 
     async def _ensure_chain_proxy(self, upstream_url: str) -> str:
         clean = upstream_url.strip()
         if not clean:
             return ""
-        if self._chain_proxy is None:
-            self._chain_proxy = TlsSplitProxy(
-                split_enabled=False,
-                upstream_proxy_url=clean,
-                force_ipv4=self.force_ipv4,
-            )
-            await self._chain_proxy.start()
-        else:
-            self._chain_proxy.upstream_proxy_url = clean
-            self._chain_proxy.force_ipv4 = self.force_ipv4
-        return self._chain_proxy.http_proxy_url
+        async with self._proxy_lock:
+            if self._chain_proxy is None:
+                proxy = TlsSplitProxy(
+                    split_enabled=False,
+                    upstream_proxy_url=clean,
+                    force_ipv4=self.force_ipv4,
+                )
+                await proxy.start()
+                self._chain_proxy = proxy
+            else:
+                self._chain_proxy.upstream_proxy_url = clean
+                self._chain_proxy.force_ipv4 = self.force_ipv4
+            return self._chain_proxy.http_proxy_url
 
     async def _sync_proxy_state(self) -> None:
         """Tear down or update already-running proxies on reconfigure without eager startup."""
@@ -1011,20 +1086,19 @@ class NetworkService:
 
         existing_task = self._inflight.get(yt_id)
         if existing_task is not None and not existing_task.done():
-            return await existing_task
+            return await asyncio.shield(existing_task)
 
         task = asyncio.create_task(self._extract_with_cascade(yt_id))
         self._inflight[yt_id] = task
         try:
-            result = await task
+            result = await asyncio.shield(task)
             if len(self._stream_cache) >= STREAM_CACHE_MAX_ENTRIES:
-                # Evict oldest expiry entry
                 oldest_key = min(self._stream_cache, key=lambda k: self._stream_cache[k].expires_at)
                 self._stream_cache.pop(oldest_key, None)
             self._stream_cache[yt_id] = result
             return result
         finally:
-            if self._inflight.get(yt_id) is task:
+            if task.done() and self._inflight.get(yt_id) is task:
                 self._inflight.pop(yt_id, None)
 
     def invalidate_stream_cache(self, yt_id: str) -> None:
@@ -1083,6 +1157,19 @@ class NetworkService:
                 if self.transport == "auto":
                     self._auto_effective_mode = mode
                     self._auto_mode_expires_at = time.monotonic() + 600.0
+                now_wall = time.time()
+                now_mono = time.monotonic()
+                avail_wall = float(info.get("available_at") or 0.0)
+                avail_mono = now_mono + max(0.0, avail_wall - now_wall) if avail_wall > 0.0 else 0.0
+                ttl = STREAM_CACHE_TTL_SEC
+                try:
+                    expire_qs = parse_qs(urlparse(info["stream_url"]).query).get("expire")
+                    if expire_qs:
+                        url_ttl = int(expire_qs[0]) - now_wall - 60.0
+                        if url_ttl > 30.0:
+                            ttl = min(ttl, url_ttl)
+                except (ValueError, TypeError):
+                    pass
                 return ResolvedYouTubeStream(
                     yt_id=yt_id,
                     stream_url=info["stream_url"],
@@ -1092,8 +1179,9 @@ class NetworkService:
                     http_headers=info.get("http_headers", {}),
                     transport_used=mode,
                     proxy_url=proxy_for_mode,
-                    expires_at=time.monotonic() + STREAM_CACHE_TTL_SEC,
-                    available_at=float(info.get("available_at") or 0.0),
+                    expires_at=now_mono + ttl,
+                    available_at=avail_wall,
+                    available_at_mono=avail_mono,
                 )
             except Exception as exc:
                 last_err = exc
@@ -1226,7 +1314,10 @@ class NetworkService:
         stream_url = str(info.get("url") or "").strip()
         ext = str(info.get("ext") or "mp4").lower()
         headers = dict(info.get("http_headers") or {})
-        available_at = float(info.get("available_at") or 0.0)
+        try:
+            available_at = float(info.get("available_at") or 0.0)
+        except (TypeError, ValueError):
+            available_at = 0.0
 
         if not stream_url:
             req_formats = info.get("requested_formats") or []
@@ -1234,17 +1325,21 @@ class NetworkService:
                 stream_url = str(req_formats[0].get("url") or "").strip()
                 ext = str(req_formats[0].get("ext") or ext).lower()
                 headers = dict(req_formats[0].get("http_headers") or headers)
-                available_at = max(
-                    available_at,
-                    float(req_formats[0].get("available_at") or 0.0),
-                )
+                try:
+                    available_at = max(available_at, float(req_formats[0].get("available_at") or 0.0))
+                except (TypeError, ValueError):
+                    pass
 
         if not stream_url or not stream_url.startswith(("http://", "https://")):
             raise RuntimeError("no playable HTTP(S) stream URL found")
+        parsed_stream = urlparse(stream_url)
+        stream_host = (parsed_stream.hostname or "").lower()
+        if not stream_host or is_non_public_host_literal(stream_host):
+            raise RuntimeError("extracted stream URL points to non-public host")
 
         # YouTube sets sefc=1 (Server-Enforced First-Connect delay ~5s) on certain signed URLs;
         # hitting GoogleVideo immediately returns HTTP 403 until the window elapses.
-        if available_at <= 0.0 and "sefc=1" in stream_url:
+        if available_at <= 0.0 and parse_qs(parsed_stream.query).get("sefc") == ["1"]:
             available_at = time.time() + 5.2
 
         content_type_map = {

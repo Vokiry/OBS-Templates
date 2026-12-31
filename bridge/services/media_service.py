@@ -9,17 +9,38 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import logging
+import re
 import shutil
 import sys
+import tempfile
 import time
 from abc import ABC, abstractmethod
 from pathlib import Path
+from typing import Any
 from urllib.parse import unquote, urlparse
 from urllib.request import url2pathname
 
+from core.net_guard import is_safe_http_url, resolve_public_addrs
 from services.lyrics_service import LyricsService
 
 log = logging.getLogger("bridge.services.media")
+
+_SPOTIFY_IMG_RE = re.compile(r"^[0-9a-fA-F]{16,64}$")
+ALLOWED_COVER_MIMES: frozenset[str] = frozenset({"image/jpeg", "image/png", "image/webp", "image/gif"})
+_MAX_COVER_BYTES = 5 * 1024 * 1024
+
+
+def _sniff_raster_image_mime(data: bytes) -> str | None:
+    """Validate raster image magic bytes (explicitly rejects SVG/HTML/XML)."""
+    if data.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if data.startswith(b"GIF87a") or data.startswith(b"GIF89a"):
+        return "image/gif"
+    if data.startswith(b"RIFF") and data[8:12] == b"WEBP":
+        return "image/webp"
+    return None
 
 
 def parse_mpris_line(line: str) -> dict | None:
@@ -40,7 +61,8 @@ def parse_mpris_line(line: str) -> dict | None:
             "local_file": None,
         }
 
-    parts = clean.split("\t")
+    sep = "\x1f" if "\x1f" in clean else "\t"
+    parts = clean.split(sep)
     # Expected fields:
     # 0: playerName
     # 1: status
@@ -161,10 +183,12 @@ class LinuxMprisTracker(BaseMediaTracker):
         on_update_callback,
         player: str = "auto",
         ignore_players: list[str] | None = None,
+        network_service: Any = None,
     ) -> None:
         super().__init__(on_update_callback)
         self.player_target = player or "auto"
-        self.ignore_players = ignore_players or ["firefox"]
+        self.ignore_players = ["firefox"] if ignore_players is None else list(ignore_players)
+        self.network_service = network_service
         self._proc: asyncio.subprocess.Process | None = None
         self._worker_task: asyncio.Task | None = None
         self._current_art_url: str = ""
@@ -212,10 +236,59 @@ class LinuxMprisTracker(BaseMediaTracker):
             if self.is_running:
                 await asyncio.sleep(3.0)
 
+    @staticmethod
+    def _load_local_cover_sync(
+        new_art: str,
+        local_file: str | None,
+        allowed_image_exts: dict[str, str],
+    ) -> tuple[str, bytes | None, str]:
+        resolved_art = new_art
+        if not resolved_art and local_file:
+            try:
+                audio_p = Path(local_file)
+                for candidate_name in ("cover.jpg", "cover.png", "folder.jpg", "front.jpg", "album.jpg"):
+                    c_path = audio_p.parent / candidate_name
+                    if c_path.exists() and c_path.is_file():
+                        resolved_art = c_path.as_uri()
+                        break
+            except Exception:
+                pass
+
+        if not resolved_art.startswith("file://"):
+            return resolved_art, None, "image/jpeg"
+
+        try:
+            local_p = Path(url2pathname(unquote(urlparse(resolved_art).path))).resolve()
+            ext = local_p.suffix.lower()
+            if ext not in allowed_image_exts or not local_p.exists() or not local_p.is_file():
+                return resolved_art, None, "image/jpeg"
+
+            allowed_roots = [
+                (Path.home() / ".cache").resolve(),
+                Path(tempfile.gettempdir()).resolve(),
+            ]
+            if local_file:
+                try:
+                    allowed_roots.append(Path(local_file).resolve().parent)
+                except Exception:
+                    pass
+            if not any(local_p.is_relative_to(root) for root in allowed_roots):
+                log.debug("blocked local cover art outside allowed directories: %s", local_p)
+                return resolved_art, None, "image/jpeg"
+
+            if local_p.stat().st_size <= _MAX_COVER_BYTES:
+                data = local_p.read_bytes()
+                sniffed = _sniff_raster_image_mime(data)
+                if sniffed is not None:
+                    return resolved_art, data, sniffed
+        except Exception as e:
+            log.debug("error reading local cover art: %s", e)
+        return resolved_art, None, "image/jpeg"
+
     async def _run_playerctl_follow(self) -> None:
         fmt = (
-            "{{playerName}}\t{{status}}\t{{xesam:title}}\t{{xesam:artist}}\t"
-            "{{xesam:album}}\t{{mpris:length}}\t{{position}}\t{{mpris:artUrl}}\t{{xesam:url}}"
+            "{{playerName}}\x1f{{status}}\x1f{{xesam:title}}\x1f{{xesam:artist}}\x1f"
+            "{{xesam:album}}\x1f{{mpris:length}}\x1f{{position}}\x1f{{mpris:artUrl}}\x1f{{xesam:url}}"
         )
 
         cmd = ["playerctl"]
@@ -224,9 +297,9 @@ class LinuxMprisTracker(BaseMediaTracker):
         else:
             cmd.extend(["-p", "%any"])
 
-        for ign in self.ignore_players:
-            if ign:
-                cmd.extend(["-i", ign])
+        clean_ignores = [str(ign).strip() for ign in self.ignore_players if str(ign).strip()]
+        if clean_ignores:
+            cmd.extend(["-i", ",".join(clean_ignores)])
 
         cmd.extend(["-F", "metadata", "--format", fmt])
 
@@ -235,10 +308,10 @@ class LinuxMprisTracker(BaseMediaTracker):
             *cmd,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.DEVNULL,
+            limit=1024 * 1024,  # prevent 64KB StreamReader crashes on data:image artUrl
         )
         self._proc = proc
 
-        max_cover_bytes = 5 * 1024 * 1024
         allowed_image_exts = {
             ".jpg": "image/jpeg",
             ".jpeg": "image/jpeg",
@@ -246,57 +319,55 @@ class LinuxMprisTracker(BaseMediaTracker):
             ".webp": "image/webp",
             ".gif": "image/gif",
         }
+        last_cover_lookup_key: tuple[str, str | None] | None = None
 
         try:
             assert proc.stdout is not None
             while self.is_running:
-                line_bytes = await proc.stdout.readline()
+                try:
+                    line_bytes = await proc.stdout.readline()
+                except ValueError:
+                    log.debug("skipping oversized playerctl metadata line")
+                    continue
                 if not line_bytes:
                     break  # EOF / process terminated
                 line = line_bytes.decode("utf-8", errors="replace")
                 parsed = parse_mpris_line(line)
                 if parsed:
-                    self._last_active_player = parsed.get("player") or self._last_active_player
-                    # Invalidate or load cover when art_url changes
-                    new_art = parsed.get("art_url") or ""
-                    # Resolve spotify:image URI to CDN URL
-                    if new_art.startswith("spotify:image:"):
-                        img_id = new_art.split(":")[-1]
-                        new_art = f"https://i.scdn.co/image/{img_id}"
-                        parsed["art_url"] = new_art
+                    if parsed.get("status") == "Stopped":
+                        self._last_active_player = ""
+                    else:
+                        self._last_active_player = parsed.get("player") or self._last_active_player
 
-                    # Fallback: if art_url is empty, check for local cover.jpg/folder.jpg in audio folder
-                    if not new_art and parsed.get("local_file"):
-                        try:
-                            audio_p = Path(parsed["local_file"])
-                            for candidate_name in ("cover.jpg", "cover.png", "folder.jpg", "front.jpg", "album.jpg"):
-                                c_path = audio_p.parent / candidate_name
-                                if c_path.exists() and c_path.is_file():
-                                    new_art = c_path.as_uri()
-                                    parsed["art_url"] = new_art
-                                    break
-                        except Exception:
-                            pass
+                    raw_art = parsed.get("art_url") or ""
+                    local_file = parsed.get("local_file")
+                    if raw_art.startswith("spotify:image:"):
+                        img_id = raw_art.split(":")[-1]
+                        if _SPOTIFY_IMG_RE.match(img_id):
+                            raw_art = f"https://i.scdn.co/image/{img_id}"
+                        else:
+                            raw_art = ""
+                        parsed["art_url"] = raw_art
 
-                    if new_art != self._current_art_url:
-                        self._current_art_url = new_art
-                        self._cached_cover_bytes = None
-                        if new_art.startswith("file://"):
-                            try:
-                                local_p = Path(url2pathname(unquote(urlparse(new_art).path)))
-                                ext = local_p.suffix.lower()
-                                if (
-                                    ext in allowed_image_exts
-                                    and local_p.exists()
-                                    and local_p.is_file()
-                                    and local_p.stat().st_size <= max_cover_bytes
-                                ):
-                                    self._cached_cover_bytes = await asyncio.to_thread(local_p.read_bytes)
-                                    self._cached_cover_mime = allowed_image_exts[ext]
-                            except Exception as e:
-                                log.debug("error reading local cover art: %s", e)
+                    lookup_key = (raw_art, local_file)
+                    if lookup_key != last_cover_lookup_key:
+                        last_cover_lookup_key = lookup_key
+                        resolved_art, local_bytes, local_mime = await asyncio.to_thread(
+                            self._load_local_cover_sync, raw_art, local_file, allowed_image_exts
+                        )
+                        self._current_art_url = resolved_art
+                        self._cached_cover_bytes = local_bytes
+                        self._cached_cover_mime = local_mime
+                        parsed["art_url"] = resolved_art
+                    else:
+                        parsed["art_url"] = self._current_art_url
+
                     parsed["has_cover"] = bool(
-                        self._cached_cover_bytes or self._current_art_url.startswith("http")
+                        self._cached_cover_bytes
+                        or (
+                            self._current_art_url.startswith(("http://", "https://"))
+                            and is_safe_http_url(self._current_art_url)
+                        )
                     )
                     await self.on_update(parsed)
         finally:
@@ -319,27 +390,62 @@ class LinuxMprisTracker(BaseMediaTracker):
     async def get_cover_bytes(self) -> tuple[bytes | None, str]:
         if self._cached_cover_bytes:
             return self._cached_cover_bytes, self._cached_cover_mime
-        # If remote http URL, fetch once and cache with size & MIME guard
-        if self._current_art_url.startswith("http://") or self._current_art_url.startswith("https://"):
-            max_cover_bytes = 5 * 1024 * 1024
-            try:
-                import aiohttp
+        target_url = self._current_art_url
+        if not target_url or not is_safe_http_url(target_url):
+            return None, "image/jpeg"
+        try:
+            from urllib.parse import urljoin
 
-                async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=4.0)) as s:
-                    async with s.get(self._current_art_url) as r:
-                        if r.status == 200:
-                            ct = r.headers.get("Content-Type", "image/jpeg").split(";")[0].strip().lower()
-                            if not ct.startswith("image/"):
+            import aiohttp
+
+            timeout = aiohttp.ClientTimeout(total=4.0)
+            session = (
+                await self.network_service.get_http_session()
+                if self.network_service is not None
+                else None
+            )
+            owns_session = session is None
+            if owns_session:
+                session = aiohttp.ClientSession(timeout=timeout)
+            try:
+                cur_url = target_url
+                for _hop in range(4):
+                    parsed = urlparse(cur_url)
+                    if not parsed.hostname or not is_safe_http_url(cur_url):
+                        return None, "image/jpeg"
+                    eff_port = parsed.port or (443 if parsed.scheme.lower() == "https" else 80)
+                    await resolve_public_addrs(parsed.hostname, eff_port)
+                    async with session.get(cur_url, timeout=timeout, allow_redirects=False) as r:
+                        if r.status in (301, 302, 303, 307, 308):
+                            loc = r.headers.get("Location", "")
+                            if not loc:
                                 return None, "image/jpeg"
-                            data = await r.content.read(max_cover_bytes + 1)
-                            if len(data) > max_cover_bytes:
-                                log.warning("remote cover art exceeds 5MB limit")
-                                return None, "image/jpeg"
+                            cur_url = urljoin(cur_url, loc)
+                            continue
+                        if r.status != 200:
+                            return None, "image/jpeg"
+                        ct = r.headers.get("Content-Type", "").split(";")[0].strip().lower()
+                        if ct and ct not in ALLOWED_COVER_MIMES:
+                            log.debug("blocked non-raster cover art Content-Type: %s", ct)
+                            return None, "image/jpeg"
+                        data = await r.content.read(_MAX_COVER_BYTES + 1)
+                        if len(data) > _MAX_COVER_BYTES:
+                            log.warning("remote cover art exceeds 5MB limit")
+                            return None, "image/jpeg"
+                        sniffed = _sniff_raster_image_mime(data)
+                        if sniffed is None:
+                            log.debug("blocked cover art with invalid image magic bytes")
+                            return None, "image/jpeg"
+                        # Avoid stale overwrite if track changed while awaiting HTTP fetch
+                        if self._current_art_url == target_url:
                             self._cached_cover_bytes = data
-                            self._cached_cover_mime = ct
-                            return data, ct
-            except Exception as e:
-                log.debug("error downloading remote cover art: %s", e)
+                            self._cached_cover_mime = sniffed
+                        return data, sniffed
+            finally:
+                if owns_session:
+                    await session.close()
+        except Exception as e:
+            log.debug("error downloading remote cover art: %s", e)
         return None, "image/jpeg"
 
     async def _run_cmd(self, action: str) -> bool:
@@ -352,9 +458,9 @@ class LinuxMprisTracker(BaseMediaTracker):
             else:
                 cmd.extend(["-p", "%any"])
 
-        for ign in self.ignore_players:
-            if ign:
-                cmd.extend(["-i", ign])
+        clean_ignores = [str(ign).strip() for ign in self.ignore_players if str(ign).strip()]
+        if clean_ignores:
+            cmd.extend(["-i", ",".join(clean_ignores)])
 
         cmd.append(action)
         try:
@@ -388,8 +494,19 @@ class LinuxMprisTracker(BaseMediaTracker):
 class WindowsSmtcTracker(BaseMediaTracker):
     """Windows SMTC (System Media Transport Controls) tracker via WinRT."""
 
-    def __init__(self, on_update_callback) -> None:
+    def __init__(
+        self,
+        on_update_callback,
+        player: str = "auto",
+        ignore_players: list[str] | None = None,
+    ) -> None:
         super().__init__(on_update_callback)
+        self.player_target = (player or "auto").strip().lower()
+        self.ignore_players = [
+            str(x).strip().lower()
+            for x in (["firefox"] if ignore_players is None else ignore_players)
+            if str(x).strip()
+        ]
         self._worker_task: asyncio.Task | None = None
         self._cached_cover_bytes: bytes | None = None
         self._cached_cover_mime: str = "image/jpeg"
@@ -413,6 +530,8 @@ class WindowsSmtcTracker(BaseMediaTracker):
                 await self._worker_task
             except asyncio.CancelledError:
                 pass
+            self._worker_task = None
+        self._current_session = None
 
     async def _poll_loop(self) -> None:
         from winrt.windows.media.control import (
@@ -429,17 +548,32 @@ class WindowsSmtcTracker(BaseMediaTracker):
             log.warning("could not initialize WinRT SessionManager: %s", e)
             return
 
-        last_title = ""
-        last_status_name = ""
+        last_title: tuple[str, str] | str = ""
+        last_status_name: object = ""
+
+        def _matches_filters(sess) -> bool:
+            raw_id = str(getattr(sess, "source_app_user_model_id", "") or "").lower()
+            short = raw_id.split("!")[0].split(".")[-1]
+            if self.player_target and self.player_target != "auto":
+                if self.player_target not in raw_id and self.player_target != short:
+                    return False
+            for ign in self.ignore_players:
+                if ign and (ign in raw_id or ign == short):
+                    return False
+            return True
 
         while self.is_running:
             try:
                 session = manager.get_current_session()
+                if session is not None and not _matches_filters(session):
+                    session = None
                 self._current_session = session
 
                 if not session:
                     if last_status_name != "Stopped":
                         last_status_name = "Stopped"
+                        last_title = ""
+                        self._cached_cover_bytes = None
                         await self.on_update({
                             "available": False,
                             "player": "windows_media",
@@ -453,7 +587,7 @@ class WindowsSmtcTracker(BaseMediaTracker):
                             "art_url": "",
                             "local_file": None,
                         })
-                    await asyncio.sleep(1.0)
+                    await asyncio.sleep(1.5)
                     continue
 
                 playback_info = session.get_playback_info()
@@ -475,29 +609,48 @@ class WindowsSmtcTracker(BaseMediaTracker):
                 if timeline:
                     try:
                         pos_ms = int(timeline.position.total_seconds() * 1000)
-                        if status == "Playing" and timeline.last_updated_time:
-                            delta = time.time() - timeline.last_updated_time.timestamp()
-                            if delta > 0:
-                                pos_ms += int(delta * 1000)
                         end_sec = timeline.end_time.total_seconds()
                         if 0 < end_sec < 86400:
                             dur_ms = int(end_sec * 1000)
+                        if status == "Playing" and timeline.last_updated_time:
+                            delta = time.time() - timeline.last_updated_time.timestamp()
+                            # Guard against unset WinRT FILETIME epoch-1601 timestamps
+                            if 0 < delta < 86400:
+                                pos_ms += int(delta * 1000)
+                        if dur_ms is not None:
+                            pos_ms = min(pos_ms, dur_ms)
                     except Exception:
                         pass
 
                 # Handle cover art update on track (title or artist) change
                 track_key = (title, artist)
-                max_cover_bytes = 5 * 1024 * 1024
                 if track_key != last_title and props and props.thumbnail:
                     last_title = track_key
                     readable_stream = None
                     try:
                         readable_stream = await props.thumbnail.open_read_async()
-                        if 0 < readable_stream.size <= max_cover_bytes:
-                            buf = Buffer(readable_stream.size)
-                            await readable_stream.read_async(buf, buf.capacity, InputStreamOptions.READ_AHEAD)
-                            self._cached_cover_bytes = bytes(buf)
-                            self._cached_cover_mime = "image/jpeg"
+                        if 0 < readable_stream.size <= _MAX_COVER_BYTES:
+                            target_size = int(readable_stream.size)
+                            chunks: list[bytes] = []
+                            received = 0
+                            while received < target_size:
+                                remaining = target_size - received
+                                buf = Buffer(min(remaining, 262144))
+                                await readable_stream.read_async(
+                                    buf, buf.capacity, InputStreamOptions.READ_AHEAD
+                                )
+                                part = bytes(buf)
+                                if not part:
+                                    break
+                                chunks.append(part)
+                                received += len(part)
+                            raw_img = b"".join(chunks)
+                            sniffed = _sniff_raster_image_mime(raw_img)
+                            if sniffed is not None:
+                                self._cached_cover_bytes = raw_img
+                                self._cached_cover_mime = sniffed
+                            else:
+                                self._cached_cover_bytes = None
                         else:
                             self._cached_cover_bytes = None
                     except Exception as e:
@@ -642,11 +795,14 @@ class MediaService:
         config: dict,
         lyrics_service: LyricsService | None = None,
         tracker: BaseMediaTracker | None = None,
+        network_service: Any = None,
     ) -> None:
         self.broadcaster = broadcaster
         self.config = config.get("media", {})
         self.enabled = bool(self.config.get("enabled", False))
         self._lyrics_service: LyricsService | None = lyrics_service
+        self.network_service = network_service
+        self._reconfig_lock = asyncio.Lock()
 
         # Last known states
         self.last_track_state: dict = {
@@ -691,11 +847,21 @@ class MediaService:
         self._lyrics_service = value
 
     def _create_tracker(self) -> BaseMediaTracker:
-        if sys.platform == "win32":
-            return WindowsSmtcTracker(self._handle_tracker_update)
         player_opt = str(self.config.get("player", "auto"))
-        ignore_opt = list(self.config.get("ignore", ["firefox"]))
-        return LinuxMprisTracker(self._handle_tracker_update, player=player_opt, ignore_players=ignore_opt)
+        raw_ignore = self.config.get("ignore")
+        ignore_opt = ["firefox"] if raw_ignore is None else list(raw_ignore)
+        if sys.platform == "win32":
+            return WindowsSmtcTracker(
+                self._handle_tracker_update,
+                player=player_opt,
+                ignore_players=ignore_opt,
+            )
+        return LinuxMprisTracker(
+            self._handle_tracker_update,
+            player=player_opt,
+            ignore_players=ignore_opt,
+            network_service=self.network_service,
+        )
 
     async def start(self) -> None:
         if not self.enabled:
@@ -722,33 +888,34 @@ class MediaService:
 
     async def reconfigure(self, media_config: dict) -> None:
         """Apply changed media settings and restart only the OS tracker."""
-        await self.stop()
-        self.config = dict(media_config)
-        self.enabled = bool(self.config.get("enabled", False))
-        if self._custom_tracker is None:
-            self.tracker = self._create_tracker() if self.enabled else None
-        self._active_track_hash = ""
-        if not self.enabled:
-            self.last_track_state = {
-                **self.last_track_state,
-                "available": False,
-                "status": "Stopped",
-                "position_ms": 0,
-                "has_cover": False,
-                "cover_url": "",
-            }
-            await self.broadcaster.broadcast(self.last_track_state)
-        if not self.enabled or not self.config.get("show_lyrics", True):
-            self.last_lyrics_state = {
-                "type": "lyrics_update",
-                "track": "",
-                "instrumental": False,
-                "has_synced": False,
-                "lines": [],
-                "source": "none",
-            }
-            await self.broadcaster.broadcast(self.last_lyrics_state)
-        await self.start()
+        async with self._reconfig_lock:
+            await self.stop()
+            self.config = dict(media_config)
+            self.enabled = bool(self.config.get("enabled", False))
+            if self._custom_tracker is None:
+                self.tracker = self._create_tracker() if self.enabled else None
+            self._active_track_hash = ""
+            if not self.enabled:
+                self.last_track_state = {
+                    **self.last_track_state,
+                    "available": False,
+                    "status": "Stopped",
+                    "position_ms": 0,
+                    "has_cover": False,
+                    "cover_url": "",
+                }
+                await self.broadcaster.broadcast(self.last_track_state)
+            if not self.enabled or not self.config.get("show_lyrics", True):
+                self.last_lyrics_state = {
+                    "type": "lyrics_update",
+                    "track": "",
+                    "instrumental": False,
+                    "has_synced": False,
+                    "lines": [],
+                    "source": "none",
+                }
+                await self.broadcaster.broadcast(self.last_lyrics_state)
+            await self.start()
 
     def _calc_track_hash(self, artist: str, title: str) -> str:
         clean = f"{artist.strip().lower()}:::{title.strip().lower()}"
@@ -810,6 +977,7 @@ class MediaService:
                     album=raw_state.get("album", ""),
                     duration_sec=(payload.get("duration_ms") // 1000) if payload.get("duration_ms") else None,
                     local_file=raw_state.get("local_file"),
+                    expected_hash=track_hash,
                 )
             )
             task.add_done_callback(
@@ -826,8 +994,9 @@ class MediaService:
         album: str = "",
         duration_sec: int | None = None,
         local_file: str | Path | None = None,
+        expected_hash: str = "",
     ) -> None:
-        if not self.config.get("show_lyrics", True):
+        if not self.enabled or not self.config.get("show_lyrics", True):
             return
         lyrics = await self.lyrics_service.get_lyrics(
             artist=artist,
@@ -836,6 +1005,8 @@ class MediaService:
             duration_sec=duration_sec,
             local_file=local_file,
         )
+        if not self.enabled or (expected_hash and expected_hash != self._active_track_hash):
+            return
         lyrics_payload = {
             "type": "lyrics_update",
             "track": lyrics.get("track", f"{artist} — {title}"),

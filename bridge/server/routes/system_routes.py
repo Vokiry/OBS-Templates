@@ -8,6 +8,7 @@ from pathlib import Path
 
 from aiohttp import web
 
+from core.security import api_key_required, is_request_authenticated
 from services.backup_service import (
     commit_staged_restore,
     create_backup_zip,
@@ -63,6 +64,8 @@ def register_system_routes(
                 "state": broadcaster.last_status.get("state") if isinstance(broadcaster.last_status, dict) else None,
                 "theme": broadcaster.current_theme,
                 "dnd_active": broadcaster.dnd_active,
+                "auth_required": api_key_required(),
+                "authenticated": is_request_authenticated(request, allow_query=False),
             }
         )
 

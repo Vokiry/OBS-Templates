@@ -13,7 +13,8 @@ from bridge.alerts_bridge import (
 def test_toml_escaping():
     assert toml_escape('hello "world"') == r"hello \"world\""
     assert toml_escape("path\\to\\file") == r"path\\to\\file"
-    assert toml_escape("line1\nline2") == "line1line2"
+    assert toml_escape("line1\nline2") == r"line1\nline2"
+    assert toml_escape("line1\r\nline2") == r"line1\r\nline2"
     assert toml_escape(None) == ""
 
 

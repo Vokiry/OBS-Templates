@@ -9,6 +9,19 @@ let configData = {};
 let availableSoundFiles = [];
 let currentPreviewAudio = null;
 let maskedSecrets = {};
+let configLoaded = false;
+let isSaving = false;
+let isDirty = false;
+let goalCurrentEdited = false;
+let statusTimer = null;
+
+const SECRET_INPUT_IDS = [
+  'twitch-client-secret',
+  'da-client-secret',
+  'da-access-token',
+  'dx-token',
+  'tts-http-api-key',
+];
 
 const DEFAULT_TTS_VOICES = {
   "shitova.us": "Алиса (Татьяна Шитова)",
@@ -691,6 +704,20 @@ async function sendTestChatMessage() {
   }
 }
 
+async function downloadBackupZip() {
+  const btn = document.getElementById('btn-backup-export');
+  if (btn) btn.disabled = true;
+  try {
+    showStatus('[ Подготовка архива бэкапа... ]');
+    const filename = await SystemAPI.downloadFile(`${API_BASE}/api/backup/export`, 'SYSTEM_Backup.zip');
+    showStatus(`[ ✓ БЭКАП СКАЧАН: ${filename} ]`);
+  } catch (e) {
+    showStatus(`[ ✗ Ошибка экспорта бэкапа: ${e.message} ]`);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
 async function handleBackupRestore(input) {
   if (!input.files || input.files.length === 0) return;
   const file = input.files[0];
@@ -702,14 +729,15 @@ async function handleBackupRestore(input) {
   const formData = new FormData();
   formData.append('file', file);
   try {
-    const res = await SystemAPI.fetch(`${API_BASE}/api/backup/import`, {
+    const { ok, data } = await SystemAPI.requestJson(`${API_BASE}/api/backup/import`, {
       method: 'POST',
       body: formData
     });
-    const data = await res.json();
-    if (res.ok && data.ok) {
+    if (ok && data.ok) {
+      isDirty = false;
+      goalCurrentEdited = false;
+      await loadConfig();
       showStatus('[ ✓ БЭКАП УСПЕШНО ВОССТАНОВЛЕН И ПРИМЕНЕН ]');
-      loadConfig();
     } else {
       showStatus(`[ Ошибка восстановления: ${data.error || 'неизвестно'} ]`);
     }
@@ -866,15 +894,22 @@ async function runSystemDoctor() {
 }
 
 async function loadConfig() {
+  const saveBtn = document.getElementById('btn-save-config');
   try {
-    const res = await SystemAPI.fetch(`${API_BASE}/api/config`);
-    if (!res.ok) {
-      setServerStatus(false, (res.status === 401 || res.status === 403) ? '[ AUTH ERROR ]' : '[ SERVER ERROR ]');
-      throw new Error('HTTP ' + res.status);
+    const { ok, status, data } = await SystemAPI.requestJson(`${API_BASE}/api/config`);
+    if (!ok) {
+      configLoaded = false;
+      if (saveBtn) saveBtn.disabled = true;
+      setServerStatus(false, (status === 401 || status === 403) ? '[ AUTH ERROR ]' : '[ SERVER ERROR ]');
+      throw new Error('HTTP ' + status);
     }
     setServerStatus(true);
-    const data = await res.json();
     configData = data.config || {};
+    SECRET_INPUT_IDS.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) delete el.dataset.touched;
+    });
+    goalCurrentEdited = false;
     const sounds = data.sounds || {};
     availableSoundFiles = sounds.available_files || [];
     const mapping = sounds.mapping || {};
@@ -1052,24 +1087,40 @@ async function loadConfig() {
       }
     }
 
+    configLoaded = true;
+    isDirty = false;
+    if (saveBtn) saveBtn.disabled = false;
+    showStatus('Настройки готовы');
   } catch (e) {
+    configLoaded = false;
+    if (saveBtn) saveBtn.disabled = true;
     setServerStatus(false);
-    showStatus('[ Ошибка загрузки конфигурации ]');
+    showStatus('[ Ошибка загрузки конфигурации — сохранение заблокировано ]');
     console.error('Config load failed:', e);
   }
 }
 
-// Return the field value only if the user actually changed it from the masked version.
-// If unchanged, return undefined so the server preserves the original secret.
+// Return the field value only if config was hydrated AND the user actually modified it.
+// If unchanged/untouched, return undefined so the server preserves the original secret.
 function getSecretValue(inputId) {
+  if (!configLoaded) return undefined;
   const el = document.getElementById(inputId);
   if (!el) return undefined;
+  if (el.dataset.touched !== '1') return undefined;
   const val = el.value.trim();
-  if (val === maskedSecrets[inputId]) return undefined;  // still masked — skip
+  if (val === maskedSecrets[inputId]) return undefined;
   return val;
 }
 
 async function saveConfiguration() {
+  if (!configLoaded) {
+    showStatus('[ Сохранение заблокировано: конфигурация ещё не загружена ]');
+    return;
+  }
+  if (isSaving) return;
+  isSaving = true;
+  const saveBtn = document.getElementById('btn-save-config');
+  if (saveBtn) saveBtn.disabled = true;
   showStatus('Сохранение настроек...');
   const soundTypes = ['donate', 'sub', 'resub', 'gift', 'raid', 'cheer', 'follow', 'default'];
   const soundMapping = {};
@@ -1118,7 +1169,9 @@ async function saveConfiguration() {
       enabled: modules.goal,
       title: document.getElementById('goal-title').value.trim() || 'Сбор на цель',
       currency: document.getElementById('goal-currency').value.trim() || 'RUB',
-      current: parseFloatOr(document.getElementById('goal-current').value, 0),
+      ...(goalCurrentEdited
+        ? { current: Math.max(0, parseFloatOr(document.getElementById('goal-current').value, 0)) }
+        : {}),
       target: Math.max(0.01, parseFloatOr(document.getElementById('goal-target').value, 10000))
     },
     transitions: {
@@ -1205,13 +1258,12 @@ async function saveConfiguration() {
   }
 
   try {
-    const res = await SystemAPI.fetch(`${API_BASE}/api/config`, {
+    const { ok, data } = await SystemAPI.requestJson(`${API_BASE}/api/config`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     });
-    const data = await res.json();
-    if (res.ok && data.ok) {
+    if (ok && data.ok) {
       await loadConfig();
       showStatus('[ ✓ НАСТРОЙКИ СОХРАНЕНЫ И ПРИМЕНЕНЫ НА ЛЕТУ ]');
     } else {
@@ -1220,8 +1272,36 @@ async function saveConfiguration() {
   } catch (e) {
     showStatus('[ Ошибка сети при сохранении ]');
     console.error('Save failed:', e);
+  } finally {
+    isSaving = false;
+    if (saveBtn && configLoaded) saveBtn.disabled = false;
   }
 }
+
+SECRET_INPUT_IDS.forEach(id => {
+  document.getElementById(id)?.addEventListener('input', (e) => {
+    e.currentTarget.dataset.touched = '1';
+    isDirty = true;
+  });
+});
+
+document.getElementById('goal-current')?.addEventListener('input', () => {
+  goalCurrentEdited = true;
+  isDirty = true;
+});
+
+document.querySelector('.settings-page')?.addEventListener('input', () => {
+  if (configLoaded) isDirty = true;
+});
+document.querySelector('.settings-page')?.addEventListener('change', () => {
+  if (configLoaded) isDirty = true;
+});
+window.addEventListener('beforeunload', (e) => {
+  if (isDirty) {
+    e.preventDefault();
+    e.returnValue = '';
+  }
+});
 
 document.getElementById('appearance-theme')?.addEventListener('change', (e) => {
   applyThemeUI(e.target.value);

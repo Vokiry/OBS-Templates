@@ -36,9 +36,9 @@
           <div class="settings-header__title">VOKIRY // CONFIGURATION</div>
         </div>
         <div class="settings-header__actions">
-          <a href="/panels" target="_blank" class="settings-link">[ TWITCH PANELS ]</a>
-          <a href="/dock" target="_blank" class="settings-link">[ OBS DOCK ]</a>
-          <span class="settings-link settings-status-pill" id="server-status"><span class="vk-lamp vk-lamp--ok"></span><span>SERVER ONLINE</span></span>
+          <a href="/panels" target="_blank" rel="noopener noreferrer" class="settings-link">[ TWITCH PANELS ]</a>
+          <a href="/dock" target="_blank" rel="noopener noreferrer" class="settings-link">[ OBS DOCK ]</a>
+          <span class="settings-link settings-status-pill" id="server-status"><span class="vk-lamp vk-lamp--off"></span><span>CONNECTING...</span></span>
         </div>
       </header>
     </div>
@@ -54,7 +54,7 @@
         <span class="settings-card__label" style="color: var(--color-accent);">[ 00 // БЫСТРЫЙ СТАРТ И ДИАГНОСТИКА СИСТЕМЫ (SYSTEM DOCTOR) ]</span>
         <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
           <button type="button" class="btn-action" style="padding: 2px 8px; font-size: 10px;" onclick="runSystemDoctor()">[ ⟳ ДИАГНОСТИКА ]</button>
-          <a href="/api/backup/export" class="btn-action" style="padding: 2px 8px; font-size: 10px; text-decoration: none;" title="Скачать единый ZIP-архив с токенами, звуками и сценами">[ ⎘ СКАЧАТЬ БЭКАП (.ZIP) ]</a>
+          <button type="button" class="btn-action" id="btn-backup-export" style="padding: 2px 8px; font-size: 10px;" onclick="downloadBackupZip()" title="Скачать единый ZIP-архив с config.toml, звуками и сценами">[ ⎘ СКАЧАТЬ БЭКАП (.ZIP) ]</button>
           <label class="btn-action" style="padding: 2px 8px; font-size: 10px; cursor: pointer;" title="Восстановить всю систему из ZIP-архива">
             [ ⎗ ВОССТАНОВИТЬ ]
             <input type="file" id="backup-file-input" accept=".zip" style="display: none;" onchange="handleBackupRestore(this)">
@@ -814,8 +814,8 @@
         <!-- Sticky Bottom Save Bar -->
     <div class="save-bar">
       <div class="save-bar__inner">
-        <button type="button" class="save-btn vk-btn--ink" onclick="saveConfiguration()">СОХРАНИТЬ НАСТРОЙКИ</button>
-        <span class="save-status" id="save-status"></span>
+        <button type="button" class="save-btn vk-btn--ink" id="btn-save-config" disabled onclick="saveConfiguration()">СОХРАНИТЬ НАСТРОЙКИ</button>
+        <span class="save-status" id="save-status">Загрузка конфигурации...</span>
       </div>
     </div>
   </div>

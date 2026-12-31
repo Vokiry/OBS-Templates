@@ -3,6 +3,8 @@
 import math
 import re
 
+from tomllib import loads as toml_loads
+
 from core.config_schema import (
     CONFIG_SECTIONS,
     DEFAULT_CONFIG,
@@ -13,6 +15,11 @@ from core.config_schema import (
     VALID_TTS_MODES,
     VALID_TTS_PROVIDERS,
     VALID_YOUTUBE_DOMAINS,
+)
+from core.net_guard import (
+    is_safe_http_url,
+    is_valid_public_https_url,
+    is_valid_ws_url,
 )
 from services import yandex_tts
 from services.network_service import (
@@ -36,10 +43,15 @@ def toml_escape(val) -> str:
         .replace("\b", "\\b")
         .replace("\t", "\\t")
         .replace("\f", "\\f")
-        .replace("\n", "")
-        .replace("\r", "")
+        .replace("\n", "\\n")
+        .replace("\r", "\\r")
     )
     return "".join(ch if ord(ch) >= 0x20 and ord(ch) != 0x7F else f"\\u{ord(ch):04x}" for ch in s)
+
+
+def _require_bool(cfg_section: dict, section_name: str, key: str) -> None:
+    if key in cfg_section and not isinstance(cfg_section[key], bool):
+        raise ValueError(f"{section_name}.{key} must be a boolean")
 
 
 def validate_config(cfg: dict) -> None:
@@ -54,18 +66,37 @@ def validate_config(cfg: dict) -> None:
     port = server.get("port", 8787)
     if isinstance(port, bool) or not isinstance(port, int) or not 1 <= port <= 65535:
         raise ValueError("server.port must be an integer between 1 and 65535")
-    if not isinstance(server.get("host", "127.0.0.1"), str):
-        raise ValueError("server.host must be a string")
+    host = server.get("host", "127.0.0.1")
+    if not isinstance(host, str) or not host.strip() or any(ch.isspace() for ch in host.strip()):
+        raise ValueError("server.host must be a non-empty host string")
+
+    tw = cfg.get("twitch", {})
+    _require_bool(tw, "twitch", "enabled")
+    _require_bool(tw, "twitch", "include_follows")
+    tw_redirect = tw.get("redirect_url", "http://localhost:3000")
+    if not isinstance(tw_redirect, str) or (tw_redirect.strip() and not is_safe_http_url(tw_redirect)):
+        raise ValueError("twitch.redirect_url must be empty or a valid http/https URL")
 
     tc = cfg.get("twitch_chat", {})
+    _require_bool(tc, "twitch_chat", "enabled")
     fade = tc.get("fade_seconds", 45)
     if isinstance(fade, bool) or not isinstance(fade, int) or fade < 0:
         raise ValueError("twitch_chat.fade_seconds must be a non-negative integer")
     seven_tv_src = str(tc.get("seven_tv_source", "direct")).strip().lower()
     if seven_tv_src not in VALID_SEVEN_TV_SOURCES:
         raise ValueError(f"twitch_chat.seven_tv_source must be one of: {', '.join(VALID_SEVEN_TV_SOURCES)}")
+    seven_tv_mirror = tc.get("seven_tv_mirror", "https://enhanced.jeetbot.cc")
+    if not isinstance(seven_tv_mirror, str) or not is_valid_public_https_url(seven_tv_mirror, allow_empty=True):
+        raise ValueError("twitch_chat.seven_tv_mirror must be empty or a public https URL")
+
+    da = cfg.get("donationalerts", {})
+    _require_bool(da, "donationalerts", "enabled")
+
+    dx = cfg.get("donatex", {})
+    _require_bool(dx, "donatex", "enabled")
 
     goal = cfg.get("goal", {})
+    _require_bool(goal, "goal", "enabled")
     for key, default in (("current", 0.0), ("target", 10000.0)):
         try:
             value = float(goal.get(key, default))
@@ -73,6 +104,8 @@ def validate_config(cfg: dict) -> None:
             raise ValueError(f"goal.{key} must be numeric") from exc
         if not math.isfinite(value):
             raise ValueError(f"goal.{key} must be finite")
+    if float(goal.get("current", 0.0)) < 0:
+        raise ValueError("goal.current must be non-negative")
     if float(goal.get("target", 10000.0)) <= 0:
         raise ValueError("goal.target must be positive")
 
@@ -94,6 +127,9 @@ def validate_config(cfg: dict) -> None:
     custom_http_url = tts.get("custom_http_url", "")
     if not isinstance(custom_http_url, str) or not is_valid_tts_http_url(custom_http_url):
         raise ValueError("tts.custom_http_url must be empty or a valid http/https URL")
+    tts_endpoint = tts.get("endpoint", "")
+    if tts_endpoint and (not isinstance(tts_endpoint, str) or not is_valid_ws_url(tts_endpoint)):
+        raise ValueError("tts.endpoint must be empty or a valid ws/wss URL")
     tts_emotion = str(tts.get("emotion", "neutral")).strip().lower()
     if tts_emotion not in VALID_TTS_EMOTIONS:
         raise ValueError(f"tts.emotion must be one of: {', '.join(VALID_TTS_EMOTIONS)}")
@@ -116,8 +152,17 @@ def validate_config(cfg: dict) -> None:
         value = tts.get(key, [])
         if not isinstance(value, list) or any(not isinstance(item, str) for item in value):
             raise ValueError(f"tts.{key} must be an array of strings")
-    if not isinstance(tts.get("vip_voices", {}), dict):
-        raise ValueError("tts.vip_voices must be a table")
+    vip = tts.get("vip_voices", {})
+    if not isinstance(vip, dict) or any(
+        not isinstance(k, str) or not isinstance(v, str) for k, v in vip.items()
+    ):
+        raise ValueError("tts.vip_voices must be a table mapping string nicknames to string voices")
+    seen_vip_keys: set[str] = set()
+    for k in vip:
+        esc_k = toml_escape(k)
+        if esc_k in seen_vip_keys:
+            raise ValueError(f"tts.vip_voices contains duplicate key: {k!r}")
+        seen_vip_keys.add(esc_k)
 
     appearance = cfg.get("appearance", {})
     theme = str(appearance.get("theme", DEFAULT_CONFIG["appearance"]["theme"])).strip()
@@ -125,6 +170,9 @@ def validate_config(cfg: dict) -> None:
         raise ValueError(f"appearance.theme must be one of: {', '.join(VALID_THEMES)}")
 
     media = cfg.get("media", {})
+    _require_bool(media, "media", "enabled")
+    _require_bool(media, "media", "auto_pause")
+    _require_bool(media, "media", "show_lyrics")
     ignore = media.get("ignore", ["firefox"])
     if not isinstance(ignore, list) or any(not isinstance(item, str) for item in ignore):
         raise ValueError("media.ignore must be an array of strings")
@@ -132,6 +180,7 @@ def validate_config(cfg: dict) -> None:
         raise ValueError("media.youtube_domain is invalid")
 
     transitions = cfg.get("transitions", {})
+    _require_bool(transitions, "transitions", "enabled")
     effect = str(transitions.get("effect", "doom-melt")).strip()
     if effect not in VALID_TRANSITION_EFFECTS:
         raise ValueError(f"transitions.effect must be one of: {', '.join(VALID_TRANSITION_EFFECTS)}")
@@ -140,6 +189,7 @@ def validate_config(cfg: dict) -> None:
         raise ValueError("transitions.duration_ms must be a positive integer")
 
     network = cfg.get("network", {})
+    _require_bool(network, "network", "force_ipv4")
     transport = str(network.get("transport", "auto")).strip().lower()
     if transport not in VALID_TRANSPORTS:
         raise ValueError("network.transport must be one of: auto, direct, tls_split, local_proxy")
@@ -149,8 +199,6 @@ def validate_config(cfg: dict) -> None:
     proxy_url = network.get("proxy_url", "")
     if not isinstance(proxy_url, str) or not is_valid_proxy_url(proxy_url):
         raise ValueError("network.proxy_url must be empty or a valid http/https/socks5/socks5h URL")
-    if "force_ipv4" in network and not isinstance(network["force_ipv4"], bool):
-        raise ValueError("network.force_ipv4 must be a boolean")
 
 
 def serialize_toml(cfg: dict) -> str:
@@ -193,8 +241,8 @@ def serialize_toml(cfg: dict) -> str:
         "[goal]",
         f"enabled = {str(cfg.get('goal', {}).get('enabled', False)).lower()}",
         f'title = "{toml_escape(cfg.get("goal", {}).get("title", "Сбор на цель"))}"',
-        f"current = {float(cfg.get('goal', {}).get('current', 0.0)):.1f}",
-        f"target = {float(cfg.get('goal', {}).get('target', 10000.0)):.1f}",
+        f"current = {float(cfg.get('goal', {}).get('current', 0.0)):.2f}",
+        f"target = {float(cfg.get('goal', {}).get('target', 10000.0)):.2f}",
         f'currency = "{toml_escape(cfg.get("goal", {}).get("currency", "RUB"))}"',
         "",
         "# 6. TEXT-TO-SPEECH (MODULAR: YANDEX CLOUD / SHERPA-ONNX LOCAL / CUSTOM HTTP)",
@@ -294,4 +342,7 @@ def serialize_toml(cfg: dict) -> str:
         lines.append(f'playback_mode = "{toml_escape(str(net.get("playback_mode", "auto")).strip().lower())}"')
         lines.append("")
 
-    return "\n".join(lines)
+    output = "\n".join(lines)
+    # Self-check: never emit syntactically invalid TOML
+    toml_loads(output)
+    return output

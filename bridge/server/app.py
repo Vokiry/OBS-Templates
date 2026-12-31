@@ -8,7 +8,7 @@ from aiohttp import web
 
 from core.broadcaster import Broadcaster
 from core.media_coordinator import MediaCoordinator
-from core.security import auth_middleware, no_cache_middleware
+from core.security import auth_middleware, make_stream_mode_guard_middleware, no_cache_middleware
 from server.routes.auth_routes import register_auth_routes
 from server.routes.config_routes import register_config_routes
 from server.routes.events_routes import register_events_routes
@@ -98,7 +98,11 @@ def build_app(
 
     # 6. Create web application with security middlewares
     app = web.Application(
-        middlewares=[auth_middleware, no_cache_middleware],
+        middlewares=[
+            make_stream_mode_guard_middleware(enable_settings),
+            auth_middleware,
+            no_cache_middleware,
+        ],
         client_max_size=64 * 1024 * 1024,
     )
 
