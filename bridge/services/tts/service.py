@@ -33,23 +33,83 @@ class TTSService:
         self.plugins_dir = plugins_dir
         self.config: dict[str, Any] = {}
 
+    def _safe_is_available(self, prov: TTSProvider, cfg: dict[str, Any] | None = None) -> bool:
+        try:
+            try:
+                return bool(prov.is_available(cfg))
+            except TypeError:
+                return bool(prov.is_available())
+        except Exception as exc:
+            log.warning("tts: is_available() failed for %s: %s", prov.provider_id, exc)
+            return False
+
+    def _safe_list_voices(self, prov: TTSProvider) -> dict[str, str]:
+        try:
+            voices = prov.list_voices()
+            return dict(voices) if isinstance(voices, dict) else {}
+        except Exception as exc:
+            log.warning("tts: list_voices() failed for %s: %s", prov.provider_id, exc)
+            return {}
+
+    def _safe_get_status(self, prov: TTSProvider) -> dict[str, Any]:
+        try:
+            status = prov.get_status()
+            if isinstance(status, dict):
+                return status
+        except Exception as exc:
+            log.warning("tts: get_status() failed for %s: %s", prov.provider_id, exc)
+            return {
+                "id": getattr(prov, "provider_id", "unknown"),
+                "label": getattr(prov, "label", "Unknown"),
+                "is_local": bool(getattr(prov, "is_local", False)),
+                "supports_emotions": bool(getattr(prov, "supports_emotions", False)),
+                "available": False,
+                "ready": False,
+                "error": str(exc),
+                "voices": {},
+            }
+        return {
+            "id": getattr(prov, "provider_id", "unknown"),
+            "available": False,
+            "ready": False,
+            "voices": {},
+        }
+
     def configure(self, tts_cfg: dict[str, Any] | None) -> None:
         """Apply updated [tts] configuration and immediately unload unused local models."""
         self.config = dict(tts_cfg or {})
+        self.enforce_idle_policy()
+
+    def enforce_idle_policy(self) -> None:
+        """Unload every local engine not required by the active saved [tts] config."""
         mode = str(self.config.get("mode", "off")).strip().lower()
         provider = str(self.config.get("provider", "yandex")).strip().lower()
         local_engine = str(self.config.get("local_engine", "sherpa")).strip().lower()
 
         if mode == "off" or provider == "yandex":
-            self.unload_local()
-        elif provider == "local":
-            for prov in self.registry.all():
-                if prov.is_local and prov.provider_id != local_engine:
+            keep_ids: set[str] = set()
+        elif provider in ("local", "auto"):
+            keep_ids = {local_engine}
+        else:
+            keep_ids = {provider}
+
+        for prov in self.registry.all():
+            if prov.is_local and prov.provider_id not in keep_ids:
+                try:
                     prov.unload()
-        elif provider != "auto":
-            for prov in self.registry.all():
-                if prov.is_local and prov.provider_id != provider:
-                    prov.unload()
+                except Exception:
+                    log.debug("tts: unload failed for %s", prov.provider_id, exc_info=True)
+
+        # Evict stale Sherpa (voice, threads) engines if user changed pinned voice or threads
+        if "sherpa" in keep_ids:
+            sherpa = self.get_sherpa_provider()
+            local_voice = str(self.config.get("local_voice") or "").strip()
+            if sherpa is not None and local_voice and local_voice.lower() != "auto":
+                try:
+                    threads = max(1, min(8, int(self.config.get("local_threads", 2))))
+                except (TypeError, ValueError):
+                    threads = 2
+                sherpa.evict_except(local_voice, threads)
 
     def unload_local(self) -> None:
         """Unload all local providers from RAM (0 MB RAM when disabled or cloud-only)."""
@@ -113,15 +173,16 @@ class TTSService:
         """Resolve VIP or deterministic chatter voice appropriate for the active provider."""
         provider_mode = str(provider_override or self.config.get("provider", "yandex")).strip().lower()
 
-        # Yandex & Auto primary path preserve exact legacy VIP + random_pool behavior
         if provider_mode in ("yandex", "auto"):
             vip = self.config.get("vip_voices", {})
             for k, v in vip.items():
                 if k.lower() == username.lower():
                     return v
-            pool = self.config.get("random_pool", yandex_tts.DEFAULT_RANDOM_POOL)
-            if not pool:
+            pool = self.config.get("random_pool")
+            if pool is None:
                 pool = yandex_tts.DEFAULT_RANDOM_POOL
+            elif len(pool) == 0:
+                return str(self.config.get("voice") or yandex_tts.FALLBACK_VOICE)
             return yandex_tts.pick_voice(username, pool)
 
         if provider_mode == "custom_http":
@@ -132,13 +193,18 @@ class TTSService:
             return str(self.config.get("local_voice") or DEFAULT_SHERPA_VOICE)
 
         target = chain[0]
-        voices = list(target.list_voices().keys())
+        voices = list(self._safe_list_voices(target).keys())
         vip = self.config.get("vip_voices", {})
         for k, v in vip.items():
             if k.lower() == username.lower() and v in voices:
                 return v
 
         configured_local = str(self.config.get("local_voice") or "").strip()
+        if configured_local.lower() == "auto":
+            if len(voices) > 1:
+                return self._pick_deterministic(username, voices)
+            return voices[0] if voices else DEFAULT_SHERPA_VOICE
+
         if configured_local and (not voices or configured_local in voices):
             return configured_local
         if len(voices) > 1:
@@ -157,7 +223,7 @@ class TTSService:
         local_engine_override: str | None = None,
         cfg_override: dict[str, Any] | None = None,
     ) -> TTSAudio | None:
-        """Synthesize speech using the resolved provider chain (with auto fallback)."""
+        """Synthesize speech using the resolved provider chain (with exception-safe auto fallback)."""
         effective_cfg = dict(self.config)
         if cfg_override:
             effective_cfg.update(cfg_override)
@@ -172,27 +238,31 @@ class TTSService:
             return None
 
         for idx, prov in enumerate(chain):
-            if not prov.is_available():
+            if not self._safe_is_available(prov, effective_cfg):
                 if idx + 1 < len(chain):
                     log.debug("tts: skipping unavailable provider %s", prov.provider_id)
                 else:
                     log.warning("tts: provider %s is not available", prov.provider_id)
                 continue
 
-            # When falling back from Yandex to a local provider, pick a valid local voice
             req_voice = voice
             if idx > 0 and prov.is_local:
-                prov_voices = prov.list_voices()
+                prov_voices = self._safe_list_voices(prov)
                 if req_voice not in prov_voices:
                     req_voice = str(effective_cfg.get("local_voice") or "")
 
-            result = await prov.synthesize(
-                text=text,
-                voice=req_voice,
-                speed=speed,
-                emotion=emotion,
-                cfg=effective_cfg,
-            )
+            try:
+                result = await prov.synthesize(
+                    text=text,
+                    voice=req_voice,
+                    speed=speed,
+                    emotion=emotion,
+                    cfg=effective_cfg,
+                )
+            except Exception as exc:
+                log.warning("tts: provider %s raised error: %s", prov.provider_id, exc)
+                result = None
+
             if result is not None and result.data:
                 if idx > 0:
                     log.info("tts: auto-fallback succeeded via provider=%s voice=%s", prov.provider_id, result.voice)
@@ -209,7 +279,7 @@ class TTSService:
 
     def get_providers_payload(self) -> dict[str, Any]:
         """Return complete provider catalog & status payload for /api/tts/providers."""
-        providers = [p.get_status() for p in self.registry.all()]
+        providers = [self._safe_get_status(p) for p in self.registry.all()]
         builtin_ids = {"yandex", "sherpa", "custom_http"}
         plugins = [p for p in providers if p["id"] not in builtin_ids]
         return {
@@ -225,16 +295,28 @@ class TTSService:
         mode = str(self.config.get("mode", "off")).strip().lower()
         provider = str(self.config.get("provider", "yandex")).strip().lower()
         local_engine = str(self.config.get("local_engine", "sherpa")).strip().lower()
+        status_cache: dict[str, dict[str, Any]] = {}
+
+        def _cached_status(prov: TTSProvider) -> dict[str, Any]:
+            st = status_cache.get(prov.provider_id)
+            if st is None:
+                st = self._safe_get_status(prov)
+                status_cache[prov.provider_id] = st
+            return st
+
         local_prov = self.registry.get(local_engine)
-        local_status = local_prov.get_status() if local_prov is not None else {"available": False, "ready": False}
+        local_status = _cached_status(local_prov) if local_prov is not None else {"available": False, "ready": False}
         chain = self.resolve_provider_chain()
-        any_ready = any(p.get_status().get("ready", False) for p in chain)
+        any_ready = any(_cached_status(p).get("ready", False) for p in chain)
 
         active_voice = str(self.config.get("voice", yandex_tts.FALLBACK_VOICE))
         if provider == "local":
             active_voice = str(self.config.get("local_voice", DEFAULT_SHERPA_VOICE))
         elif provider == "custom_http":
             active_voice = str(self.config.get("custom_http_voice", "default"))
+        elif provider not in ("yandex", "auto") and chain:
+            voices = list(self._safe_list_voices(chain[0]).keys())
+            active_voice = voices[0] if voices else str(self.config.get("local_voice") or provider)
 
         return {
             "mode": mode,

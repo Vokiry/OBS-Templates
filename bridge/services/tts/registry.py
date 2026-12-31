@@ -4,11 +4,16 @@ from __future__ import annotations
 
 import importlib.util
 import logging
+import re
+import sys
 from pathlib import Path
 
 from services.tts.base import TTSProvider
 
 log = logging.getLogger("bridge.tts.registry")
+
+_PROVIDER_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
+_RESERVED_PROVIDER_IDS = frozenset({"auto", "local"})
 
 
 class TTSRegistry:
@@ -19,10 +24,20 @@ class TTSRegistry:
         self._plugin_errors: dict[str, str] = {}
 
     def register(self, provider: TTSProvider) -> None:
-        """Register or replace a TTS provider by its provider_id."""
+        """Register or replace a validated TTS provider by its provider_id."""
+        if not isinstance(provider, TTSProvider):
+            raise TypeError("provider must be an instance of TTSProvider")
         pid = str(getattr(provider, "provider_id", "")).strip().lower()
-        if not pid:
-            raise ValueError("TTSProvider must define a non-empty provider_id")
+        if not pid or not _PROVIDER_ID_RE.match(pid):
+            raise ValueError(f"invalid TTSProvider provider_id: {pid!r}")
+        if pid in _RESERVED_PROVIDER_IDS:
+            raise ValueError(f"provider_id {pid!r} is reserved")
+        old = self._providers.get(pid)
+        if old is not None and old is not provider:
+            try:
+                old.unload()
+            except Exception:
+                log.debug("tts registry: unload failed for replaced %s", pid, exc_info=True)
         self._providers[pid] = provider
 
     def unregister(self, provider_id: str) -> None:
@@ -69,7 +84,13 @@ class TTSRegistry:
                 if spec is None or spec.loader is None:
                     raise ImportError(f"cannot create module spec for {py_file.name}")
                 module = importlib.util.module_from_spec(spec)
-                spec.loader.exec_module(module)
+                # Register in sys.modules BEFORE exec_module so @dataclass + PEP 563 work cleanly
+                sys.modules[mod_name] = module
+                try:
+                    spec.loader.exec_module(module)
+                except Exception:
+                    sys.modules.pop(mod_name, None)
+                    raise
                 register_fn = getattr(module, "register", None)
                 if not callable(register_fn):
                     raise AttributeError("plugin module must define register(registry)")

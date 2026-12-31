@@ -23,11 +23,21 @@
     (() => {
     const params = new URLSearchParams(location.search);
 
+    const parsePositiveInt = (val) => {
+      const n = parseInt(val, 10);
+      return Number.isFinite(n) && n > 0 ? n : undefined;
+    };
+    const parseVol = (val) => {
+      const n = parseFloat(val);
+      return Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : undefined;
+    };
+
     const queue = new AlertQueue(document.querySelector('.alerts'), {
-      holdMs: params.has('hold') ? parseInt(params.get('hold'), 10) : undefined,
-      maxVisible: params.has('max') ? parseInt(params.get('max'), 10) : undefined,
+      holdMs: params.has('hold') ? parsePositiveInt(params.get('hold')) : undefined,
+      maxVisible: params.has('max') ? parsePositiveInt(params.get('max')) : undefined,
       sfx: params.get('sfx') !== 'off',
-      volume: params.has('vol') ? parseFloat(params.get('vol')) : undefined,
+      volume: params.has('vol') ? parseVol(params.get('vol')) : undefined,
+      deferSoundLoad: true,
     });
 
     window.systemAlerts = (eventOrTitle, body, message) => {

@@ -2,6 +2,7 @@
 
 import asyncio
 import copy
+import json
 import logging
 import sys
 from pathlib import Path
@@ -36,6 +37,7 @@ def register_system_routes(
     media_service=None,
     media_coordinator=None,
     network_service=None,
+    config_lock: asyncio.Lock | None = None,
 ) -> None:
     """Register /health, /api/system/doctor, /api/backup/export, and /api/backup/import."""
 
@@ -70,7 +72,8 @@ def register_system_routes(
         )
 
     async def doctor_handler(request: web.Request) -> web.Response:
-        diag = collect_doctor_diagnostics(
+        diag = await asyncio.to_thread(
+            collect_doctor_diagnostics,
             config=config,
             broadcaster=broadcaster,
             project_root=project_root,
@@ -83,7 +86,9 @@ def register_system_routes(
         return web.json_response(diag)
 
     async def export_backup_handler(request: web.Request) -> web.Response:
-        zip_bytes, filename = create_backup_zip(project_root, target_config_path, src_dir)
+        zip_bytes, filename = await asyncio.to_thread(
+            create_backup_zip, project_root, target_config_path, src_dir
+        )
         return web.Response(
             body=zip_bytes,
             content_type="application/zip",
@@ -102,63 +107,80 @@ def register_system_routes(
             return web.json_response({"error": "no backup file provided"}, status=400)
 
         data = await field.read()
-        old_cfg = copy.deepcopy(config)
-        previous = previous_modes = None
-        obs_previous = obs_mode = None
-        default_obs = None
+        lock = config_lock or asyncio.Lock()
+        async with lock:
+            old_cfg = copy.deepcopy(config)
+            previous = previous_modes = None
+            obs_previous = obs_mode = None
+            default_obs = None
 
-        async def apply_runtime(cfg):
-            await apply_runtime_config(
-                config=config,
-                new_config=cfg,
-                broadcaster=broadcaster,
-                src_dir=src_dir,
-                target_config_path=target_config_path,
-                adapter_mgr=adapter_mgr,
-                adapter_states=adapter_states,
-                media_service=media_service,
-                media_coordinator=media_coordinator,
-                network_service=network_service,
-                changed_sections=None,
-                reload_sounds_from_disk=True,
-            )
+            async def apply_runtime(cfg):
+                await apply_runtime_config(
+                    config=config,
+                    new_config=cfg,
+                    broadcaster=broadcaster,
+                    src_dir=src_dir,
+                    target_config_path=target_config_path,
+                    adapter_mgr=adapter_mgr,
+                    adapter_states=adapter_states,
+                    media_service=media_service,
+                    media_coordinator=media_coordinator,
+                    network_service=network_service,
+                    changed_sections=None,
+                    reload_sounds_from_disk=True,
+                    config_lock=lock,
+                )
 
-        try:
-            new_cfg, staged = prepare_backup_restore(data, project_root, target_config_path, src_dir)
-            previous, previous_modes = commit_staged_restore(staged, target_config_path, target_backup_path)
-            if str(project_root) not in sys.path:
-                sys.path.insert(0, str(project_root))
-            from obs.sync_scenes import get_default_obs_path, sync_collection
-
-            obs_touched = False
             try:
-                await apply_runtime(new_cfg)
-                default_obs = get_default_obs_path()
-                if default_obs.exists():
-                    obs_previous = default_obs.read_bytes()
-                    obs_mode = default_obs.stat().st_mode & 0o777
-                    obs_touched = True
-                    await asyncio.to_thread(sync_collection, default_obs, False, True)
-            except Exception:
-                rollback_staged_restore(staged, previous, previous_modes)
-                if obs_touched and default_obs is not None:
-                    if obs_previous is None:
-                        default_obs.unlink(missing_ok=True)
-                    else:
-                        atomic_write_bytes(default_obs, obs_previous, mode=obs_mode or 0o600)
-                try:
-                    await apply_runtime(old_cfg)
-                except Exception:
-                    log.exception("failed to restore previous runtime after backup rollback")
-                raise
+                new_cfg, staged = await asyncio.to_thread(
+                    prepare_backup_restore, data, project_root, target_config_path, src_dir
+                )
+                previous, previous_modes = await asyncio.to_thread(
+                    commit_staged_restore, staged, target_config_path, target_backup_path
+                )
+                if str(project_root) not in sys.path:
+                    sys.path.insert(0, str(project_root))
+                from obs.sync_scenes import get_default_obs_path, sync_collection
 
-            log.info("backup imported and applied successfully")
-            return web.json_response({"ok": True})
-        except ValueError as ve:
-            return web.json_response({"error": str(ve)}, status=400)
-        except Exception as e:
-            log.exception("failed to import backup archive")
-            return web.json_response({"error": f"import failed: {e}"}, status=500)
+                obs_touched = False
+                try:
+                    await apply_runtime(new_cfg)
+                    default_obs = get_default_obs_path()
+                    if default_obs.exists():
+                        obs_previous = await asyncio.to_thread(default_obs.read_bytes)
+                        obs_mode = (await asyncio.to_thread(default_obs.stat)).st_mode & 0o777
+                        obs_touched = True
+                        tmpl_path = project_root / "obs" / "SYSTEM_Scene_Collection.json"
+                        tmpl_bytes = staged.get(tmpl_path)
+                        tmpl_data = json.loads(tmpl_bytes.decode("utf-8")) if tmpl_bytes else None
+                        try:
+                            await asyncio.to_thread(
+                                sync_collection, default_obs, False, True, template_data=tmpl_data
+                            )
+                        except TypeError:
+                            await asyncio.to_thread(sync_collection, default_obs, False, True)
+                except Exception:
+                    await asyncio.to_thread(rollback_staged_restore, staged, previous, previous_modes)
+                    if obs_touched and default_obs is not None:
+                        if obs_previous is None:
+                            await asyncio.to_thread(default_obs.unlink, True)
+                        else:
+                            await asyncio.to_thread(
+                                atomic_write_bytes, default_obs, obs_previous, obs_mode or 0o600
+                            )
+                    try:
+                        await apply_runtime(old_cfg)
+                    except Exception:
+                        log.exception("failed to restore previous runtime after backup rollback")
+                    raise
+
+                log.info("backup imported and applied successfully")
+                return web.json_response({"ok": True})
+            except ValueError as ve:
+                return web.json_response({"error": str(ve)}, status=400)
+            except Exception as e:
+                log.exception("failed to import backup archive")
+                return web.json_response({"error": f"import failed: {e}"}, status=500)
 
     app.router.add_get("/health", health_handler)
     if enable_settings:

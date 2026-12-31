@@ -100,8 +100,9 @@ async def test_media_coordinator_auto_pause_and_resume(tmp_path) -> None:
     # Local player should be paused
     assert service.last_track_state["status"] == "Paused"
 
-    # Media request ends
-    await coordinator.handle_media_request_ended()
+    # Media request ends (requires matching request_id)
+    active_rid = broadcaster.last_media_request["requestId"]
+    await coordinator.handle_media_request_ended(request_id=active_rid)
     assert coordinator.current_mode == "local"
     assert coordinator._was_playing_before_request is False
     # Local player should be resumed
@@ -129,8 +130,11 @@ async def test_broadcaster_media_finished_and_skip_resumes_local() -> None:
     assert service.last_track_state["status"] == "Paused"
     assert broadcaster.last_media_request is not None
 
-    # 2. Client sends media_finished -> must clear last_media_request and resume local music
-    await broadcaster.handle_client_event({"type": "media_finished", "source": "donatex"})
+    # 2. Client sends media_finished with matching requestId -> must clear last_media_request and resume local music
+    active_rid = broadcaster.last_media_request["requestId"]
+    await broadcaster.handle_client_event(
+        {"type": "media_finished", "source": "donatex", "requestId": active_rid}
+    )
     assert broadcaster.last_media_request is None
     assert coordinator.current_mode == "local"
     assert service.last_track_state["status"] == "Playing"

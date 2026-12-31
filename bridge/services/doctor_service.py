@@ -1,10 +1,28 @@
 """System Doctor diagnostic service."""
 
+import importlib.util
+import shutil
 import sys
 from pathlib import Path
 
+from adapters.donationalerts import resolve_da_credentials
 from core.config_schema import get_with_defaults
 from services.seven_tv_service import get_cached_badges
+from services.sound_service import AUDIO_EXTENSIONS
+
+
+def _safe_int(val: object, default: int) -> int:
+    try:
+        return int(val)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return default
+
+
+def _safe_float(val: object, default: float) -> float:
+    try:
+        return float(val)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return default
 
 
 def collect_doctor_diagnostics(
@@ -25,24 +43,21 @@ def collect_doctor_diagnostics(
     dx_cfg = get_with_defaults(config, "donatex")
     tts_cfg = get_with_defaults(config, "tts")
     goal_cfg = get_with_defaults(config, "goal")
+    media_cfg = get_with_defaults(config, "media")
+    net_cfg = get_with_defaults(config, "network")
 
     cached_badges = get_cached_badges()
     token_dir = config_path.parent if config_path is not None else (project_root / "bridge")
     has_twitch_token = (token_dir / ".twitch_token.json").exists()
     has_da_token = (token_dir / ".da_token.json").exists()
 
-    da_secret = str(da_cfg.get("client_secret", "")).strip()
-    da_raw_tok = str(da_cfg.get("access_token", "")).strip()
-    da_has_oauth_pair = bool(
-        str(da_cfg.get("client_id", "")).strip()
-        and (da_secret or (len(da_raw_tok) == 40 and not da_raw_tok.startswith("eyJ")))
-    )
-    da_has_manual_token = bool(da_raw_tok and (len(da_raw_tok) != 40 or da_raw_tok.startswith("eyJ")))
+    da_cid, da_secret, da_manual_token = resolve_da_credentials(da_cfg)
+    da_has_oauth_pair = bool(da_cid and da_secret)
+    da_has_manual_token = bool(da_manual_token)
 
     sounds_dir = src_dir / "sounds"
-    audio_exts = {".wav", ".mp3", ".ogg", ".flac"}
     sounds_count = (
-        sum(1 for f in sounds_dir.iterdir() if f.is_file() and f.suffix.lower() in audio_exts)
+        sum(1 for f in sounds_dir.iterdir() if f.is_file() and f.suffix.lower() in AUDIO_EXTENSIONS)
         if sounds_dir.exists()
         else 0
     )
@@ -51,17 +66,28 @@ def collect_doctor_diagnostics(
         if adapter_mgr and hasattr(adapter_mgr, "get_adapter_statuses")
         else {}
     )
+    if sys.platform == "win32":
+        media_backend_available = importlib.util.find_spec("winrt") is not None
+    elif sys.platform == "linux":
+        media_backend_available = shutil.which("playerctl") is not None
+    else:
+        media_backend_available = False
+
+    live_goal = broadcaster.last_goal if isinstance(getattr(broadcaster, "last_goal", None), dict) else {}
+    live_np = broadcaster.last_now_playing if isinstance(getattr(broadcaster, "last_now_playing", None), dict) else {}
+    np_artist = str(live_np.get("artist", "") or "")
+    np_title = str(live_np.get("title", "") or "")
 
     return {
         "status": "ok",
         "server": {
             "host": server_cfg.get("host", "127.0.0.1"),
-            "port": int(server_cfg.get("port", 8787)),
+            "port": _safe_int(server_cfg.get("port", 8787), 8787),
         },
         "overlays": {"count": len(broadcaster.clients)},
         "twitch_chat": {
             "enabled": bool(tc_cfg.get("enabled")),
-            "channel": tc_cfg.get("channel", "").strip(),
+            "channel": str(tc_cfg.get("channel", "")).strip(),
             "connected": statuses.get("twitch_chat", {}).get("connected", False),
             "status": statuses.get("twitch_chat", {}).get("status", "off"),
             "error": statuses.get("twitch_chat", {}).get("error"),
@@ -69,7 +95,7 @@ def collect_doctor_diagnostics(
             "emotes_count": len(broadcaster.last_7tv_emotes.get("emotes", []))
             if broadcaster.last_7tv_emotes
             else 0,
-            "fade_seconds": int(tc_cfg.get("fade_seconds", 45)),
+            "fade_seconds": _safe_int(tc_cfg.get("fade_seconds", 45), 45),
         },
         "twitch": {
             "enabled": bool(tw_cfg.get("enabled")),
@@ -108,7 +134,7 @@ def collect_doctor_diagnostics(
                 "provider": tts_cfg.get("provider", "yandex"),
                 "local_engine": tts_cfg.get("local_engine", "sherpa"),
                 "voice": tts_cfg.get("voice", "shitova.us"),
-                "volume": float(tts_cfg.get("volume", 0.8)),
+                "volume": _safe_float(tts_cfg.get("volume", 0.8), 0.8),
                 "ready": True,
                 "local_installed": False,
                 "local_ready": False,
@@ -119,27 +145,24 @@ def collect_doctor_diagnostics(
         "goal": {
             "enabled": bool(goal_cfg.get("enabled")),
             "title": goal_cfg.get("title", ""),
-            "current": float(goal_cfg.get("current", 0)),
-            "target": float(goal_cfg.get("target", 10000)),
+            "current": _safe_float(live_goal.get("current", goal_cfg.get("current", 0)), 0.0),
+            "target": _safe_float(live_goal.get("target", goal_cfg.get("target", 10000)), 10000.0),
         },
         "media": {
-            "enabled": bool(config.get("media", {}).get("enabled", False)),
+            "enabled": bool(media_cfg.get("enabled", False)),
+            "backend_available": media_backend_available,
             "platform": sys.platform,
-            "player": (broadcaster.last_now_playing or {}).get("player", ""),
-            "status": (broadcaster.last_now_playing or {}).get("status", "Stopped"),
-            "track": (
-                f"{(broadcaster.last_now_playing or {}).get('artist', '')} — {(broadcaster.last_now_playing or {}).get('title', '')}"
-                if (broadcaster.last_now_playing or {}).get("artist") and (broadcaster.last_now_playing or {}).get("title")
-                else (broadcaster.last_now_playing or {}).get("title", "")
-            ),
+            "player": str(live_np.get("player", "") or ""),
+            "status": str(live_np.get("status", "Stopped") or "Stopped"),
+            "track": f"{np_artist} — {np_title}" if (np_artist and np_title) else np_title,
             "has_lyrics": bool((broadcaster.last_lyrics or {}).get("has_synced", False)),
         },
         "network": (
             network_service.get_public_status()
             if network_service is not None
             else {
-                "transport": config.get("network", {}).get("transport", "auto"),
-                "playbackMode": config.get("network", {}).get("playback_mode", "auto"),
+                "transport": net_cfg.get("transport", "auto"),
+                "playbackMode": net_cfg.get("playback_mode", "auto"),
                 "ytDlpAvailable": False,
                 "tlsSplitRunning": False,
             }

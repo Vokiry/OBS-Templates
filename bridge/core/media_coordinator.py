@@ -11,6 +11,12 @@ from typing import Any
 log = logging.getLogger("bridge.coordinator.media")
 
 
+def _norm_id(value: Any) -> str:
+    if value is None:
+        return ""
+    return str(value).strip()
+
+
 class MediaCoordinator:
     """Coordinates request identity, playback priority, and local-player restoration."""
 
@@ -30,8 +36,11 @@ class MediaCoordinator:
     @staticmethod
     def _with_identity(payload: dict) -> dict:
         request = dict(payload)
-        request_id = request.get("requestId") or request.get("donationId")
-        request["requestId"] = str(request_id or uuid.uuid4())
+        raw_did = _norm_id(request.get("donationId"))
+        raw_rid = _norm_id(request.get("requestId"))
+        if raw_did:
+            request["donationId"] = raw_did
+        request["requestId"] = raw_rid or raw_did or str(uuid.uuid4())
         return request
 
     async def _broadcast_request_locked(self) -> None:
@@ -81,12 +90,12 @@ class MediaCoordinator:
         """Add or enrich a uniquely identified request without duplicating the FIFO."""
         request = self._with_identity(payload)
         is_enrichment = bool(request.pop("isEnrichment", False))
+        req_did = _norm_id(request.get("donationId"))
         async with self._lock:
             for index, existing in enumerate(self._request_queue):
-                same_id = existing["requestId"] == request["requestId"]
-                same_donation = bool(
-                    request.get("donationId") and existing.get("donationId") == request.get("donationId")
-                )
+                existing_did = _norm_id(existing.get("donationId"))
+                same_id = _norm_id(existing["requestId"]) == _norm_id(request["requestId"])
+                same_donation = bool(req_did and existing_did == req_did)
                 same_yt_enrichment = is_enrichment and bool(
                     request.get("youtubeId") and existing.get("youtubeId") == request.get("youtubeId")
                 )
@@ -95,14 +104,23 @@ class MediaCoordinator:
                     for key, value in request.items():
                         if value in (None, ""):
                             continue
-                        if key == "user" and self._is_placeholder_user(value) and not self._is_placeholder_user(existing.get("user")):
+                        if (
+                            key == "user"
+                            and self._is_placeholder_user(value)
+                            and not self._is_placeholder_user(existing.get("user"))
+                        ):
                             continue
-                        if key == "title" and value == "YouTube Track" and existing.get("title") and existing.get("title") != "YouTube Track":
+                        if (
+                            key == "title"
+                            and value == "YouTube Track"
+                            and existing.get("title")
+                            and existing.get("title") != "YouTube Track"
+                        ):
                             continue
                         merged[key] = value
                     merged["requestId"] = existing["requestId"]
-                    if existing.get("donationId"):
-                        merged["donationId"] = existing["donationId"]
+                    if existing_did:
+                        merged["donationId"] = existing_did
                     self._request_queue[index] = merged
                     await self._broadcast_request_locked()
                     return
@@ -124,16 +142,24 @@ class MediaCoordinator:
     async def handle_media_request_ended(
         self, request_id: str | None = None, donation_id: str | None = None
     ) -> bool:
-        """Finish the active request only when its identity matches; stale events are ignored."""
+        """Finish the active request only when its identity matches; stale or wildcard events are ignored."""
+        req_id = _norm_id(request_id)
+        don_id = _norm_id(donation_id)
+        if not req_id and not don_id:
+            log.debug("media_coordinator: ignoring completion without requestId/donationId")
+            return False
+
         async with self._lock:
             if not self._request_queue:
                 return False
             active = self._request_queue[0]
-            if request_id and active["requestId"] != str(request_id):
-                log.info("media_coordinator: ignored stale completion for %s", request_id)
+            active_rid = _norm_id(active.get("requestId"))
+            active_did = _norm_id(active.get("donationId"))
+            if req_id and active_rid != req_id:
+                log.info("media_coordinator: ignored stale completion for %s", req_id)
                 return False
-            if donation_id and active.get("donationId") and active["donationId"] != donation_id:
-                log.info("media_coordinator: ignored completion for stale donation %s", donation_id)
+            if don_id and active_did and active_did != don_id:
+                log.info("media_coordinator: ignored completion for stale donation %s", don_id)
                 return False
 
             self._request_queue.popleft()
@@ -154,24 +180,34 @@ class MediaCoordinator:
             await self._finish_local_locked()
 
     async def skip_current(self) -> dict[str, bool | str]:
-        """Serialize skip with completions and return separate local/DonateX outcomes."""
+        """Serialize skip with completions and advance the FIFO atomically under _lock."""
         async with self._lock:
             if self.current_mode == "request" and self._request_queue:
                 active = self._request_queue[0]
-                donation_id = active.get("donationId")
+                active_rid = _norm_id(active.get("requestId"))
+                donation_id = _norm_id(active.get("donationId"))
                 if self.adapter_mgr is not None:
-                    donatex_skipped = await self.adapter_mgr.skip_media_track(donation_id=donation_id)
+                    donatex_skipped = await self.adapter_mgr.skip_media_track(donation_id=donation_id or None)
                 else:
                     from adapters import donatex
 
-                    donatex_skipped = await donatex.skip_track(donation_id=donation_id)
+                    donatex_skipped = await donatex.skip_track(donation_id=donation_id or None)
+
+                # Pop active track atomically under lock so a concurrent natural finish cannot pop Track 2
+                self._request_queue.popleft()
+                self.request_queue_len = len(self._request_queue)
                 await self.broadcaster.broadcast({
                     "type": "media_control",
                     "action": "skip",
-                    "requestId": active["requestId"],
-                    "donationId": donation_id or "",
-                    "donatex_skipped": donatex_skipped,
+                    "requestId": active_rid,
+                    "donationId": donation_id,
+                    "donatex_skipped": bool(donatex_skipped),
+                    "_from_coordinator": True,
                 })
+                if self._request_queue:
+                    await self._broadcast_request_locked()
+                else:
+                    await self._finish_local_locked()
                 return {"ok": True, "donatex_skipped": bool(donatex_skipped), "scope": "request"}
             if self.media_service and getattr(self.media_service, "enabled", False):
                 success = await self.media_service.next_track()

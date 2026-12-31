@@ -205,8 +205,13 @@ def test_persist_goal_current_scoped_to_goal_section(tmp_path):
 
 
 def test_sound_catalog_sanitizes_path_traversal(tmp_path):
-    data = save_sounds_catalog(tmp_path, {"donate": "../../etc/passwd", "sub": "sub.wav"}, 0.5)
-    assert data["sounds"]["donate"]["file"] == "../sounds/passwd"
+    data = save_sounds_catalog(
+        tmp_path,
+        {"donate": "../../etc/passwd", "raid": "../../etc/raid.wav", "sub": "sub.wav"},
+        0.5,
+    )
+    assert "donate" not in data["sounds"]
+    assert data["sounds"]["raid"]["file"] == "../sounds/raid.wav"
     assert data["sounds"]["sub"]["file"] == "../sounds/sub.wav"
 
 

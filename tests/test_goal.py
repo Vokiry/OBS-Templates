@@ -62,9 +62,9 @@ currency = "RUB"
     client = await aiohttp_client(app)
 
     async with client.ws_connect("/events") as ws:
-        # Initial connect receives cached goal
+        # Initial connect receives cached goal (among theme/ending/dnd/sounds snapshots)
         received_goal = False
-        for _ in range(4):
+        for _ in range(8):
             raw = await ws.receive_str()
             data = json.loads(raw)
             if data.get("type") == "goal_update":

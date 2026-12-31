@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
 import copy
-import json
 from pathlib import Path
 from typing import Any
 
 from core.config_schema import get_with_defaults
-from services.sound_service import get_sounds_catalog, save_sounds_catalog
+from services.sound_service import load_sounds_broadcast_payload, save_sounds_catalog
 
 
 async def apply_runtime_config(
@@ -26,8 +26,61 @@ async def apply_runtime_config(
     changed_sections: set[str] | None = None,
     sounds_payload: dict | None = None,
     reload_sounds_from_disk: bool = False,
+    config_lock: asyncio.Lock | None = None,
 ) -> None:
     """Commit validated configuration to live runtime services and broadcast overlay updates."""
+    lock_to_use = config_lock if config_lock is not None and not config_lock.locked() else None
+    if lock_to_use is not None:
+        async with lock_to_use:
+            await _apply_runtime_config_locked(
+                config=config,
+                new_config=new_config,
+                broadcaster=broadcaster,
+                src_dir=src_dir,
+                target_config_path=target_config_path,
+                adapter_mgr=adapter_mgr,
+                adapter_states=adapter_states,
+                media_service=media_service,
+                media_coordinator=media_coordinator,
+                network_service=network_service,
+                changed_sections=changed_sections,
+                sounds_payload=sounds_payload,
+                reload_sounds_from_disk=reload_sounds_from_disk,
+            )
+        return
+    await _apply_runtime_config_locked(
+        config=config,
+        new_config=new_config,
+        broadcaster=broadcaster,
+        src_dir=src_dir,
+        target_config_path=target_config_path,
+        adapter_mgr=adapter_mgr,
+        adapter_states=adapter_states,
+        media_service=media_service,
+        media_coordinator=media_coordinator,
+        network_service=network_service,
+        changed_sections=changed_sections,
+        sounds_payload=sounds_payload,
+        reload_sounds_from_disk=reload_sounds_from_disk,
+    )
+
+
+async def _apply_runtime_config_locked(
+    *,
+    config: dict,
+    new_config: dict,
+    broadcaster: Any,
+    src_dir: Path,
+    target_config_path: Path,
+    adapter_mgr: Any = None,
+    adapter_states: dict[str, bool] | None = None,
+    media_service: Any = None,
+    media_coordinator: Any = None,
+    network_service: Any = None,
+    changed_sections: set[str] | None = None,
+    sounds_payload: dict | None = None,
+    reload_sounds_from_disk: bool = False,
+) -> None:
     config.clear()
     config.update(copy.deepcopy(new_config))
 
@@ -54,7 +107,10 @@ async def apply_runtime_config(
             await broadcaster.broadcast(broadcaster.last_goal)
 
     if _changed("tts"):
-        broadcaster.init_tts(get_with_defaults(config, "tts"))
+        tts_cfg = get_with_defaults(config, "tts")
+        broadcaster.init_tts(tts_cfg)
+        if str(tts_cfg.get("mode", "off")).lower() == "off" and hasattr(broadcaster, "stop_tts"):
+            await broadcaster.stop_tts()
 
     if _changed("appearance"):
         broadcaster.init_appearance(get_with_defaults(config, "appearance"))
@@ -63,16 +119,18 @@ async def apply_runtime_config(
 
     if _changed("ending", "twitch_chat"):
         broadcaster.init_ending(
-            config.get("ending"),
+            get_with_defaults(config, "ending"),
             config.get("twitch_chat", {}).get("channel", ""),
         )
         if broadcaster.last_ending_config:
             await broadcaster.broadcast(broadcaster.last_ending_config)
 
     # Sounds update (from POST /api/config or backup restore)
-    if sounds_payload is not None and "mapping" in sounds_payload:
+    if sounds_payload is not None and isinstance(sounds_payload.get("mapping"), dict):
         master_vol = sounds_payload.get("masterVolume", 0.7)
-        sound_data = save_sounds_catalog(src_dir, sounds_payload["mapping"], master_volume=master_vol)
+        sound_data = await asyncio.to_thread(
+            save_sounds_catalog, src_dir, sounds_payload["mapping"], master_vol
+        )
         await broadcaster.broadcast(
             {
                 "type": "sounds_update",
@@ -81,29 +139,7 @@ async def apply_runtime_config(
             }
         )
     elif reload_sounds_from_disk:
-        sounds_json_path = src_dir / "sounds" / "sounds.json"
-        broadcast_sounds = None
-        if sounds_json_path.exists():
-            try:
-                raw_sounds = json.loads(sounds_json_path.read_text(encoding="utf-8"))
-                if isinstance(raw_sounds, dict) and isinstance(raw_sounds.get("sounds"), dict):
-                    broadcast_sounds = {
-                        "type": "sounds_update",
-                        "sounds": raw_sounds.get("sounds", {}),
-                        "masterVolume": float(raw_sounds.get("masterVolume", 0.7)),
-                    }
-            except Exception:
-                pass
-        if broadcast_sounds is None:
-            sounds_data = get_sounds_catalog(src_dir)
-            broadcast_sounds = {
-                "type": "sounds_update",
-                "sounds": {
-                    k: {"file": f"../sounds/{v}", "volume": 0.8}
-                    for k, v in sounds_data.get("mapping", {}).items()
-                },
-                "masterVolume": sounds_data.get("masterVolume", 0.7),
-            }
+        broadcast_sounds = await asyncio.to_thread(load_sounds_broadcast_payload, src_dir)
         await broadcaster.broadcast(broadcast_sounds)
 
     # Reconfigure network first so reloaded adapters (e.g. twitch_chat 7TV) use updated transport

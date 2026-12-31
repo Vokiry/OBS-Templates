@@ -89,11 +89,23 @@
       const showCover = params.get('cover') !== '0';
       if (!showCover) card.classList.add('np--no-cover');
 
-      const BAR_WIDTH = parseInt(params.get('bar'), 10) || (variant === 'compact' ? 14 : 24);
+      const rawBarWidth = parseInt(params.get('bar'), 10);
+      const BAR_WIDTH = Number.isFinite(rawBarWidth)
+        ? Math.max(4, Math.min(60, rawBarWidth))
+        : (variant === 'compact' ? 14 : 24);
       const lyricsMode = params.get('lyrics') || (variant === 'starting-soon' ? 'always' : 'auto'); // 'always' | 'auto' | 'starting' | 'off'
-      const autohideSec = params.has('autohide') ? parseFloat(params.get('autohide')) : 8;
+      const rawAutohide = params.has('autohide') ? parseFloat(params.get('autohide')) : NaN;
+      const autohideSec = Number.isFinite(rawAutohide) ? Math.max(0, rawAutohide) : 8;
 
       const LINE_HEIGHT = variant === 'starting-soon' ? 34 : 28; // px per line
+
+      let activeMediaMode = 'local';
+      let lastLocalTrack = null;
+
+      coverEl.addEventListener('error', () => {
+        coverEl.style.display = 'none';
+        fallbackEl.style.display = 'block';
+      });
 
       let state = {
         available: false,
@@ -163,8 +175,12 @@
             }
           }
         } else {
-          // Track stopped, unavailable, or empty -> hide after 2s debounce
-          if (!hideTimeout && !card.classList.contains('is-hidden')) {
+          // Track stopped, unavailable, or empty -> cancel any longer Paused timer and hide after 2s
+          if (hideTimeout) {
+            clearTimeout(hideTimeout);
+            hideTimeout = null;
+          }
+          if (!card.classList.contains('is-hidden')) {
             hideTimeout = setTimeout(() => {
               card.classList.add('is-hidden');
               hideTimeout = null;
@@ -173,12 +189,20 @@
         }
       }
 
+      function isSafeCoverUrl(url) {
+        if (!url || typeof url !== 'string') return false;
+        const trimmed = url.trim();
+        if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return true;
+        return /^https?:\/\//i.test(trimmed);
+      }
+
       function updateCover(coverUrl, hasCover) {
-        if (hasCover && coverUrl) {
+        if (hasCover && isSafeCoverUrl(coverUrl)) {
           coverEl.src = coverUrl;
           coverEl.style.display = 'block';
           fallbackEl.style.display = 'none';
         } else {
+          coverEl.removeAttribute('src');
           coverEl.style.display = 'none';
           fallbackEl.style.display = 'block';
         }
@@ -285,7 +309,12 @@
         if (!state.available || state.status === 'Stopped') return;
         const now = performance.now();
         const elapsed = (state.status === 'Playing') ? (now - lastPacketTime) : 0;
-        const currentPosMs = Math.max(0, state.position_ms + elapsed);
+        let currentPosMs = Math.max(0, state.position_ms + elapsed);
+        const hasDur = Boolean(state.duration_ms && state.duration_ms > 0);
+        if (hasDur && currentPosMs >= state.duration_ms) {
+          currentPosMs = state.duration_ms;
+          stopTicker();
+        }
 
         if (progressFillEl) {
           const pctVal = (state.duration_ms && state.duration_ms > 0)
@@ -411,13 +440,19 @@
         topics: ['theme_update', 'now_playing', 'lyrics_update', 'status', 'media_mode'],
         onMessage: (data) => {
           if (data.type === 'now_playing') {
+            lastLocalTrack = { ...data };
+            // Ignore local MPRIS auto-pause/stopped updates while a DonateX ORDERED track is active
+            if (activeMediaMode === 'request') return;
             applyNowPlaying(data);
           } else if (data.type === 'lyrics_update') {
+            if (activeMediaMode === 'request') return;
             applyLyrics(data);
           } else if (data.type === 'status') {
             systemBroadcastState = data.state || 'live';
+            renderPlaybackFrame();
           } else if (data.type === 'media_mode') {
             if (data.mode === 'request' && data.request) {
+              activeMediaMode = 'request';
               applyLyrics({ instrumental: false, has_synced: false, lines: [] });
               applyNowPlaying({
                 available: true,
@@ -433,8 +468,10 @@
                 source: 'donatex'
               });
             } else if (data.mode === 'local') {
-              if (data.track) {
-                applyNowPlaying(data.track);
+              activeMediaMode = 'local';
+              const nextTrack = data.track || lastLocalTrack;
+              if (nextTrack) {
+                applyNowPlaying(nextTrack);
               } else {
                 state.available = false;
                 state.status = 'Stopped';

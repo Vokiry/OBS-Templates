@@ -114,6 +114,9 @@ async def test_websocket_requires_authorization_for_control(aiohttp_client):
 
     origin = str(client.make_url("/")).rstrip("/")
     async with client.ws_connect("/events", headers={"Origin": origin}) as socket:
+        # Drain initial dnd_status snapshot sent on attach
+        initial = json.loads(await socket.receive_str())
+        assert initial == {"type": "dnd_status", "active": False}
         await socket.send_str(json.dumps({"type": "dnd_control", "active": True}))
         message = json.loads(await socket.receive_str())
         assert message == {"type": "dnd_status", "active": True}
@@ -366,18 +369,21 @@ async def test_media_queue_and_previous_pause_state():
     await coordinator.handle_media_request_started({"youtubeId": "first", "user": "one"})
     await coordinator.handle_media_request_started({"youtubeId": "second", "user": "two"})
     assert service.last_track_state["status"] == "Paused"
-    await coordinator.handle_media_request_ended()
+    first_rid = broadcaster.last_media_request["requestId"]
+    await coordinator.handle_media_request_ended(request_id=first_rid)
     assert coordinator.current_mode == "request"
     assert coordinator.request_queue_len == 1
     assert broadcaster.last_media_request["youtubeId"] == "second"
     assert service.last_track_state["status"] == "Paused"
-    await coordinator.handle_media_request_ended()
+    second_rid = broadcaster.last_media_request["requestId"]
+    await coordinator.handle_media_request_ended(request_id=second_rid)
     assert coordinator.current_mode == "local"
     assert service.last_track_state["status"] == "Playing"
 
     await service.pause()
     await coordinator.handle_media_request_started({"youtubeId": "third"})
-    await coordinator.handle_media_request_ended()
+    third_rid = broadcaster.last_media_request["requestId"]
+    await coordinator.handle_media_request_ended(request_id=third_rid)
     assert service.last_track_state["status"] == "Paused"
     await service.stop()
 

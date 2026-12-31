@@ -127,10 +127,6 @@ def register_media_routes(
         await broadcaster.broadcast({"type": "alert_skip"})
         return web.json_response({"ok": True})
 
-    async def tts_stop_handler(request: web.Request) -> web.Response:
-        await broadcaster.stop_tts()
-        return web.json_response({"ok": True})
-
     async def media_cover_handler(request: web.Request) -> web.Response:
         if not media_service:
             return web.Response(status=404, text="Media service not active")
@@ -344,7 +340,6 @@ def register_media_routes(
     app.router.add_post("/api/media/control", media_control_handler)
     app.router.add_post("/api/media/skip", media_skip_handler)
     app.router.add_post("/api/donations/skip", donation_skip_handler)
-    app.router.add_post("/api/tts/stop", tts_stop_handler)
 
     if enable_settings:
         app.router.add_get("/api/network/proxies", network_proxies_handler)

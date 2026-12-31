@@ -2,20 +2,25 @@
 
 import io
 import json
+import logging
 import re
+import stat
 import zipfile
 from datetime import datetime
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from tomllib import loads as toml_loads
 
 from services.file_service import atomic_write_bytes
+from services.sound_service import AUDIO_EXTENSIONS
 from services.toml_service import serialize_toml
+
+log = logging.getLogger("bridge.services.backup")
 
 MAX_BACKUP_BYTES = 60 * 1024 * 1024
 MAX_MEMBER_BYTES = 60 * 1024 * 1024
 MAX_TOTAL_UNCOMPRESSED_BYTES = 120 * 1024 * 1024
-AUDIO_EXTENSIONS = {".wav", ".mp3", ".ogg", ".flac"}
+MAX_BACKUP_ENTRIES = 256
 
 
 def create_backup_zip(project_root: Path, config_path: Path, src_dir: Path) -> tuple[bytes, str]:
@@ -68,6 +73,8 @@ def prepare_backup_restore(data: bytes, project_root: Path, config_path: Path, s
     names_to_data: dict[str, bytes] = {}
     with archive_context as archive:
         infos = archive.infolist()
+        if len(infos) > MAX_BACKUP_ENTRIES:
+            raise ValueError(f"backup archive contains too many entries (max {MAX_BACKUP_ENTRIES})")
         total_size = sum(info.file_size for info in infos if not info.is_dir())
         if total_size > MAX_TOTAL_UNCOMPRESSED_BYTES:
             raise ValueError("backup uncompressed contents are too large")
@@ -75,15 +82,28 @@ def prepare_backup_restore(data: bytes, project_root: Path, config_path: Path, s
         actual_total_read = 0
         for info in infos:
             name = info.filename
-            if ".." in name or name.startswith(("/", "\\")):
+            mode = (info.external_attr >> 16) & 0o170000
+            if stat.S_ISLNK(mode):
+                raise ValueError("malicious zip archive (symlink entry rejected)")
+            if "\\" in name or ":" in name or name.startswith("/"):
+                raise ValueError("malicious zip archive (path traversal)")
+            posix_path = PurePosixPath(name)
+            if any(part == ".." for part in posix_path.parts):
                 raise ValueError("malicious zip archive (path traversal)")
             if info.is_dir():
                 continue
+            normalized = posix_path.as_posix()
             is_supported = (
-                name in ("config.toml", "sounds/sounds.json", "obs/SYSTEM_Scene_Collection.json")
-                or (name.startswith("sounds/") and Path(name).suffix.lower() in AUDIO_EXTENSIONS)
+                normalized in ("config.toml", "sounds/sounds.json", "obs/SYSTEM_Scene_Collection.json")
+                or (
+                    len(posix_path.parts) == 2
+                    and posix_path.parts[0] == "sounds"
+                    and posix_path.suffix.lower() in AUDIO_EXTENSIONS
+                )
             )
             if is_supported:
+                if normalized in names_to_data:
+                    raise ValueError(f"duplicate backup entry: {normalized}")
                 remaining = MAX_TOTAL_UNCOMPRESSED_BYTES - actual_total_read
                 if remaining <= 0:
                     raise ValueError("backup uncompressed contents are too large")
@@ -91,7 +111,7 @@ def prepare_backup_restore(data: bytes, project_root: Path, config_path: Path, s
                 actual_total_read += len(member_data)
                 if actual_total_read > MAX_TOTAL_UNCOMPRESSED_BYTES:
                     raise ValueError("backup uncompressed contents are too large")
-                names_to_data[name] = member_data
+                names_to_data[normalized] = member_data
 
     config_data = names_to_data.get("config.toml")
     if config_data is None:
@@ -103,7 +123,7 @@ def prepare_backup_restore(data: bytes, project_root: Path, config_path: Path, s
     if not isinstance(new_cfg, dict):
         raise ValueError("invalid config.toml in backup")
     try:
-        serialize_toml(new_cfg)
+        normalized_toml = serialize_toml(new_cfg).encode("utf-8")
     except (TypeError, ValueError) as exc:
         raise ValueError(f"invalid configuration values: {exc}") from exc
 
@@ -115,35 +135,49 @@ def prepare_backup_restore(data: bytes, project_root: Path, config_path: Path, s
                 raise ValueError(f"invalid JSON in {json_name}") from exc
             if not isinstance(parsed, dict):
                 raise ValueError(f"invalid JSON in {json_name}")
+            if json_name == "sounds/sounds.json" and "sounds" in parsed and not isinstance(parsed["sounds"], dict):
+                raise ValueError("invalid sounds.json structure in backup")
+            if json_name == "obs/SYSTEM_Scene_Collection.json" and not isinstance(parsed.get("sources"), list):
+                raise ValueError("invalid SYSTEM_Scene_Collection.json structure in backup")
 
-    staged[config_path] = config_data
+    staged[config_path] = normalized_toml
     if "sounds/sounds.json" in names_to_data:
         staged[src_dir / "sounds" / "sounds.json"] = names_to_data["sounds/sounds.json"]
     if "obs/SYSTEM_Scene_Collection.json" in names_to_data:
         staged[project_root / "obs" / "SYSTEM_Scene_Collection.json"] = names_to_data["obs/SYSTEM_Scene_Collection.json"]
+    seen_sound_dests: set[Path] = set()
     for name, content in names_to_data.items():
         if name.startswith("sounds/") and name != "sounds/sounds.json":
-            filename = Path(name).name
+            filename = PurePosixPath(name).name
             safe_name = re.sub(r"[^a-zA-Z0-9_.-]", "_", filename)
             if safe_name.strip("._"):
-                staged[src_dir / "sounds" / safe_name] = content
+                dest = src_dir / "sounds" / safe_name
+                if dest in seen_sound_dests:
+                    raise ValueError(f"sound filename collision in backup: {safe_name}")
+                seen_sound_dests.add(dest)
+                staged[dest] = content
     return new_cfg, staged
 
 
 def rollback_staged_restore(staged: dict[Path, bytes], previous: dict, previous_modes: dict) -> None:
-    """Restore previous bytes and modes after any failed apply step."""
+    """Restore previous bytes and modes after any failed apply step (best-effort across all files)."""
     for path in staged:
-        content = previous[path]
-        if content is None:
-            path.unlink(missing_ok=True)
-        else:
-            atomic_write_bytes(path, content, mode=previous_modes[path] or 0o600)
+        try:
+            content = previous[path]
+            if content is None:
+                path.unlink(missing_ok=True)
+            else:
+                atomic_write_bytes(path, content, mode=previous_modes[path] or 0o600)
+        except Exception:
+            log.exception("failed to rollback staged backup path: %s", path)
 
 
 def commit_staged_restore(staged: dict[Path, bytes], config_path: Path, backup_path: Path) -> tuple[dict, dict]:
     """Commit prepared files and return the state needed for a later rollback."""
     previous = {path: path.read_bytes() if path.exists() else None for path in staged}
     previous_modes = {path: path.stat().st_mode & 0o777 if path.exists() else None for path in staged}
+    prev_bak = backup_path.read_bytes() if backup_path.exists() else None
+    prev_bak_mode = (backup_path.stat().st_mode & 0o777) if backup_path.exists() else None
     try:
         if config_path.exists():
             atomic_write_bytes(backup_path, config_path.read_bytes())
@@ -152,6 +186,13 @@ def commit_staged_restore(staged: dict[Path, bytes], config_path: Path, backup_p
             atomic_write_bytes(path, content, mode=mode)
     except Exception:
         rollback_staged_restore(staged, previous, previous_modes)
+        try:
+            if prev_bak is None:
+                backup_path.unlink(missing_ok=True)
+            else:
+                atomic_write_bytes(backup_path, prev_bak, mode=prev_bak_mode or 0o600)
+        except Exception:
+            log.exception("failed to rollback backup file: %s", backup_path)
         raise
     return previous, previous_modes
 

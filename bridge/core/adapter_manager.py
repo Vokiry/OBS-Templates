@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 log = logging.getLogger("bridge.adapter_manager")
@@ -17,16 +18,20 @@ class AdapterRuntimeState:
     connected: bool = False
     error: str | None = None
     instance: Any = None
+    capabilities: set[str] = field(default_factory=set)
 
 
-async def watch(name: str, coro) -> None:
-    """Supervise an adapter coroutine, catching errors and preventing crashes."""
+async def watch(name: str, coro, runtime_state: AdapterRuntimeState | None = None) -> None:
+    """Supervise an adapter coroutine, capturing fatal errors into runtime_state."""
     try:
         await coro
     except asyncio.CancelledError:
         pass
-    except Exception:
+    except Exception as exc:
         log.exception("adapter %r failed", name)
+        if runtime_state is not None:
+            runtime_state.connected = False
+            runtime_state.error = str(exc) or exc.__class__.__name__
 
 
 class AdapterManager:
@@ -34,13 +39,15 @@ class AdapterManager:
 
     ADAPTER_NAMES: tuple[str, ...] = ("twitch", "twitch_chat", "donationalerts", "donatex")
 
-    def __init__(self, broadcast, network_service: Any = None):
+    def __init__(self, broadcast, network_service: Any = None, data_dir: Path | None = None):
         self.broadcast = broadcast
         self.network_service = network_service
+        self.data_dir = data_dir
         self.tasks: dict[str, asyncio.Task] = {}
         self.configs: dict[str, dict] = {}
         self.states: dict[str, bool] = {name: False for name in self.ADAPTER_NAMES}
         self._runtime: dict[str, AdapterRuntimeState] = {}
+        self._lock = asyncio.Lock()
 
     def _prepare_sections(self, full_config: dict) -> dict[str, tuple[str, dict]]:
         tc_cfg = dict(full_config.get("twitch_chat", {}))
@@ -66,32 +73,50 @@ class AdapterManager:
         self._runtime[name] = runtime_state
         run_cfg = dict(section)
         run_cfg["_runtime_state"] = runtime_state
+        run_cfg["_is_adapter_connected"] = self.is_adapter_connected
+        run_cfg["_has_capability"] = self.has_adapter_capability
         if self.network_service is not None:
             run_cfg["_network_service"] = self.network_service
+        if self.data_dir is not None:
+            run_cfg["_data_dir"] = self.data_dir
         module = __import__(module_path, fromlist=["run"])
-        self.tasks[name] = asyncio.create_task(watch(name, module.run(run_cfg, self.broadcast)))
+        self.tasks[name] = asyncio.create_task(
+            watch(name, module.run(run_cfg, self.broadcast), runtime_state)
+        )
 
     async def start_all(self, full_config: dict) -> None:
         """Start all enabled adapters as supervised background tasks."""
-        sections = self._prepare_sections(full_config)
-        for name, (module_path, section) in sections.items():
-            self.configs[name] = dict(section)
-            enabled = bool(section.get("enabled"))
-            self.states[name] = enabled
-            if not enabled:
-                self._runtime.pop(name, None)
-                continue
-            log.info("starting adapter: %s", name)
-            self._launch_adapter(name, module_path, section)
+        async with self._lock:
+            sections = self._prepare_sections(full_config)
+            for name, (module_path, section) in sections.items():
+                self.configs[name] = dict(section)
+                enabled = bool(section.get("enabled"))
+                self.states[name] = enabled
+                if not enabled:
+                    self._runtime.pop(name, None)
+                    continue
+                log.info("starting adapter: %s", name)
+                self._launch_adapter(name, module_path, section)
 
     async def restart_adapter(self, name: str, module_path: str, section: dict) -> None:
         """Cancel an existing adapter task and start a fresh instance with isolated state."""
-        if name in self.tasks:
-            t = self.tasks.pop(name)
-            t.cancel()
+        async with self._lock:
+            await self._restart_adapter_locked(name, module_path, section)
+
+    async def _restart_adapter_locked(self, name: str, module_path: str, section: dict) -> None:
+        old_task = self.tasks.pop(name, None)
+        if old_task is not None:
+            old_task.cancel()
             try:
-                await asyncio.wait_for(t, timeout=2.0)
-            except (asyncio.CancelledError, asyncio.TimeoutError, Exception):
+                await asyncio.wait_for(asyncio.shield(old_task), timeout=4.0)
+            except asyncio.CancelledError:
+                if not old_task.done():
+                    raise
+            except asyncio.TimeoutError:
+                log.warning("adapter %r did not stop within 4s; refusing duplicate launch", name)
+                self.tasks[name] = old_task
+                return
+            except Exception:
                 pass
 
         self.configs[name] = dict(section)
@@ -106,30 +131,38 @@ class AdapterManager:
 
     async def reload_if_changed(self, full_config: dict) -> None:
         """Compare config with active adapters and hot-reload any sections that changed."""
-        sections = self._prepare_sections(full_config)
-        for name, (module_path, section) in sections.items():
-            if section != self.configs.get(name):
-                await self.restart_adapter(name, module_path, section)
+        async with self._lock:
+            sections = self._prepare_sections(full_config)
+            for name, (module_path, section) in sections.items():
+                if section != self.configs.get(name):
+                    await self._restart_adapter_locked(name, module_path, section)
 
     async def stop_all(self) -> None:
         """Gracefully cancel and stop all running adapter tasks."""
-        for t in self.tasks.values():
-            t.cancel()
-        if self.tasks:
-            try:
-                await asyncio.wait_for(
-                    asyncio.gather(*self.tasks.values(), return_exceptions=True),
-                    timeout=2.0,
-                )
-            except (asyncio.TimeoutError, Exception):
-                pass
-        self.tasks.clear()
-        self._runtime.clear()
+        async with self._lock:
+            tasks = list(self.tasks.values())
+            for t in tasks:
+                t.cancel()
+            if tasks:
+                try:
+                    await asyncio.wait_for(
+                        asyncio.gather(*tasks, return_exceptions=True),
+                        timeout=4.0,
+                    )
+                except (asyncio.TimeoutError, Exception):
+                    pass
+            self.tasks.clear()
+            self._runtime.clear()
 
     def is_adapter_connected(self, name: str) -> bool:
         """Return whether the active runtime generation of *name* is connected."""
         rt = self._runtime.get(name)
         return bool(rt and rt.connected)
+
+    def has_adapter_capability(self, name: str, capability: str) -> bool:
+        """Return whether the active connected adapter generation registered *capability*."""
+        rt = self._runtime.get(name)
+        return bool(rt and rt.connected and capability in rt.capabilities)
 
     async def skip_media_track(self, donation_id: str | None = None) -> bool:
         """Skip currently playing DonateX track if DonateX adapter is actively running."""
@@ -162,10 +195,19 @@ class AdapterManager:
                 continue
 
             rt = self._runtime.get(name)
+            task = self.tasks.get(name)
             if rt is not None:
                 connected = bool(rt.connected)
                 err = rt.error
-                status = "connected" if connected else ("error" if err else "connecting")
+                if connected:
+                    status = "connected"
+                elif err:
+                    status = "error"
+                elif task is not None and task.done():
+                    status = "error"
+                    err = err or "adapter stopped unexpectedly"
+                else:
+                    status = "connecting"
                 res[name] = {"enabled": True, "connected": connected, "status": status, "error": err}
             else:
                 res[name] = {"enabled": True, "connected": False, "status": "connecting", "error": None}

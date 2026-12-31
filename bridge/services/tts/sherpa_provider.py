@@ -10,16 +10,20 @@ from __future__ import annotations
 
 import array
 import asyncio
+import gc
 import importlib.metadata
 import importlib.util
 import io
 import json
 import logging
+import math
 import os
 import re
 import shutil
+import sys
 import tarfile
 import tempfile
+import threading
 import wave
 from collections import OrderedDict
 from pathlib import Path
@@ -70,7 +74,10 @@ SHERPA_CATALOG: dict[str, dict[str, Any]] = {
 
 DEFAULT_SHERPA_VOICE = "ru_dmitri"
 _SAFE_VOICE_ID_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$")
-_MAX_ARCHIVE_BYTES = 512 * 1024 * 1024  # 512 MB hard ceiling for downloaded models
+_MAX_ARCHIVE_BYTES = 512 * 1024 * 1024  # 512 MB hard ceiling for downloaded archives
+_MAX_TAR_MEMBERS = 4096
+_MAX_TAR_FILE_BYTES = 512 * 1024 * 1024
+_MAX_TAR_TOTAL_BYTES = 1024 * 1024 * 1024  # 1 GB decompressed ceiling
 
 
 def has_sherpa_onnx() -> bool:
@@ -99,15 +106,19 @@ def is_safe_voice_id(voice_id: str) -> bool:
 
 
 def pcm_float_to_wav(samples: Any, sample_rate: int) -> bytes:
-    """Convert iterable of float32 samples [-1.0, 1.0] to 16-bit mono WAV bytes using stdlib."""
+    """Convert iterable of float32 samples [-1.0, 1.0] to 16-bit little-endian mono WAV bytes."""
     pcm = array.array("h")
     for s in samples:
         val = float(s)
-        if val > 1.0:
+        if not math.isfinite(val):
+            val = 0.0
+        elif val > 1.0:
             val = 1.0
         elif val < -1.0:
             val = -1.0
         pcm.append(int(round(val * 32767.0)))
+    if sys.byteorder == "big":
+        pcm.byteswap()
     buf = io.BytesIO()
     with wave.open(buf, "wb") as wf:
         wf.setnchannels(1)
@@ -118,11 +129,7 @@ def pcm_float_to_wav(samples: Any, sample_rate: int) -> bytes:
 
 
 def safe_extract_tar(archive_path: Path, dest_dir: Path) -> None:
-    """Safely extract a tar/tar.bz2/tar.gz archive into *dest_dir*, guarding against TarSlip.
-
-    If all archive members live under a single top-level directory (typical for
-    sherpa-onnx release tarballs), strips that single wrapper directory cleanly.
-    """
+    """Safely extract a tar/tar.bz2/tar.gz archive into *dest_dir*, guarding against TarSlip & bombs."""
     dest_dir.mkdir(parents=True, exist_ok=True)
     dest_resolved = dest_dir.resolve()
 
@@ -130,13 +137,18 @@ def safe_extract_tar(archive_path: Path, dest_dir: Path) -> None:
         members = tf.getmembers()
         if not members:
             raise ValueError("archive is empty")
+        if len(members) > _MAX_TAR_MEMBERS:
+            raise ValueError(f"archive has too many members ({len(members)} > {_MAX_TAR_MEMBERS})")
 
-        # Validate every member before extracting anything
         top_levels: set[str] = set()
         validated: list[tuple[tarfile.TarInfo, tuple[str, ...]]] = []
         for m in members:
-            if m.issym() or m.islnk() or m.isdev() or m.isfifo():
+            if not (m.isfile() or m.isdir()):
                 raise ValueError(f"unsupported archive member type: {m.name}")
+            if any(ord(ch) < 0x20 or ch == "\\" for ch in m.name):
+                raise ValueError(f"unsafe path in archive: {m.name}")
+            if m.isfile() and m.size > _MAX_TAR_FILE_BYTES:
+                raise ValueError(f"archive member too large: {m.name}")
             raw_parts = Path(m.name).parts
             clean_parts = tuple(p for p in raw_parts if p not in ("", "."))
             if not clean_parts:
@@ -147,6 +159,7 @@ def safe_extract_tar(archive_path: Path, dest_dir: Path) -> None:
             validated.append((m, clean_parts))
 
         strip_prefix = len(top_levels) == 1 and any(len(parts) > 1 for _, parts in validated)
+        total_written = 0
 
         for m, parts in validated:
             rel_parts = parts[1:] if strip_prefix else parts
@@ -165,21 +178,55 @@ def safe_extract_tar(archive_path: Path, dest_dir: Path) -> None:
                 extracted = tf.extractfile(m)
                 if extracted is None:
                     continue
+                file_written = 0
                 with extracted, open(target, "wb") as out:
-                    shutil.copyfileobj(extracted, out)
+                    while True:
+                        chunk = extracted.read(65536)
+                        if not chunk:
+                            break
+                        file_written += len(chunk)
+                        total_written += len(chunk)
+                        if file_written > _MAX_TAR_FILE_BYTES:
+                            raise ValueError(f"archive member exceeded size limit: {m.name}")
+                        if total_written > _MAX_TAR_TOTAL_BYTES:
+                            raise ValueError("archive exceeded total decompressed size limit")
+                        out.write(chunk)
 
 
-def detect_model_spec(model_dir: Path) -> dict[str, Any] | None:
+def _safe_manifest_path(model_dir: Path, raw_rel: Any) -> Path | None:
+    rel = str(raw_rel or "").strip()
+    if not rel or any(ord(ch) < 0x20 or ch == "\\" for ch in rel):
+        return None
+    root_resolved = model_dir.resolve()
+    candidate = (model_dir / rel).resolve()
+    try:
+        candidate.relative_to(root_resolved)
+    except ValueError:
+        log.warning("sherpa: blocked manifest path traversal %r in %s", rel, model_dir)
+        return None
+    return candidate
+
+
+def _safe_int(val: Any, default: int = 0) -> int:
+    try:
+        if isinstance(val, bool):
+            return default
+        return int(val)
+    except (TypeError, ValueError):
+        return default
+
+
+def detect_model_spec(model_dir: Path, *, _depth: int = 0) -> dict[str, Any] | None:
     """Inspect a local directory and infer a sherpa-onnx model specification.
 
     Supports Piper/VITS, Kokoro, and Matcha models plus optional `manifest.json`.
     """
-    if not model_dir.exists() or not model_dir.is_dir():
+    if _depth > 1 or not model_dir.exists() or not model_dir.is_dir() or model_dir.is_symlink():
         return None
 
     manifest: dict[str, Any] = {}
     manifest_path = model_dir / "manifest.json"
-    if manifest_path.is_file():
+    if manifest_path.is_file() and not manifest_path.is_symlink():
         try:
             loaded = json.loads(manifest_path.read_text(encoding="utf-8"))
             if isinstance(loaded, dict):
@@ -187,31 +234,34 @@ def detect_model_spec(model_dir: Path) -> dict[str, Any] | None:
         except Exception:
             log.warning("sherpa: invalid manifest.json in %s", model_dir)
 
-    onnx_files = sorted(p for p in model_dir.glob("*.onnx") if p.is_file())
+    onnx_files = sorted(p for p in model_dir.glob("*.onnx") if p.is_file() and not p.is_symlink())
     if not onnx_files:
-        # Also allow a single nested directory (e.g. manual user extraction)
-        subdirs = [d for d in model_dir.iterdir() if d.is_dir() and d.name != "espeak-ng-data"]
-        if len(subdirs) == 1:
-            nested = detect_model_spec(subdirs[0])
+        subdirs = [
+            d
+            for d in model_dir.iterdir()
+            if d.is_dir() and not d.is_symlink() and d.name != "espeak-ng-data"
+        ]
+        if len(subdirs) == 1 and _depth < 1:
+            nested = detect_model_spec(subdirs[0], _depth=_depth + 1)
             if nested is not None:
                 if manifest.get("label"):
                     nested["label"] = str(manifest["label"])
                 if "sid" in manifest:
-                    nested["sid"] = int(manifest["sid"])
+                    nested["sid"] = _safe_int(manifest.get("sid"), 0)
                 return nested
         return None
 
-    tokens = model_dir / str(manifest.get("tokens") or "tokens.txt")
-    if not tokens.is_file():
+    tokens = _safe_manifest_path(model_dir, manifest.get("tokens") or "tokens.txt")
+    if tokens is None or not tokens.is_file():
         return None
 
-    data_dir = model_dir / str(manifest.get("data_dir") or "espeak-ng-data")
-    lexicon = model_dir / str(manifest.get("lexicon") or "lexicon.txt")
-    voices_bin = model_dir / str(manifest.get("voices") or "voices.bin")
+    data_dir = _safe_manifest_path(model_dir, manifest.get("data_dir") or "espeak-ng-data")
+    lexicon = _safe_manifest_path(model_dir, manifest.get("lexicon") or "lexicon.txt")
+    voices_bin = _safe_manifest_path(model_dir, manifest.get("voices") or "voices.bin")
 
     kind = str(manifest.get("kind") or "").strip().lower()
     if not kind:
-        if voices_bin.is_file():
+        if voices_bin is not None and voices_bin.is_file():
             kind = "kokoro"
         elif any("vocoder" in p.name.lower() or "vocos" in p.name.lower() for p in onnx_files) and len(onnx_files) >= 2:
             kind = "matcha"
@@ -222,15 +272,15 @@ def detect_model_spec(model_dir: Path) -> dict[str, Any] | None:
         "kind": kind,
         "dir": model_dir,
         "tokens": tokens,
-        "data_dir": data_dir if data_dir.is_dir() else None,
-        "lexicon": lexicon if lexicon.is_file() else None,
-        "sid": int(manifest.get("sid", 0)),
+        "data_dir": data_dir if (data_dir is not None and data_dir.is_dir()) else None,
+        "lexicon": lexicon if (lexicon is not None and lexicon.is_file()) else None,
+        "sid": _safe_int(manifest.get("sid", 0), 0),
         "label": str(manifest.get("label") or "").strip(),
     }
 
     if kind == "kokoro":
-        model_file = model_dir / str(manifest.get("model") or onnx_files[0].name)
-        if not model_file.is_file() or not voices_bin.is_file():
+        model_file = _safe_manifest_path(model_dir, manifest.get("model") or onnx_files[0].name)
+        if model_file is None or not model_file.is_file() or voices_bin is None or not voices_bin.is_file():
             return None
         spec["model"] = model_file
         spec["voices"] = voices_bin
@@ -241,16 +291,16 @@ def detect_model_spec(model_dir: Path) -> dict[str, Any] | None:
         )
         acoustic = next((p for p in onnx_files if p != vocoder), None)
         if manifest.get("vocoder"):
-            vocoder = model_dir / str(manifest["vocoder"])
+            vocoder = _safe_manifest_path(model_dir, manifest["vocoder"])
         if manifest.get("model"):
-            acoustic = model_dir / str(manifest["model"])
+            acoustic = _safe_manifest_path(model_dir, manifest["model"])
         if not vocoder or not acoustic or not vocoder.is_file() or not acoustic.is_file():
             return None
         spec["acoustic_model"] = acoustic
         spec["vocoder"] = vocoder
     else:
-        model_file = model_dir / str(manifest.get("model") or onnx_files[0].name)
-        if not model_file.is_file():
+        model_file = _safe_manifest_path(model_dir, manifest.get("model") or onnx_files[0].name)
+        if model_file is None or not model_file.is_file():
             return None
         spec["model"] = model_file
 
@@ -269,20 +319,34 @@ class SherpaTTSProvider(TTSProvider):
         self.models_dir = Path(models_dir)
         self.max_loaded_models = max(1, int(max_loaded_models))
         self._cache: OrderedDict[tuple[str, int], tuple[Any, dict[str, Any]]] = OrderedDict()
+        self._engine_lock = threading.RLock()
+        self._unload_epoch: int = 0
         self._install_locks: dict[str, asyncio.Lock] = {}
         self._installing: set[str] = set()
+        self._models_cache: tuple[int, dict[str, dict[str, Any]]] | None = None
 
-    def is_available(self) -> bool:
+    def is_available(self, cfg: dict[str, Any] | None = None) -> bool:
         return has_sherpa_onnx()
 
-    def discover_installed_models(self) -> dict[str, dict[str, Any]]:
-        """Scan *models_dir* for ready sherpa-onnx models (catalog + custom drop-in)."""
-        found: dict[str, dict[str, Any]] = {}
-        if not self.models_dir.exists() or not self.models_dir.is_dir():
-            return found
+    def _invalidate_models_cache(self) -> None:
+        self._models_cache = None
 
+    def discover_installed_models(self, *, use_cache: bool = True) -> dict[str, dict[str, Any]]:
+        """Scan *models_dir* for ready sherpa-onnx models (cached by directory mtime_ns)."""
+        if not self.models_dir.exists() or not self.models_dir.is_dir():
+            self._models_cache = None
+            return {}
+
+        try:
+            dir_mtime = self.models_dir.stat().st_mtime_ns
+        except OSError:
+            dir_mtime = 0
+        if use_cache and self._models_cache is not None and self._models_cache[0] == dir_mtime:
+            return dict(self._models_cache[1])
+
+        found: dict[str, dict[str, Any]] = {}
         for entry in sorted(self.models_dir.iterdir()):
-            if not entry.is_dir() or entry.name.startswith("."):
+            if not entry.is_dir() or entry.is_symlink() or entry.name.startswith("."):
                 continue
             spec = detect_model_spec(entry)
             if spec is None:
@@ -294,14 +358,18 @@ class SherpaTTSProvider(TTSProvider):
             spec["label"] = label
             spec["is_custom"] = cat is None
             found[vid] = spec
-        return found
+
+        self._models_cache = (dir_mtime, found)
+        return dict(found)
 
     def list_voices(self) -> dict[str, str]:
         return {vid: spec["label"] for vid, spec in self.discover_installed_models().items()}
 
-    def get_catalog_status(self) -> list[dict[str, Any]]:
+    def get_catalog_status(
+        self, installed: dict[str, dict[str, Any]] | None = None
+    ) -> list[dict[str, Any]]:
         """Return catalog items plus any custom user models found in models_dir."""
-        installed = self.discover_installed_models()
+        active_installed = installed if installed is not None else self.discover_installed_models()
         items: list[dict[str, Any]] = []
         for vid, meta in SHERPA_CATALOG.items():
             items.append(
@@ -310,12 +378,12 @@ class SherpaTTSProvider(TTSProvider):
                     "label": meta["label"],
                     "size_mb": meta["size_mb"],
                     "lang": meta["lang"],
-                    "installed": vid in installed,
+                    "installed": vid in active_installed,
                     "installing": vid in self._installing,
                     "is_custom": False,
                 }
             )
-        for vid, spec in installed.items():
+        for vid, spec in active_installed.items():
             if vid not in SHERPA_CATALOG:
                 items.append(
                     {
@@ -335,12 +403,22 @@ class SherpaTTSProvider(TTSProvider):
         installed = self.discover_installed_models()
         available = self.is_available()
         version = get_sherpa_version() if available else None
+        needs_espeak = (not installed) or any(
+            spec.get("data_dir") and not spec.get("lexicon") for spec in installed.values()
+        )
         compat_warn = None
-        if _is_v2_plus(version):
+        if _is_v2_plus(version) and needs_espeak:
             compat_warn = (
                 f"sherpa-onnx {version} dropped built-in espeak-ng for Piper models; "
                 "install sherpa-onnx>=1.10,<2 via requirements-local-tts.txt"
             )
+        loaded_mod = sys.modules.get("sherpa_onnx")
+        loaded_ver = getattr(loaded_mod, "__version__", None) if loaded_mod is not None else None
+        restart_required = bool(loaded_ver and version and loaded_ver != version)
+
+        with self._engine_lock:
+            loaded_count = len(self._cache)
+
         return {
             "id": self.provider_id,
             "label": self.label,
@@ -348,13 +426,14 @@ class SherpaTTSProvider(TTSProvider):
             "supports_emotions": self.supports_emotions,
             "available": available,
             "version": version,
+            "restart_required": restart_required,
             "compat_warning": compat_warn,
             "ready": available and bool(installed) and compat_warn is None,
             "voices": {vid: spec["label"] for vid, spec in installed.items()},
             "models_dir": str(self.models_dir),
             "installed_count": len(installed),
-            "loaded_count": len(self._cache),
-            "catalog": self.get_catalog_status(),
+            "loaded_count": loaded_count,
+            "catalog": self.get_catalog_status(installed=installed),
         }
 
     def _build_offline_tts(self, spec: dict[str, Any], num_threads: int) -> Any:
@@ -419,19 +498,6 @@ class SherpaTTSProvider(TTSProvider):
         tts_cfg = sherpa_onnx.OfflineTtsConfig(model=model_cfg, max_num_sentences=1)
         return sherpa_onnx.OfflineTts(tts_cfg)
 
-    def _get_or_load_engine(self, voice_id: str, spec: dict[str, Any], num_threads: int) -> tuple[Any, dict[str, Any]]:
-        key = (voice_id, num_threads)
-        if key in self._cache:
-            self._cache.move_to_end(key)
-            return self._cache[key]
-
-        engine = self._build_offline_tts(spec, num_threads)
-        self._cache[key] = (engine, spec)
-        while len(self._cache) > self.max_loaded_models:
-            evicted_key, _ = self._cache.popitem(last=False)
-            log.debug("sherpa: evicted cached model %s from RAM", evicted_key)
-        return engine, spec
-
     def _synthesize_sync(
         self,
         text: str,
@@ -440,9 +506,27 @@ class SherpaTTSProvider(TTSProvider):
         speed: float,
         num_threads: int,
     ) -> bytes | None:
-        engine, loaded_spec = self._get_or_load_engine(voice_id, spec, num_threads)
-        sid = int(loaded_spec.get("sid", 0))
-        audio = engine.generate(text, sid=sid, speed=speed)
+        key = (voice_id, num_threads)
+        # Serialize espeak-ng/ONNX engine access & cache mutations across worker/event-loop threads
+        with self._engine_lock:
+            if key in self._cache:
+                self._cache.move_to_end(key)
+                engine, loaded_spec = self._cache[key]
+            else:
+                epoch_before = self._unload_epoch
+                engine = self._build_offline_tts(spec, num_threads)
+                if epoch_before != self._unload_epoch:
+                    del engine
+                    return None
+                loaded_spec = spec
+                self._cache[key] = (engine, loaded_spec)
+                while len(self._cache) > self.max_loaded_models:
+                    evicted_key, _ = self._cache.popitem(last=False)
+                    log.debug("sherpa: evicted cached model %s from RAM", evicted_key)
+
+            sid = _safe_int(loaded_spec.get("sid", 0), 0)
+            audio = engine.generate(text, sid=sid, speed=speed)
+
         samples = getattr(audio, "samples", None)
         sample_rate = getattr(audio, "sample_rate", 0)
         if samples is None or len(samples) == 0 or not sample_rate:
@@ -499,14 +583,31 @@ class SherpaTTSProvider(TTSProvider):
         return TTSAudio(data=wav_bytes, mime="audio/wav", provider=self.provider_id, voice=resolved)
 
     def unload(self) -> None:
-        if self._cache:
-            log.info("sherpa: unloading %d cached model(s) from RAM", len(self._cache))
-            self._cache.clear()
+        with self._engine_lock:
+            self._unload_epoch += 1
+            if self._cache:
+                log.info("sherpa: unloading %d cached model(s) from RAM", len(self._cache))
+                self._cache.clear()
+                gc.collect()
 
     def unload_voice(self, voice_id: str) -> None:
-        stale = [k for k in self._cache if k[0] == voice_id]
-        for k in stale:
-            self._cache.pop(k, None)
+        with self._engine_lock:
+            self._unload_epoch += 1
+            stale = [k for k in self._cache if k[0] == voice_id]
+            for k in stale:
+                self._cache.pop(k, None)
+            if stale:
+                gc.collect()
+
+    def evict_except(self, keep_voice: str, keep_threads: int) -> None:
+        """Evict cached engines that do not match the newly configured (voice, threads) pair."""
+        keep_key = (keep_voice, keep_threads)
+        with self._engine_lock:
+            stale = [k for k in self._cache if k != keep_key]
+            for k in stale:
+                self._cache.pop(k, None)
+            if stale:
+                gc.collect()
 
     async def install_model(self, voice_id: str) -> dict[str, Any]:
         """Download and safely extract an official catalog model into models_dir."""
@@ -533,28 +634,38 @@ class SherpaTTSProvider(TTSProvider):
                 total_bytes = 0
                 async with aiohttp.ClientSession(timeout=timeout) as session:
                     async with session.get(meta["url"]) as resp:
+                        if resp.url.scheme != "https":
+                            raise RuntimeError("refusing non-HTTPS redirect during model download")
                         if resp.status != 200:
                             raise RuntimeError(f"download failed with HTTP {resp.status}")
+                        cl = resp.content_length
+                        if cl is not None and cl > _MAX_ARCHIVE_BYTES:
+                            raise ValueError("model archive exceeds 512 MB safety limit")
                         with open(archive_file, "wb") as out:
                             async for chunk in resp.content.iter_chunked(64 * 1024):
                                 total_bytes += len(chunk)
                                 if total_bytes > _MAX_ARCHIVE_BYTES:
                                     raise ValueError("downloaded model exceeds 512 MB safety limit")
-                                out.write(chunk)
+                                await asyncio.to_thread(out.write, chunk)
 
                 await asyncio.to_thread(safe_extract_tar, archive_file, extract_dir)
-                if detect_model_spec(extract_dir) is None:
+                if await asyncio.to_thread(detect_model_spec, extract_dir) is None:
                     raise ValueError("extracted archive does not contain a valid sherpa-onnx TTS model")
 
-                self.unload_voice(voice_id)
-                if target_dir.exists():
-                    shutil.rmtree(target_dir)
-                os.replace(extract_dir, target_dir)
+                def _swap_dir() -> None:
+                    with self._engine_lock:
+                        self.unload_voice(voice_id)
+                        if target_dir.exists():
+                            shutil.rmtree(target_dir)
+                        os.replace(extract_dir, target_dir)
+                        self._invalidate_models_cache()
+
+                await asyncio.to_thread(_swap_dir)
                 log.info("sherpa: installed model %s (%d bytes downloaded)", voice_id, total_bytes)
                 return {"ok": True, "voice_id": voice_id, "bytes": total_bytes}
             finally:
                 self._installing.discard(voice_id)
-                shutil.rmtree(tmp_dir, ignore_errors=True)
+                await asyncio.to_thread(shutil.rmtree, tmp_dir, True)
 
     def remove_model(self, voice_id: str) -> bool:
         """Unload and delete a local model directory inside models_dir."""
@@ -568,7 +679,9 @@ class SherpaTTSProvider(TTSProvider):
             raise ValueError("invalid model path") from exc
         if not target.exists() or not target.is_dir():
             return False
-        self.unload_voice(voice_id)
-        shutil.rmtree(target)
+        with self._engine_lock:
+            self.unload_voice(voice_id)
+            shutil.rmtree(target)
+            self._invalidate_models_cache()
         log.info("sherpa: removed local model %s", voice_id)
         return True

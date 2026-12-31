@@ -39,7 +39,7 @@
 .alert--donation,
 .alert--donate {
   border-color: rgba(var(--warning-rgb), 0.45);
-  border-left: 4px solid var(--color-warning);
+  border-left: var(--vk-rail-w, 3px) solid var(--color-warning);
   animation: alert-donate-pulse 0.45s var(--anim-ease);
 }
 

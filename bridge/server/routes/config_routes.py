@@ -1,5 +1,6 @@
 """Configuration management and sound file upload endpoints."""
 
+import asyncio
 import copy
 import logging
 import os
@@ -35,6 +36,7 @@ def register_config_routes(
     media_coordinator=None,
     network_service=None,
     adapter_states=None,
+    config_lock: asyncio.Lock | None = None,
 ) -> None:
     """Register /api/config (GET/POST) and /api/sounds/upload endpoints."""
 
@@ -96,44 +98,50 @@ def register_config_routes(
             if "mapping" in payload["sounds"] and not isinstance(payload["sounds"]["mapping"], dict):
                 return web.json_response({"error": "sounds.mapping must be an object"}, status=400)
 
-        # 1. Build candidate config without mutating live state yet
-        candidate = copy.deepcopy(config)
-        for name in CONFIG_SECTIONS:
-            if name in payload:
-                incoming = dict(payload[name])
-                # Preserve existing secret values when caller submits the masked placeholder
-                for secret_key in SECRET_KEYS.get(name, ()):
-                    if incoming.get(secret_key) == "********":
-                        incoming.pop(secret_key, None)
-                candidate.setdefault(name, {}).update(incoming)
+        lock = config_lock or asyncio.Lock()
+        async with lock:
+            # 1. Build candidate config without mutating live state yet
+            candidate = copy.deepcopy(config)
+            for name in CONFIG_SECTIONS:
+                if name in payload:
+                    incoming = dict(payload[name])
+                    # Preserve existing secret values when caller submits the masked placeholder
+                    for secret_key in SECRET_KEYS.get(name, ()):
+                        if incoming.get(secret_key) == "********":
+                            incoming.pop(secret_key, None)
+                    candidate.setdefault(name, {}).update(incoming)
 
-        # Validate & serialize BEFORE modifying backups, disk, or live state
-        try:
-            toml_str = serialize_toml(candidate)
-        except (ValueError, TypeError) as exc:
-            return web.json_response({"error": str(exc)}, status=400)
+            # Validate & serialize BEFORE modifying backups, disk, or live state
+            try:
+                toml_str = serialize_toml(candidate)
+            except (ValueError, TypeError) as exc:
+                return web.json_response({"error": str(exc)}, status=400)
 
-        # 2. Backup existing config and atomically write validated TOML
-        if target_config_path.exists():
-            atomic_write_bytes(target_backup_path, target_config_path.read_bytes())
-        atomic_write_text(target_config_path, toml_str)
+            # 2. Backup existing config and atomically write validated TOML
+            def _write_config_files() -> None:
+                if target_config_path.exists():
+                    atomic_write_bytes(target_backup_path, target_config_path.read_bytes())
+                atomic_write_text(target_config_path, toml_str)
 
-        # 3. Commit validated config to live state via shared runtime hot-apply service
-        changed = {name for name in CONFIG_SECTIONS if name in payload}
-        await apply_runtime_config(
-            config=config,
-            new_config=candidate,
-            broadcaster=broadcaster,
-            src_dir=src_dir,
-            target_config_path=target_config_path,
-            adapter_mgr=adapter_mgr,
-            adapter_states=adapter_states,
-            media_service=media_service,
-            media_coordinator=media_coordinator,
-            network_service=network_service,
-            changed_sections=changed,
-            sounds_payload=payload.get("sounds"),
-        )
+            await asyncio.to_thread(_write_config_files)
+
+            # 3. Commit validated config to live state via shared runtime hot-apply service
+            changed = {name for name in CONFIG_SECTIONS if name in payload}
+            await apply_runtime_config(
+                config=config,
+                new_config=candidate,
+                broadcaster=broadcaster,
+                src_dir=src_dir,
+                target_config_path=target_config_path,
+                adapter_mgr=adapter_mgr,
+                adapter_states=adapter_states,
+                media_service=media_service,
+                media_coordinator=media_coordinator,
+                network_service=network_service,
+                changed_sections=changed,
+                sounds_payload=payload.get("sounds"),
+                config_lock=lock,
+            )
 
         log.info("configuration saved via web settings panel (applied live)")
         return web.json_response({"ok": True})

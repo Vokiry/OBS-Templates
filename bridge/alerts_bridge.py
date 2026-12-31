@@ -54,7 +54,7 @@ async def main() -> None:
     )
     args = parser.parse_args()
 
-    config_path = Path(args.config)
+    config_path = Path(args.config).resolve()
     if not config_path.exists():
         log.error("config not found: %s (copy config.example.toml)", config_path)
         sys.exit(1)
@@ -68,7 +68,7 @@ async def main() -> None:
         config = toml_load(handle)
 
     server_cfg = config.get("server", {})
-    host = server_cfg.get("host", "127.0.0.1")
+    host = str(server_cfg.get("host", "127.0.0.1")).strip() or "127.0.0.1"
     port = int(server_cfg.get("port", 8787))
 
     log.info("initializing bridge on http://%s:%d...", host, port)
@@ -76,14 +76,18 @@ async def main() -> None:
     # Generate session API key for protecting state-changing endpoints
     session_key = secrets.token_urlsafe(24)
     is_loopback = host in ("127.0.0.1", "localhost", "::1")
-    configure_allowed_host(host)
+    configure_allowed_host(host, port=port)
     set_api_key(session_key, require_for_external=not is_loopback)
 
     broadcaster = Broadcaster()
     network_service = NetworkService(config)
-    adapter_mgr = AdapterManager(broadcaster.broadcast, network_service=network_service)
-    await adapter_mgr.start_all(config)
+    adapter_mgr = AdapterManager(
+        broadcaster.broadcast,
+        network_service=network_service,
+        data_dir=config_path.parent,
+    )
 
+    # Wire the complete application graph BEFORE starting background services and adapters
     app = build_app(
         broadcaster=broadcaster,
         config=config,
@@ -96,21 +100,22 @@ async def main() -> None:
         log.info("SETTINGS MODE ACTIVE: web dashboard at http://%s:%d/settings", host, port)
     else:
         log.info("STREAM MODE ACTIVE: lightweight broadcast server (use --settings to configure)")
+
+    network_service = app.get(NETWORK_SERVICE_KEY)
+    media_service = app.get(MEDIA_SERVICE_KEY)
+
+    # Start dependencies before adapters and HTTP/WS listener
+    if network_service:
+        await network_service.start()
+    if media_service and media_service.enabled:
+        await media_service.start()
+    await adapter_mgr.start_all(config)
+
     runner = web.AppRunner(app)
     await runner.setup()
     site = web.TCPSite(runner, host, port)
     await site.start()
     log.info("unified server ready at ws://%s:%d/events", host, port)
-
-    # Start userspace YouTube DPI-bypass proxy if configured
-    network_service = app.get(NETWORK_SERVICE_KEY)
-    if network_service:
-        await network_service.start()
-
-    # Start cross-platform media tracker if enabled
-    media_service = app.get(MEDIA_SERVICE_KEY)
-    if media_service and media_service.enabled:
-        await media_service.start()
 
     loop = asyncio.get_running_loop()
     stop_event = asyncio.Event()
@@ -118,7 +123,10 @@ async def main() -> None:
     if args.open_browser:
         import webbrowser
 
-        target_url = f"http://{host}:{port}/settings" if args.settings else f"http://{host}:{port}/dock"
+        browser_host = "127.0.0.1" if host in ("0.0.0.0", "::", "") else host
+        if ":" in browser_host and not browser_host.startswith("["):
+            browser_host = f"[{browser_host}]"
+        target_url = f"http://{browser_host}:{port}/settings" if args.settings else f"http://{browser_host}:{port}/dock"
         if not is_loopback:
             from urllib.parse import urlencode
 
@@ -139,28 +147,27 @@ async def main() -> None:
         pass
     finally:
         log.info("shutting down...")
-        if media_service:
-            await media_service.stop()
-        if network_service:
-            await network_service.stop()
+        # Strict reverse shutdown order: adapters -> broadcaster tasks/WS -> media -> network -> runner
         await adapter_mgr.stop_all()
-        # Cancel any pending broadcaster background tasks (TTS worker, delay clears, etc.)
         for t in list(broadcaster._background_tasks):
             t.cancel()
         if broadcaster._background_tasks:
             try:
                 await asyncio.wait_for(
                     asyncio.gather(*broadcaster._background_tasks, return_exceptions=True),
-                    timeout=1.0,
+                    timeout=1.5,
                 )
             except asyncio.TimeoutError:
                 pass
-        # Close all WebSocket connections cleanly
         for ws in list(broadcaster.clients):
             try:
                 await ws.close()
             except Exception:
                 pass
+        if media_service:
+            await media_service.stop()
+        if network_service:
+            await network_service.stop()
         try:
             await asyncio.wait_for(runner.cleanup(), timeout=2.0)
         except Exception:

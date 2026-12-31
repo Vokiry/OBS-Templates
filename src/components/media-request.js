@@ -69,7 +69,9 @@
     ytApiReady = true;
   };
 
-  if (params.get('width')) card.style.width = `${parseInt(params.get('width'), 10) || 480}px`;
+  if (params.get('width') && !card.closest('.overlay--fit')) {
+    card.style.width = `${parseInt(params.get('width'), 10) || 480}px`;
+  }
 
   function schedule(callback, delay) {
     const generation = playbackGeneration;
@@ -164,10 +166,13 @@
       return;
     }
     if (data.mode !== 'request' || !Array.isArray(data.queue) || data.queue.length === 0) return;
-    const requests = data.queue.map(item => ({
-      ...item,
-      requestId: String(item.requestId || item.donationId || `video-${item.youtubeId}`),
-    }));
+    const requests = data.queue
+      .filter(item => item && /^[A-Za-z0-9_-]{11}$/.test(item.youtubeId || ''))
+      .map(item => ({
+        ...item,
+        requestId: String(item.requestId || item.donationId || `video-${item.youtubeId}`),
+      }));
+    if (requests.length === 0) return;
     const active = requests[0];
     if (currentTrack && currentTrack.requestId === active.requestId) {
       enrichTrack(currentTrack, active);
@@ -376,7 +381,7 @@
         referrerpolicy="strict-origin-when-cross-origin"
         allowfullscreen>
       </iframe>`;
-    setupDirectIframeHandlers();
+    setupDirectIframeHandlers(apiHost);
     startEndCheckTimer();
   }
 
@@ -411,17 +416,17 @@
     renderPlayer(currentTrack);
   }
 
-  function setupDirectIframeHandlers() {
+  function setupDirectIframeHandlers(targetOrigin) {
     const iframe = container.querySelector('iframe');
     if (!iframe) return;
     iframe.addEventListener('load', () => {
       if (!iframe.isConnected) return;
       try {
-        iframe.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*');
+        iframe.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), targetOrigin);
         for (const [id, eventName] of [[1, 'onStateChange'], [2, 'onError']]) {
           iframe.contentWindow.postMessage(JSON.stringify({
             event: 'command', func: 'addEventListener', args: [eventName], id, channel: 'widget',
-          }), '*');
+          }), targetOrigin);
         }
       } catch (e) {}
     });
@@ -457,6 +462,7 @@
   }
 
   function notifyBridge(payload) {
+    if (params.get('ws') === 'off') return;
     SystemAPI.fetch('/notify', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -488,8 +494,8 @@
 
   function skipTrack(origin, expectedRequestId = null, expectedDonationId = null) {
     if (!currentTrack) return;
-    if (expectedRequestId && currentTrack.requestId !== expectedRequestId) return;
-    if (expectedDonationId && currentTrack.donationId !== expectedDonationId) return;
+    if (expectedRequestId != null && expectedRequestId !== '' && String(currentTrack.requestId) !== String(expectedRequestId)) return;
+    if (expectedDonationId != null && expectedDonationId !== '' && String(currentTrack.donationId || '') !== String(expectedDonationId)) return;
     const skippedTrack = currentTrack;
     invalidatePlayback();
     isPlaying = false;

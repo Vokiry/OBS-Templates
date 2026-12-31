@@ -6,10 +6,8 @@ body {
 }
 
 .tts-card {
-  position: fixed;
-  bottom: 120px;
-  left: 50%;
-  transform: translateX(-50%);
+  position: relative;
+  margin-bottom: 120px;
   max-width: 600px;
   min-width: 280px;
   background: var(--color-overlay);
@@ -28,9 +26,7 @@ body {
 .is-fit .tts-card,
 .overlay--fit .tts-card {
   position: relative;
-  bottom: auto;
-  left: auto;
-  transform: none;
+  margin-bottom: 0;
   width: 100%;
   max-width: 100%;
   min-width: 0;
@@ -76,4 +72,9 @@ body {
   color: var(--vk-text-secondary);
   line-height: 1.45;
   word-break: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }

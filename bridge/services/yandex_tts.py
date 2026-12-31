@@ -8,6 +8,7 @@ aiohttp (already in the project).
 import asyncio
 import json
 import logging
+import math
 import re
 import uuid
 import zlib
@@ -21,6 +22,7 @@ log = logging.getLogger("tts")
 # ---------------------------------------------------------------------------
 DEFAULT_WS_ENDPOINT = "wss://uniproxy.alice.yandex.net/uni.ws"
 DEFAULT_AUTH_TOKEN = "14e2f152-e03a-439d-9abe-f470c27db24e"
+MAX_AUDIO_BYTES = 10 * 1024 * 1024
 
 WS_HEADERS_TEMPLATE = {
     "User-Agent": "WebSocket++/0.8.2",
@@ -76,7 +78,8 @@ FALLBACK_VOICE = "shitova.us"
 _RE_URL = re.compile(r"https?://\S+", re.IGNORECASE)
 _RE_CHAR_SPAM = re.compile(r"(.)\1{4,}")  # ааааааа → аа
 _RE_WORD_SPAM = re.compile(r"\b(\S+)(?:\s+\1){2,}\b", re.IGNORECASE)  # kek kek kek → kek
-_RE_COMMAND = re.compile(r"^[!/.]")  # !command, /me, .бот
+# Skip !command, /me, .bot — but do NOT drop ellipsis "..."
+_RE_COMMAND = re.compile(r"^(?:[!/]|\.(?!\.))")
 
 BOT_NAMES = frozenset(
     {
@@ -98,27 +101,37 @@ def filter_blacklist(text: str, blacklist: list[str]) -> str:
     """Filter out banned words from TTS text, replacing with asterisks."""
     if not text or not blacklist:
         return text
-    result = text
-    for item in blacklist:
-        word = str(item).strip()
-        if not word:
-            continue
-        pattern = re.compile(rf"\b{re.escape(word)}\b", re.IGNORECASE)
-        result = pattern.sub("***", result)
-    return result
+    words = [re.escape(str(item).strip()) for item in blacklist if str(item).strip()]
+    if not words:
+        return text
+    pattern = re.compile(rf"\b(?:{'|'.join(words)})\b", re.IGNORECASE)
+    return pattern.sub("***", text)
 
 
-def preprocess_text(text: str, max_length: int = 200, blacklist: list[str] | None = None) -> str:
-    """Clean chat message text for TTS synthesis."""
+def strip_masked_for_speech(text: str) -> str:
+    """Replace masked '***' tokens with silence/pause before sending to speech synthesizers."""
     if not text:
         return ""
-    # Skip bot commands
-    if _RE_COMMAND.match(text.strip()):
+    cleaned = re.sub(r"\*{2,}", " ", text)
+    return " ".join(cleaned.split()).strip()
+
+
+def preprocess_text(
+    text: str,
+    max_length: int = 200,
+    blacklist: list[str] | None = None,
+    *,
+    allow_commands: bool = False,
+) -> str:
+    """Clean chat message text for TTS synthesis and display card."""
+    if not text:
+        return ""
+    # Skip bot commands unless explicitly forced (e.g. TTS test)
+    if not allow_commands and _RE_COMMAND.match(text.strip()):
         return ""
     # Filter banned words
     if blacklist:
         text = filter_blacklist(text, blacklist)
-        # Drop if message is now only asterisks/spaces
         if not text.replace("*", "").strip():
             return ""
     # Remove URLs
@@ -129,9 +142,13 @@ def preprocess_text(text: str, max_length: int = 200, blacklist: list[str] | Non
     text = _RE_WORD_SPAM.sub(r"\1", text)
     # Trim whitespace
     text = " ".join(text.split())
-    # Enforce length limit
+    # Enforce length limit without collapsing long single words to a tiny prefix
     if len(text) > max_length:
-        text = text[:max_length].rsplit(" ", 1)[0] + "…"
+        sliced = text[:max_length]
+        sp = sliced.rfind(" ")
+        if sp >= max_length // 2:
+            sliced = sliced[:sp]
+        text = sliced.rstrip() + "…"
     return text.strip()
 
 
@@ -158,6 +175,24 @@ def pick_voice(username: str, pool: list[str] | None = None) -> str:
 _DEVICE_UUID = str(uuid.uuid4())
 
 
+def _parse_speed(speed: str) -> float:
+    try:
+        val = float(speed)
+        if math.isfinite(val):
+            return max(0.1, min(3.0, val))
+    except (ValueError, TypeError):
+        pass
+    return 1.0
+
+
+def _parse_ws_json(raw: str) -> dict | None:
+    try:
+        data = json.loads(raw)
+        return data if isinstance(data, dict) else None
+    except Exception:
+        return None
+
+
 async def generate(
     text: str,
     voice: str = FALLBACK_VOICE,
@@ -174,6 +209,7 @@ async def generate(
     """
     session_id = str(uuid.uuid4())
     device_uuid = _DEVICE_UUID
+    speed_num = _parse_speed(speed)
 
     headers = dict(WS_HEADERS_TEMPLATE)
     headers["X-UPRX-AUTH-TOKEN"] = auth_token
@@ -205,7 +241,7 @@ async def generate(
                             "oauth_token": "",
                             "platform_info": "Windows",
                             "speechkit_version": "4.15.0",
-                            "speed": str(speed),
+                            "speed": str(speed_num),
                             "uuid": device_uuid,
                             "voice": voice,
                             "yandexuid": "",
@@ -226,26 +262,27 @@ async def generate(
                 }
                 await ws.send_str(json.dumps(sync_event))
 
-                # Wait for SynchronizeStateResponse
+                # Wait for SynchronizeStateResponse using structured JSON parsing
                 synced = False
                 async for msg in ws:
                     if msg.type == aiohttp.WSMsgType.TEXT:
-                        if "SynchronizeStateResponse" in msg.data:
+                        parsed = _parse_ws_json(msg.data)
+                        if parsed is None:
+                            continue
+                        header = (parsed.get("directive") or {}).get("header") or {}
+                        name = str(header.get("name") or "")
+                        if name == "SynchronizeStateResponse" or "SynchronizeStateResponse" in msg.data:
                             synced = True
                             break
+                        if parsed.get("error") or name.lower() == "error":
+                            log.warning("tts: server error during sync: %s", msg.data[:200])
+                            return None
                     elif msg.type in (aiohttp.WSMsgType.CLOSED, aiohttp.WSMsgType.ERROR):
                         log.warning("tts: ws closed during sync")
                         return None
                 if not synced:
                     log.warning("tts: ws ended without SynchronizeStateResponse")
                     return None
-
-                # 2. Generate TTS
-                speed_num = 1.0
-                try:
-                    speed_num = float(speed)
-                except (ValueError, TypeError):
-                    pass
 
                 # Prepend acoustic lead-in pause to eliminate audio driver buffer ramp-up stutter
                 clean_text = text.strip()
@@ -273,35 +310,40 @@ async def generate(
                 }
                 await ws.send_str(json.dumps(gen_event))
 
-                # 3. Collect audio stream
+                # 3. Collect audio stream with strict ceiling
                 audio = bytearray()
                 async for msg in ws:
                     if msg.type == aiohttp.WSMsgType.BINARY:
                         # First 4 bytes are internal transport header — skip
                         if len(msg.data) > 4:
+                            if len(audio) + len(msg.data) - 4 > MAX_AUDIO_BYTES:
+                                log.warning("tts: audio stream exceeded %d bytes cap", MAX_AUDIO_BYTES)
+                                return None
                             audio.extend(msg.data[4:])
                     elif msg.type == aiohttp.WSMsgType.TEXT:
-                        if "streamcontrol" in msg.data:
-                            # Confirm speech finished
-                            fin_event = {
-                                "event": {
-                                    "header": {
-                                        "messageId": str(uuid.uuid4()),
-                                        "name": "SpeechFinished",
-                                        "namespace": "TTS",
-                                    },
-                                    "payload": {},
+                        parsed = _parse_ws_json(msg.data)
+                        if parsed is not None:
+                            if "streamcontrol" in parsed:
+                                fin_event = {
+                                    "event": {
+                                        "header": {
+                                            "messageId": str(uuid.uuid4()),
+                                            "name": "SpeechFinished",
+                                            "namespace": "TTS",
+                                        },
+                                        "payload": {},
+                                    }
                                 }
-                            }
-                            await ws.send_str(json.dumps(fin_event))
+                                await ws.send_str(json.dumps(fin_event))
+                                break
+                            header = (parsed.get("directive") or {}).get("header") or {}
+                            if parsed.get("error") or str(header.get("name") or "").lower() == "error":
+                                log.warning("tts: server error: %s", msg.data[:200])
+                                return None
+                        elif "streamcontrol" in msg.data:
                             break
-                        if "error" in msg.data.lower():
-                            log.warning("tts: server error: %s", msg.data[:200])
-                            return None
 
-                if audio:
-                    return bytes(audio)
-                return None
+                return bytes(audio) if audio else None
 
     try:
         return await asyncio.wait_for(_run_generation(), timeout=timeout_sec)

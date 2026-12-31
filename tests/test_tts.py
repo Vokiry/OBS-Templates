@@ -101,11 +101,12 @@ async def test_broadcaster_tts_modes(monkeypatch):
     b.enqueue_tts("viewer", "hello stream", is_reward=False)
     assert len(b._tts_queue) == 0
 
-    # 3. Mode: "rewards" -> reward message enqueued
+    # 3. Mode: "rewards" -> reward message enqueued into priority reward lane
     b.enqueue_tts("viewer", "read this via reward", is_reward=True)
-    assert len(b._tts_queue) == 1
-    assert b._tts_queue[0]["show_card"] is True
-    assert b._tts_queue[0]["text"] == "read this via reward"
+    assert len(b._tts_queue) == 0
+    assert len(b._tts_reward_queue) == 1
+    assert b._tts_reward_queue[0]["show_card"] is True
+    assert b._tts_reward_queue[0]["text"] == "read this via reward"
     await b.stop_tts()
 
     # 4. Mode: "all" -> all messages enqueued, show_card is False

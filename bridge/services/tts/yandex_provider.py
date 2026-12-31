@@ -16,7 +16,7 @@ class YandexTTSProvider(TTSProvider):
     is_local = False
     supports_emotions = True
 
-    def is_available(self) -> bool:
+    def is_available(self, cfg: dict[str, Any] | None = None) -> bool:
         return True
 
     def list_voices(self) -> dict[str, str]:
@@ -31,7 +31,10 @@ class YandexTTSProvider(TTSProvider):
         cfg: dict[str, Any] | None = None,
     ) -> TTSAudio | None:
         tts_cfg = cfg or {}
-        resolved_voice = voice if voice in yandex_tts.VOICES else yandex_tts.FALLBACK_VOICE
+        configured_fallback = str(tts_cfg.get("voice") or yandex_tts.FALLBACK_VOICE)
+        if configured_fallback not in yandex_tts.VOICES:
+            configured_fallback = yandex_tts.FALLBACK_VOICE
+        resolved_voice = voice if voice in yandex_tts.VOICES else configured_fallback
         endpoint = str(tts_cfg.get("endpoint") or yandex_tts.DEFAULT_WS_ENDPOINT)
         auth_token = str(tts_cfg.get("auth_token") or yandex_tts.DEFAULT_AUTH_TOKEN)
 

@@ -41,13 +41,14 @@ async def test_broadcaster_caches_and_delivers_on_attach(aiohttp_client):
     client = await aiohttp_client(app)
 
     async with client.ws_connect("/events") as ws:
-        # Client should receive cached sounds_update and chat_history
+        # Client should receive cached dnd_status, sounds_update, and chat_history
         received_types = []
-        for _ in range(2):
+        for _ in range(3):
             raw = await ws.receive_str()
             data = json.loads(raw)
             received_types.append(data.get("type"))
 
+        assert "dnd_status" in received_types
         assert "sounds_update" in received_types
         assert "chat_history" in received_types
 

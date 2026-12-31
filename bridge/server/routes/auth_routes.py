@@ -2,6 +2,7 @@
 
 import html as html_mod
 import logging
+from pathlib import Path
 from urllib.parse import urlencode
 
 from aiohttp import web
@@ -10,24 +11,31 @@ log = logging.getLogger("bridge.routes.auth")
 
 
 def _build_da_redirect_uri(config: dict) -> str:
-    server_cfg = config.get("server", {})
-    host = str(server_cfg.get("host", "127.0.0.1")).strip().strip("[]") or "localhost"
-    if host in ("127.0.0.1", "0.0.0.0", "::", "::1"):
-        host = "localhost"
-    port = int(server_cfg.get("port", 8787))
-    return f"http://{host}:{port}/api/da/callback"
+    from adapters.donationalerts import build_da_redirect_uri
+
+    return build_da_redirect_uri(config)
 
 
-def register_auth_routes(app: web.Application, config: dict, enable_settings: bool) -> None:
+def register_auth_routes(
+    app: web.Application,
+    config: dict,
+    enable_settings: bool,
+    config_path: Path | None = None,
+) -> None:
     """Register DonationAlerts OAuth and Twitch badge endpoints."""
 
     if enable_settings:
 
         async def da_auth_url_handler(request: web.Request) -> web.Response:
-            from adapters.donationalerts import create_oauth_state
+            from adapters.donationalerts import create_oauth_state, resolve_da_credentials
 
             da_cfg = config.get("donationalerts", {})
-            cid = str(da_cfg.get("client_id", "")).strip()
+            cid, _csec, _tok = resolve_da_credentials(da_cfg)
+            if not cid:
+                return web.json_response(
+                    {"error": "Укажите Client ID DonationAlerts и сохраните настройки"},
+                    status=400,
+                )
             redirect_uri = _build_da_redirect_uri(config)
             state = create_oauth_state()
             query = urlencode(
@@ -45,7 +53,11 @@ def register_auth_routes(app: web.Application, config: dict, enable_settings: bo
         app.router.add_get("/api/da/auth-url", da_auth_url_handler)
 
     async def da_callback_handler(request: web.Request) -> web.Response:
-        from adapters.donationalerts import consume_oauth_state, exchange_da_code
+        from adapters.donationalerts import (
+            consume_oauth_state,
+            exchange_da_code,
+            resolve_da_credentials,
+        )
 
         code = request.query.get("code")
         if not code:
@@ -57,7 +69,7 @@ def register_auth_routes(app: web.Application, config: dict, enable_settings: bo
             log.error("DonationAlerts OAuth error: %s", error)
             safe_error = html_mod.escape(str(error))
             return web.Response(
-                text=f"<h1>[ SYSTEM ]</h1><p style='font-family: monospace;'>Ошибка от DonationAlerts: {safe_error}</p>",
+                text=f"<h1>[ VOKIRY // SYSTEM ]</h1><p style='font-family: monospace;'>Ошибка от DonationAlerts: {safe_error}</p>",
                 content_type="text/html",
                 status=400,
             )
@@ -67,7 +79,7 @@ def register_auth_routes(app: web.Application, config: dict, enable_settings: bo
             log.warning("DonationAlerts OAuth callback rejected: invalid or expired state")
             return web.Response(
                 text=(
-                    "<h1>[ SYSTEM ]</h1>"
+                    "<h1>[ VOKIRY // SYSTEM ]</h1>"
                     "<p style='font-family: monospace;'>Ошибка безопасности: неверный или истёкший OAuth state. "
                     "Запустите авторизацию заново из панели настроек.</p>"
                 ),
@@ -76,30 +88,33 @@ def register_auth_routes(app: web.Application, config: dict, enable_settings: bo
             )
 
         da_cfg = config.get("donationalerts", {})
-        client_id = str(da_cfg.get("client_id", "")).strip()
-        client_secret = str(da_cfg.get("client_secret", "")).strip()
-        if not client_secret:
-            raw_token = str(da_cfg.get("access_token", "")).strip()
-            if len(raw_token) == 40 and not raw_token.startswith("eyJ"):
-                client_secret = raw_token
+        client_id, client_secret, _manual = resolve_da_credentials(da_cfg)
 
         if not client_id or not client_secret:
             log.error("DonationAlerts missing client_id or client_secret")
             return web.Response(
-                text="<h1>[ SYSTEM ]</h1><p style='font-family: monospace;'>Ошибка: укажите client_id и client_secret в bridge/config.toml</p>",
+                text="<h1>[ VOKIRY // SYSTEM ]</h1><p style='font-family: monospace;'>Ошибка: укажите client_id и client_secret в bridge/config.toml</p>",
                 content_type="text/html",
                 status=400,
             )
 
         try:
+            import inspect
+
             redirect_uri = _build_da_redirect_uri(config)
-            await exchange_da_code(client_id, client_secret, redirect_uri, code)
+            token_file = (config_path.parent / ".da_token.json") if config_path is not None else None
+            if token_file is not None and "token_file" in inspect.signature(exchange_da_code).parameters:
+                await exchange_da_code(
+                    client_id, client_secret, redirect_uri, code, token_file=token_file
+                )
+            else:
+                await exchange_da_code(client_id, client_secret, redirect_uri, code)
             return web.Response(
                 text=(
-                    "<!DOCTYPE html><html><head><meta charset='utf-8'><title>SYSTEM // DA OK</title></head>"
-                    "<body style='background:#0B0F14;color:#63E6BE;font-family:monospace;padding:40px;text-align:center;'>"
-                    "<h1>[ SYSTEM // DONATIONALERTS CONNECTED ]</h1>"
-                    "<p style='color:#E8EEF2;'>DonationAlerts успешно авторизован! Окно можно закрыть, мост уже подключился.</p>"
+                    "<!DOCTYPE html><html><head><meta charset='utf-8'><title>VOKIRY // DA OK</title></head>"
+                    "<body style='background:#11111b;color:#a6e3a1;font-family:monospace;padding:40px;text-align:center;'>"
+                    "<h1>[ VOKIRY // DONATIONALERTS CONNECTED ]</h1>"
+                    "<p style='color:#cdd6f4;'>DonationAlerts успешно авторизован! Окно можно закрыть, мост подключается.</p>"
                     "</body></html>"
                 ),
                 content_type="text/html",
@@ -109,10 +124,10 @@ def register_auth_routes(app: web.Application, config: dict, enable_settings: bo
             safe_err = html_mod.escape(str(e))
             return web.Response(
                 text=(
-                    f"<!DOCTYPE html><html><head><meta charset='utf-8'><title>SYSTEM // DA ERROR</title></head>"
-                    f"<body style='background:#0B0F14;color:#E5484D;font-family:monospace;padding:40px;'>"
+                    f"<!DOCTYPE html><html><head><meta charset='utf-8'><title>VOKIRY // DA ERROR</title></head>"
+                    f"<body style='background:#11111b;color:#f38ba8;font-family:monospace;padding:40px;'>"
                     f"<h1>[ Ошибка авторизации DonationAlerts ]</h1>"
-                    f"<p style='color:#E8EEF2;'>{safe_err}</p>"
+                    f"<p style='color:#cdd6f4;'>{safe_err}</p>"
                     f"</body></html>"
                 ),
                 content_type="text/html",

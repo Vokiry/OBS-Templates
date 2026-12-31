@@ -1,5 +1,6 @@
 """Application factory assembling middlewares, services, and route modules."""
 
+import asyncio
 import json
 import logging
 from pathlib import Path
@@ -44,7 +45,12 @@ def build_app(
     target_backup_path = target_config_path.with_name(f"{target_config_path.name}.bak")
 
     # Initialize Media Service, Media Coordinator & Network Service
-    media_srv = media_service or MediaService(broadcaster, config)
+    config_lock = asyncio.Lock()
+    broadcaster.bind_config(config, config_lock)
+    net_srv = network_service or NetworkService(config)
+    media_srv = media_service or MediaService(broadcaster, config, network_service=net_srv)
+    if getattr(media_srv, "network_service", None) is None:
+        media_srv.network_service = net_srv
     media_coord = media_coordinator or MediaCoordinator(
         media_srv,
         broadcaster,
@@ -53,7 +59,6 @@ def build_app(
     )
     if media_coord.adapter_mgr is None and adapter_mgr is not None:
         media_coord.adapter_mgr = adapter_mgr
-    net_srv = network_service or NetworkService(config)
     broadcaster.media_coordinator = media_coord
     broadcaster.adapter_mgr = adapter_mgr
     if adapter_mgr is not None and getattr(adapter_mgr, "network_service", None) is None:
@@ -123,6 +128,7 @@ def build_app(
         media_service=media_srv,
         media_coordinator=media_coord,
         network_service=net_srv,
+        config_lock=config_lock,
     )
     register_config_routes(
         app=app,
@@ -138,6 +144,7 @@ def build_app(
         media_coordinator=media_coord,
         network_service=net_srv,
         adapter_states=adapter_states,
+        config_lock=config_lock,
     )
     register_media_routes(
         app=app,
@@ -149,7 +156,7 @@ def build_app(
         adapter_mgr=adapter_mgr,
         enable_settings=enable_settings,
     )
-    register_auth_routes(app, config, enable_settings)
+    register_auth_routes(app, config, enable_settings, config_path=target_config_path)
     register_tts_routes(app, broadcaster, project_root, enable_settings)
 
     app[MEDIA_SERVICE_KEY] = media_srv
