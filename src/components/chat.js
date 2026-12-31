@@ -84,8 +84,8 @@
     chatEl.dataset.layout = layout;
     if (isHalfLayout) {
       chatEl.classList.add('chat--half');
-      const header = document.querySelector('.chat__header');
-      if (header) header.textContent = 'chat // pre-stream lobby';
+      const headerTitle = document.querySelector('.chat__header-title');
+      if (headerTitle) headerTitle.textContent = 'Чат до начала эфира';
     }
   }
 
@@ -419,16 +419,16 @@
 
       const headerEl = document.createElement('div');
       headerEl.className = 'chat__announcement-header';
-      headerEl.textContent = `[ ANNOUNCE // ${user} ]`;
+      headerEl.textContent = `Объявление · ${user}`;
       msg.append(headerEl);
     } else if (subtype === 'reward') {
       msg.classList.add('chat__msg--reward');
 
       const headerEl = document.createElement('div');
       headerEl.className = 'chat__reward-header';
-      const costStr = extra.rewardCost ? ` (${extra.rewardCost} pts)` : '';
-      const titleStr = extra.rewardTitle ? `: ${extra.rewardTitle}` : '';
-      headerEl.textContent = `[ REWARD // ${user}${titleStr}${costStr} ]`;
+      const costStr = extra.rewardCost ? ` · ${extra.rewardCost}` : '';
+      const titleStr = extra.rewardTitle ? ` · ${extra.rewardTitle}` : '';
+      headerEl.textContent = `Награда · ${user}${titleStr}${costStr}`;
       msg.append(headerEl);
     } else {
       const userEl = document.createElement('span');
@@ -555,7 +555,7 @@
       if (!pollBox) return;
       highlightPollWinner(pollBox, data.choices);
       const timerEl = pollBox.querySelector('.chat__poll-timer');
-      if (timerEl) timerEl.textContent = '[ ENDED ]';
+      if (timerEl) timerEl.textContent = 'Завершён';
       dismissPoll(6000);
       return;
     }
@@ -574,7 +574,7 @@
       const diff = Math.max(0, Math.round((endsTimestamp - Date.now()) / 1000));
       const m = String(Math.floor(diff / 60)).padStart(2, '0');
       const s = String(diff % 60).padStart(2, '0');
-      return `[ ${m}:${s} ]`;
+      return `${m}:${s}`;
     }
 
     const choices = Array.isArray(data.choices) ? data.choices : [];
@@ -588,7 +588,7 @@
       header.className = 'chat__poll-header';
       const titleSpan = document.createElement('span');
       titleSpan.className = 'chat__poll-title';
-      titleSpan.textContent = `[ POLL // ${data.title || 'Vote'} ]`;
+      titleSpan.textContent = `Опрос · ${data.title || 'Голосование'}`;
       const timerSpan = document.createElement('span');
       timerSpan.className = 'chat__poll-timer';
       timerSpan.textContent = formatTimer();
@@ -617,7 +617,7 @@
       pollBox.append(header, choicesContainer);
     } else {
       const titleSpan = pollBox.querySelector('.chat__poll-title');
-      if (titleSpan) titleSpan.textContent = `[ POLL // ${data.title || 'Vote'} ]`;
+      if (titleSpan) titleSpan.textContent = `Опрос · ${data.title || 'Голосование'}`;
       const timerSpan = pollBox.querySelector('.chat__poll-timer');
       if (timerSpan) timerSpan.textContent = formatTimer();
     }
@@ -647,7 +647,7 @@
         const remainingSec = Math.round((endsTimestamp - Date.now()) / 1000);
         const tEl = curPoll.querySelector('.chat__poll-timer');
         if (remainingSec <= 0) {
-          if (tEl) tEl.textContent = '[ ENDED ]';
+          if (tEl) tEl.textContent = 'Завершён';
           highlightPollWinner(curPoll, data.choices);
           dismissPoll(6000);
         } else {
@@ -676,10 +676,15 @@
     let predBox = document.getElementById('pinned-pred');
     const statusStr = String(data.status || '').toLowerCase();
 
+    function predStatusLabel(raw) {
+      const map = { active: 'Идёт', locked: 'Закрыт', resolved: 'Завершён', canceled: 'Отменён' };
+      return map[String(raw || '').toLowerCase()] || 'Идёт';
+    }
+
     if (data.action === 'end' || statusStr === 'resolved' || statusStr === 'canceled') {
       if (!predBox) return;
       const statusEl = predBox.querySelector('.chat__pred-status');
-      if (statusEl) statusEl.textContent = `[ ${statusStr.toUpperCase()} ]`;
+      if (statusEl) statusEl.textContent = predStatusLabel(statusStr);
       
       if (data.winningOutcomeId) {
         predBox.querySelectorAll('.chat__pred-outcome').forEach(el => {
@@ -711,10 +716,10 @@
       header.className = 'chat__pred-header';
       const titleSpan = document.createElement('span');
       titleSpan.className = 'chat__pred-title';
-      titleSpan.textContent = `[ PREDICTION // ${data.title || 'Bet'} ]`;
+      titleSpan.textContent = `Прогноз · ${data.title || 'Ставка'}`;
       const statusSpan = document.createElement('span');
       statusSpan.className = 'chat__pred-status';
-      statusSpan.textContent = `[ ${String(data.status || 'ACTIVE').toUpperCase()} ]`;
+      statusSpan.textContent = predStatusLabel(data.status);
       header.append(titleSpan, statusSpan);
 
       outcomesContainer = document.createElement('div');
@@ -726,7 +731,7 @@
         outDiv.className = `chat__pred-outcome chat__pred-outcome--${colorClass}`;
         outDiv.dataset.id = String(o.id || '');
         const topRow = document.createElement('div');
-        topRow.style.cssText = 'display:flex; justify-content:space-between; font-weight:bold;';
+        topRow.style.cssText = 'display:flex; justify-content:space-between; font-weight:600;';
         const nameSpan = document.createElement('span');
         nameSpan.textContent = o.title || '';
         const pctSpan = document.createElement('span');
@@ -734,16 +739,16 @@
         topRow.append(nameSpan, pctSpan);
         const ptsRow = document.createElement('div');
         ptsRow.className = 'chat__pred-outcome-pts';
-        ptsRow.style.cssText = 'font-size:10px; color:var(--color-muted);';
+        ptsRow.style.cssText = 'font-size:11px; color:var(--color-muted);';
         outDiv.append(topRow, ptsRow);
         outcomesContainer.append(outDiv);
       });
       predBox.append(header, outcomesContainer);
     } else {
       const titleSpan = predBox.querySelector('.chat__pred-title');
-      if (titleSpan) titleSpan.textContent = `[ PREDICTION // ${data.title || 'Bet'} ]`;
+      if (titleSpan) titleSpan.textContent = `Прогноз · ${data.title || 'Ставка'}`;
       const statusSpan = predBox.querySelector('.chat__pred-status');
-      if (statusSpan) statusSpan.textContent = `[ ${String(data.status || 'ACTIVE').toUpperCase()} ]`;
+      if (statusSpan) statusSpan.textContent = predStatusLabel(data.status);
     }
 
     const outEls = outcomesContainer.querySelectorAll('.chat__pred-outcome');
@@ -761,13 +766,25 @@
   }
 
   const demoMode = params.get('demo');
-  if (demoMode) {
+  if (demoMode === 'static') {
+    const STATIC_CHAT = [
+      ['vokiry', 'Привет всем, запускаем проверку нового интерфейса', '#f38ba8', [], 'message', { badges: [{ set: 'broadcaster', version: '1' }], skipAnimation: true }],
+      ['mod_guy', 'Рамки и отступы выглядят намного спокойнее', '#89dceb', [], 'message', { badges: [{ set: 'moderator', version: '1' }], skipAnimation: true }],
+      ['kuro_dev', 'Лирика в OLED-окошке вообще отлично читается', '#cba6f7', [], 'message', { badges: [{ set: 'vip', version: '1' }, { set: 'subscriber', version: '12' }], skipAnimation: true }],
+      ['lin_arch', '0% CPU в простое на месте?', '#94e2d5', [], 'message', { badges: [{ set: 'subscriber', version: '1' }], skipAnimation: true }],
+    ];
+    STATIC_CHAT.forEach(item => addMessage(item[0], item[1], item[2], item[3], item[4], item[5]));
+    if (idleTimer) {
+      clearTimeout(idleTimer);
+      idleTimer = null;
+    }
+  } else if (demoMode) {
     const DEMO_CHAT = [
-      ['streamer', 'welcome everyone to the stream! RainTime', '#f38ba8', [], 'message', { badges: [{ set: 'broadcaster', version: '1' }] }],
-      ['alice', 'hey chat! PogChamp', '#89dceb', [], 'message', { badges: [{ set: 'moderator', version: '1' }] }],
-      ['bob', 'look at this https://media.tenor.com/2l3mQ2s3h38AAAAC/cat-jam.gif LUL', '#cba6f7', [], 'message', { badges: [{ set: 'vip', version: '1' }, { set: 'subscriber', version: '12' }] }],
-      ['carol', 'hype for the stream! OMEGALUL', '#94e2d5', [], 'message', { badges: [{ set: 'subscriber', version: '1' }] }],
-      ['dave', 'greetings from berlin', '#cdd6f4', [], 'message', { badges: [] }],
+      ['vokiry', 'Всем привет на эфире RainTime', '#f38ba8', [], 'message', { badges: [{ set: 'broadcaster', version: '1' }] }],
+      ['alice', 'Привет чат PogChamp', '#89dceb', [], 'message', { badges: [{ set: 'moderator', version: '1' }] }],
+      ['bob', 'Зацените кота https://media.tenor.com/2l3mQ2s3h38AAAAC/cat-jam.gif LUL', '#cba6f7', [], 'message', { badges: [{ set: 'vip', version: '1' }, { set: 'subscriber', version: '12' }] }],
+      ['carol', 'Классный трек OMEGALUL', '#94e2d5', [], 'message', { badges: [{ set: 'subscriber', version: '1' }] }],
+      ['dave', 'Привет из чата', '#cdd6f4', [], 'message', { badges: [] }],
     ];
     let i = 0;
     setInterval(() => {

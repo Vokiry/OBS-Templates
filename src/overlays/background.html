@@ -3,14 +3,17 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>VOKIRY // Background</title>
+  <title>Vokiry · Фон</title>
   <link rel="icon" type="image/svg+xml" href="../assets/brand/favicon.svg">
   <link rel="stylesheet" href="../tokens/tokens.css">
   <link rel="stylesheet" href="../base/reset.css">
   <link rel="stylesheet" href="../components/background.css">
 </head>
 <body>
-  <div class="bg"></div>
+  <div class="bg">
+    <img class="bg__studio" src="../assets/bg/studio-backdrop.webp" alt="" decoding="async">
+    <div class="bg__scrim"></div>
+  </div>
   <div class="hud"><div class="hud__corners"></div></div>
   <script src="../components/api-client.js"></script>
   <script src="overlay.js"></script>
@@ -23,9 +26,27 @@
         if (cleanFx) document.body.classList.add('fx--' + cleanFx);
       }
 
-      // Calm & Reactive: static 0% idle CPU background, live theme updates only
+      const visualParam = (params.get('visual') || '').trim().toLowerCase();
+      const studioStates = new Set(['starting', 'ending', 'brb']);
+      const setStudio = (active) => {
+        document.body.classList.toggle('is-studio', Boolean(active));
+      };
+
+      if (visualParam === 'studio') {
+        setStudio(true);
+      } else if (visualParam === 'grid' || visualParam === 'off') {
+        setStudio(false);
+      }
+
+      // Calm & Reactive: static 0% idle CPU background, live theme and scene state updates
       SystemWS.connect({
-        topics: ['theme_update'],
+        topics: ['theme_update', 'status'],
+        onMessage: (data) => {
+          if (visualParam === 'studio' || visualParam === 'grid' || visualParam === 'off') return;
+          if (data.type === 'status' && data.state) {
+            setStudio(studioStates.has(String(data.state).toLowerCase()));
+          }
+        },
       });
     })();
   </script>

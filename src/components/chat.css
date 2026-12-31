@@ -8,12 +8,14 @@
   height: 520px;
   max-height: 100%;
   background: var(--color-overlay);
-  border: var(--border-width) solid var(--color-border);
+  border: 1px solid var(--color-border);
   box-shadow: inset 0 1px 0 var(--vk-specular-top);
-  border-radius: var(--radius-panel);
-  font-family: var(--font-interface);
+  border-radius: 0;
+  font-family: var(--vk-font-sans);
   overflow: hidden;
-  transition: border-color var(--border-hover-transition), opacity var(--anim-scene, 420ms) var(--anim-ease);
+  transition:
+    border-color var(--vk-dur-fast) var(--vk-ease),
+    opacity var(--anim-scene, 320ms) var(--anim-ease);
 }
 
 .chat.is-idle {
@@ -21,11 +23,7 @@
   pointer-events: none;
 }
 
-.chat:hover {
-  border-color: var(--color-border-hover);
-}
-
-/* Half-screen layout mode: for Starting Soon pre-stream lobby */
+/* Half-screen layout mode: Starting Soon pre-stream lobby */
 .chat--half,
 .chat[data-layout="half"],
 .overlay .chat.chat--half,
@@ -38,7 +36,7 @@
   max-height: 100% !important;
 }
 
-/* Main gameplay sidebar position: fits cleanly between top player and bottom webcam */
+/* Main gameplay sidebar position */
 .overlay--main-right .chat,
 .chat--main-sidebar {
   margin-top: 86px;
@@ -49,7 +47,7 @@
   max-height: calc(1080px - var(--safe-area) * 2 - 86px - 240px);
 }
 
-/* Compact bounding-box mode (?fit=1): declared last with matching specificity to win cascade */
+/* Compact bounding-box mode (?fit=1) */
 .overlay.overlay--fit .chat,
 .overlay.overlay--fit .chat.chat--half,
 .overlay.overlay--fit .chat[data-layout="half"],
@@ -66,49 +64,30 @@
 .chat__header {
   display: flex;
   align-items: center;
+  gap: 8px;
   padding: 8px 12px;
-  border-bottom: var(--border-width) solid var(--color-border-faint);
-  font-size: var(--text-xs);
-  font-weight: var(--text-weight-medium);
-  letter-spacing: var(--letter-spacing-mono);
-  text-transform: lowercase;
-  color: var(--label-color);
+  border-bottom: 1px solid var(--color-border-faint);
+  font-family: var(--vk-font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--vk-text-muted);
   background: var(--color-surface-header);
-  transition: color var(--border-hover-transition);
   user-select: none;
 }
 
-.chat__header::before {
-  content: "[";
-  margin-right: 4px;
-  color: var(--color-muted);
-  opacity: 0.6;
-  transition: color var(--border-hover-transition), opacity var(--border-hover-transition);
-}
-
-.chat__header::after {
-  content: "]";
-  margin-left: 4px;
-  color: var(--color-muted);
-  opacity: 0.6;
-  transition: color var(--border-hover-transition), opacity var(--border-hover-transition);
-}
-
-.chat:hover .chat__header {
-  color: var(--label-hover-color);
-}
-
-.chat:hover .chat__header::before,
-.chat:hover .chat__header::after {
-  color: var(--color-accent);
-  opacity: 1;
+.chat__dot {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  background: var(--color-accent);
+  border-radius: 0;
 }
 
 .chat__body {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  padding: var(--space-2) var(--space-3);
+  gap: 4px;
+  padding: 8px 12px;
   overflow-y: auto;
   overflow-x: hidden;
   flex: 1;
@@ -137,13 +116,12 @@
 .chat__msg {
   display: flex;
   align-items: baseline;
-  gap: 6px;
-  padding: 3px 6px;
+  gap: 8px;
+  padding: 4px 8px;
   border-left: 2px solid transparent;
-  border-radius: var(--radius-panel);
-  font-family: var(--font-chat);
-  font-size: 16px;
-  line-height: 1.32;
+  font-family: var(--vk-font-sans);
+  font-size: 15px;
+  line-height: 1.38;
   transition: background-color var(--anim-fast) var(--anim-ease);
 }
 
@@ -169,18 +147,14 @@
   border-left-color: rgba(var(--accent-secondary-rgb), 0.45);
 }
 
-.chat__msg:hover {
-  background-color: var(--color-hover-tint);
-}
-
 /* Announcement Messages (/announce) */
 .chat__msg--announcement {
   flex-direction: column;
   align-items: stretch;
   gap: 4px;
-  padding: 6px 8px;
+  padding: 8px 12px;
   background: var(--color-surface-header);
-  border: var(--border-width) solid var(--color-border);
+  border: 1px solid var(--color-border);
   border-left: 3px solid var(--color-accent);
   margin: 4px 0;
 }
@@ -188,14 +162,11 @@
 .chat__announcement-header {
   display: flex;
   align-items: center;
-  font-size: 11px;
-  font-weight: var(--text-weight-bold);
-  letter-spacing: var(--letter-spacing-mono);
+  font-size: 12px;
+  font-weight: 600;
   color: var(--color-accent);
-  text-transform: uppercase;
 }
 
-/* Color variations from Twitch announcement API: PRIMARY, BLUE, GREEN, ORANGE, PURPLE */
 .chat__msg--announcement[data-color="primary"],
 .chat__msg--announcement:not([data-color]) {
   border-left-color: var(--color-accent);
@@ -236,46 +207,43 @@
 .chat__msg--reward {
   flex-direction: column;
   align-items: stretch;
-  gap: 3px;
-  padding: 6px 8px;
+  gap: 4px;
+  padding: 8px 12px;
   background: var(--color-accent-subtle);
-  border: var(--border-width) solid var(--color-border);
+  border: 1px solid var(--color-border);
   border-left: 3px solid var(--color-accent);
-  margin: 3px 0;
+  margin: 4px 0;
 }
 
 .chat__reward-header {
-  font-size: 11px;
-  font-weight: var(--text-weight-bold);
-  letter-spacing: var(--letter-spacing-mono);
+  font-size: 12px;
+  font-weight: 600;
   color: var(--color-accent);
-  text-transform: uppercase;
 }
 
 /* Twitch Badges */
 .chat__badges {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
   margin-right: 4px;
   vertical-align: middle;
 }
 
 .chat__badge {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   display: inline-block;
   object-fit: contain;
-  border-radius: var(--radius-panel);
   vertical-align: -3px;
 }
 
-/* Pinned Header Container (Polls, Predictions, Pins) */
+/* Pinned Header Container (Polls, Predictions) */
 .chat__pinned-container {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 0 var(--space-3);
+  gap: 8px;
+  padding: 0 12px;
   background: transparent;
   flex-shrink: 0;
 }
@@ -283,20 +251,19 @@
 .chat__pinned-box {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 6px 10px;
+  gap: 8px;
+  padding: 8px 12px;
   background: var(--color-surface);
-  border: var(--border-width) solid var(--color-border);
-  border-left: 3px solid var(--color-accent);
-  border-radius: var(--radius-panel);
+  border: 1px solid var(--color-border);
+  border-left: 2px solid var(--color-accent);
   animation: pinned-slide-down var(--anim-normal) var(--anim-ease);
-  margin-top: 6px;
+  margin-top: 8px;
 }
 
 @keyframes pinned-slide-down {
   from {
     opacity: 0;
-    transform: translateY(-8px);
+    transform: translateY(-6px);
   }
   to {
     opacity: 1;
@@ -304,34 +271,33 @@
   }
 }
 
-/* Poll Styles */
 .chat__poll-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 11px;
-  font-weight: var(--text-weight-bold);
-  letter-spacing: var(--letter-spacing-mono);
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
   color: var(--color-accent);
-  text-transform: uppercase;
 }
 
 .chat__poll-timer {
+  font-family: var(--vk-font-mono);
   color: var(--color-warning);
   font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
 }
 
 .chat__poll-choices {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  margin-top: 2px;
+  gap: 8px;
 }
 
 .chat__poll-choice {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
   font-size: 12px;
 }
 
@@ -339,20 +305,25 @@
   display: flex;
   justify-content: space-between;
   color: var(--color-text);
-  font-size: 11px;
+  font-size: 12px;
+}
+
+.chat__poll-choice-stat {
+  font-family: var(--vk-font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--vk-text-muted);
 }
 
 .chat__poll-bar {
-  height: 5px;
+  height: 4px;
   background: var(--color-surface-raised);
-  border: var(--border-width) solid var(--color-border-faint);
   overflow: hidden;
 }
 
 .chat__poll-bar-fill {
   height: 100%;
   background: var(--color-accent);
-  transition: width 0.3s ease;
+  transition: width 280ms var(--vk-ease);
 }
 
 .chat__poll-choice.is-winner .chat__poll-bar-fill {
@@ -361,10 +332,9 @@
 
 .chat__poll-choice.is-winner .chat__poll-choice-label {
   color: var(--color-warning);
-  font-weight: var(--text-weight-bold);
+  font-weight: 600;
 }
 
-/* Prediction Styles */
 .chat__pinned-box--prediction {
   border-left-color: var(--color-accent-tertiary);
 }
@@ -373,33 +343,32 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 11px;
-  font-weight: var(--text-weight-bold);
-  letter-spacing: var(--letter-spacing-mono);
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
   color: var(--color-accent-tertiary);
-  text-transform: uppercase;
 }
 
 .chat__pred-status {
+  font-family: var(--vk-font-mono);
   color: var(--color-warning);
+  flex-shrink: 0;
 }
 
 .chat__pred-outcomes {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 6px;
-  margin-top: 3px;
+  gap: 8px;
 }
 
 .chat__pred-outcome {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 4px 6px;
+  gap: 4px;
+  padding: 6px 8px;
   background: var(--vk-surface-oled);
-  border: var(--border-width) solid var(--color-border-faint);
-  box-shadow: var(--vk-shadow-oled);
-  font-size: 11px;
+  border: 1px solid var(--color-border-faint);
+  font-size: 12px;
 }
 
 .chat__pred-outcome--blue {
@@ -417,24 +386,11 @@
 
 .chat__user {
   flex: 0 0 auto;
-  font-family: var(--font-chat);
-  font-size: 16px;
-  line-height: 1.3;
+  font-family: var(--vk-font-sans);
+  font-size: 15px;
+  line-height: 1.35;
   font-weight: 600;
   color: var(--color-accent);
-}
-
-.chat__user::before {
-  content: "[";
-  color: var(--color-muted);
-  opacity: 0.6;
-}
-
-.chat__user::after {
-  content: "]";
-  color: var(--color-muted);
-  opacity: 0.6;
-  margin-right: 4px;
 }
 
 .chat__content {
@@ -448,18 +404,18 @@
 }
 
 .chat__text {
-  font-family: var(--font-chat);
-  font-size: 16px;
-  line-height: 1.3;
+  font-family: var(--vk-font-sans);
+  font-size: 15px;
+  line-height: 1.38;
   color: var(--color-text);
   word-break: break-word;
   overflow-wrap: anywhere;
 }
 
 .chat__emote {
-  height: 25px;
+  height: 24px;
   max-width: 54px;
-  vertical-align: -4px;
+  vertical-align: -5px;
   display: inline-block;
   margin: 0 2px;
   object-fit: contain;
@@ -470,8 +426,7 @@
   max-width: 260px;
   max-height: 160px;
   overflow: hidden;
-  border: var(--border-width) solid var(--color-border-faint);
-  border-radius: var(--radius-panel);
+  border: 1px solid var(--color-border-faint);
   background: var(--color-surface-inset);
   display: inline-flex;
 }

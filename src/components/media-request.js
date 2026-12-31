@@ -99,7 +99,7 @@
 
   function updateQueueBadge() {
     if (!queueBadgeEl) return;
-    queueBadgeEl.textContent = `queue [ ${trackQueue.length} ]`;
+    queueBadgeEl.textContent = `Очередь: ${trackQueue.length}`;
     queueBadgeEl.style.display = trackQueue.length > 0 ? 'inline-block' : 'none';
   }
 
@@ -111,10 +111,10 @@
 
   function updateTrackDisplay(track) {
     const rawUser = track.user || track.donor || '';
-    const cleanUser = !isPlaceholderUser(rawUser) ? String(rawUser).trim() : 'viewer';
+    const cleanUser = !isPlaceholderUser(rawUser) ? String(rawUser).trim() : 'зритель';
     donorEl.textContent = `${cleanUser}${track.amount ? ` · ${track.amount}` : ''}`;
-    titleEl.textContent = track.title || 'YouTube Track';
-    statusEl.textContent = 'PLAYING';
+    titleEl.textContent = track.title || 'YouTube-трек';
+    statusEl.textContent = 'Играет';
     statusEl.style.color = '';
     messageEl.style.color = '';
     messageEl.textContent = track.message || '';
@@ -179,7 +179,7 @@
       trackQueue = requests.slice(1);
       updateQueueBadge();
       updateTrackDisplay(currentTrack);
-      if (isPaused) statusEl.textContent = 'PAUSED';
+      if (isPaused) statusEl.textContent = 'Пауза';
       return;
     }
 
@@ -234,13 +234,13 @@
       return;
     }
     if (errorCode === 101 || errorCode === 150) {
-      showPlaybackError('RESTRICTED // SKIPPING...', '[ ВОСПРОИЗВЕДЕНИЕ ЗАПРЕЩЕНО ПРАВООБЛАДАТЕЛЕМ ]');
+      showPlaybackError('Запрещено автором', 'Воспроизведение запрещено правообладателем');
       schedule(() => skipTrack('blocked_by_owner'), 3500);
     } else if (errorCode === 100) {
-      showPlaybackError('VIDEO NOT FOUND // SKIPPING...', '[ ВИДЕО НЕ НАЙДЕНО, УДАЛЕНО ИЛИ ПРИВАТНОЕ ]');
+      showPlaybackError('Не найдено', 'Видео удалено или закрыто настройками приватности');
       schedule(() => skipTrack('not_found'), 3000);
     } else if (errorCode === 2) {
-      showPlaybackError('INVALID VIDEO ID', '[ НЕКОРРЕКТНЫЙ ID ВИДЕО ]');
+      showPlaybackError('Ошибка ID', 'Некорректный идентификатор видео');
       schedule(() => skipTrack('invalid_param'), 3000);
     } else if ((errorCode === 153 || errorCode === 5) && activePlayerDomain !== 'youtube-nocookie.com') {
       renderIframePlayer(track, playbackGeneration, 'youtube-nocookie.com');
@@ -265,7 +265,7 @@
 
     let started = false;
     let failed = false;
-    statusEl.textContent = 'BUFFERING...';
+    statusEl.textContent = 'Буферизация';
     statusEl.style.color = '';
 
     const handleRelayFailure = (reason) => {
@@ -276,7 +276,7 @@
       if (playbackMode === 'auto') {
         renderIframePlayer(track, generation, null);
       } else {
-        showPlaybackError('RELAY FAILED // SKIPPING...', '[ НЕ УДАЛОСЬ ЗАГРУЗИТЬ ПОТОК YOUTUBE ]');
+        showPlaybackError('Ошибка релея', 'Не удалось загрузить поток YouTube');
         schedule(() => skipTrack('relay_error'), 3000);
       }
     };
@@ -284,7 +284,7 @@
     video.addEventListener('playing', () => {
       if (generation !== playbackGeneration || track !== currentTrack || relayVideo !== video) return;
       started = true;
-      statusEl.textContent = isPaused ? 'PAUSED' : 'PLAYING';
+      statusEl.textContent = isPaused ? 'Пауза' : 'Играет';
       statusEl.style.color = '';
     });
 
@@ -479,7 +479,7 @@
   function onTrackEnded(track = currentTrack) {
     if (!isPlaying || !track || track !== currentTrack) return;
     invalidatePlayback();
-    statusEl.textContent = 'FINISHED';
+    statusEl.textContent = 'Завершено';
     isPlaying = false;
     currentTrack = null;
     notifyBridge({
@@ -541,7 +541,7 @@
       try {
         if (isPaused) relayVideo.pause();
         else relayVideo.play().catch(() => {});
-        statusEl.textContent = isPaused ? 'PAUSED' : 'PLAYING';
+        statusEl.textContent = isPaused ? 'Пауза' : 'Играет';
         return;
       } catch (e) {}
     }
@@ -549,7 +549,7 @@
       try {
         if (isPaused) ytPlayer.pauseVideo();
         else ytPlayer.playVideo();
-        statusEl.textContent = isPaused ? 'PAUSED' : 'PLAYING';
+        statusEl.textContent = isPaused ? 'Пауза' : 'Играет';
         return;
       } catch (e) {}
     }
@@ -558,7 +558,7 @@
       iframe.contentWindow.postMessage(JSON.stringify({
         event: 'command', func: isPaused ? 'pauseVideo' : 'playVideo', args: '',
       }), '*');
-      statusEl.textContent = isPaused ? 'PAUSED' : 'PLAYING';
+      statusEl.textContent = isPaused ? 'Пауза' : 'Играет';
     }
   }
 

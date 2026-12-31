@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <title>VOKIRY // Now Playing & Lyrics</title>
+  <title>Vokiry · Сейчас играет</title>
   <link rel="icon" type="image/svg+xml" href="../assets/brand/favicon.svg">
   <link rel="stylesheet" href="../base/fonts.css">
   <link rel="stylesheet" href="../tokens/tokens.css">
@@ -16,44 +16,40 @@
 <body>
   <div class="overlay">
     <div class="now-playing is-hidden" id="np-card">
-      <!-- Header -->
       <div class="np-header">
-        <span class="np-player-tag" id="np-player">[ NOW PLAYING // MEDIA ]</span>
+        <span class="np-player-tag" id="np-player">Медиа</span>
         <div class="np-header-right">
           <div class="vk-spectrum" id="np-spectrum" aria-hidden="true">
             <span></span><span></span><span></span><span></span><span></span><span></span>
           </div>
-          <span class="np-status-tag is-playing" id="np-status">PLAYING</span>
+          <span class="np-status-tag is-playing" id="np-status">Играет</span>
         </div>
       </div>
 
-      <!-- Main Track Row -->
       <div class="np-body">
         <div class="np-cover-wrap" id="np-cover-box">
-          <img class="np-cover-img" id="np-cover" alt="Album Art">
-          <div class="np-cover-fallback" id="np-fallback">[ NO<br>ART ]</div>
+          <img class="np-cover-img" id="np-cover" alt="Обложка">
+          <div class="np-cover-fallback" id="np-fallback">
+            <img src="../assets/brand/vokiry-mark-mono-light.svg" alt="" width="28" height="28">
+          </div>
         </div>
         <div class="np-meta">
-          <div class="np-title" id="np-title">Waiting for audio...</div>
-          <div class="np-artist" id="np-artist">—</div>
+          <div class="np-title" id="np-title">Ожидание аудио</div>
+          <div class="np-artist" id="np-artist"></div>
           <div class="np-album" id="np-album"></div>
         </div>
       </div>
 
-      <!-- Thin Sky->Mauve Progress Bar -->
       <div class="vk-progress np-progress" id="np-progress">
         <div class="vk-progress__fill" id="np-progress-fill" style="width: 0%;"></div>
       </div>
 
-      <!-- Timeline & ASCII Progress Bar -->
       <div class="np-timeline" id="np-timeline">
-        <span class="np-ascii-bar" id="np-bar">[░░░░░░░░░░░░░░░░░░░░]</span>
+        <span class="np-time-cur" id="np-time-cur">00:00</span>
         <span class="np-time" id="np-time">00:00 / 00:00</span>
       </div>
 
-      <!-- Synchronized Lyrics Teleprompter -->
       <div class="np-lyrics-box" id="np-lyrics-box" style="display: none;">
-        <div class="np-lyrics-header">[ LYRICS // SYNCHRONIZED ]</div>
         <div class="np-lyrics-viewport" id="np-lyrics-viewport">
           <div class="np-lyrics-stream" id="np-lyrics-stream"></div>
         </div>
@@ -76,38 +72,33 @@
       const artistEl = document.getElementById('np-artist');
       const albumEl = document.getElementById('np-album');
       const progressFillEl = document.getElementById('np-progress-fill');
-      const barEl = document.getElementById('np-bar');
+      const timeCurEl = document.getElementById('np-time-cur');
       const timeEl = document.getElementById('np-time');
       const lyricsBox = document.getElementById('np-lyrics-box');
       const lyricsStream = document.getElementById('np-lyrics-stream');
 
-      // Variant styling
-      const variant = params.get('variant') || 'full'; // 'compact' | 'full' | 'starting-soon'
+      const variant = params.get('variant') || 'full';
       if (variant === 'compact') card.classList.add('np--compact');
       if (variant === 'starting-soon') card.classList.add('np--starting-soon');
 
       const showCover = params.get('cover') !== '0';
       if (!showCover) card.classList.add('np--no-cover');
 
-      const rawBarWidth = parseInt(params.get('bar'), 10);
-      const BAR_WIDTH = Number.isFinite(rawBarWidth)
-        ? Math.max(4, Math.min(60, rawBarWidth))
-        : (variant === 'compact' ? 14 : 24);
-      const lyricsMode = params.get('lyrics') || (variant === 'starting-soon' ? 'always' : 'auto'); // 'always' | 'auto' | 'starting' | 'off'
+      const lyricsMode = params.get('lyrics') || (variant === 'starting-soon' ? 'always' : 'auto');
       const rawAutohide = params.has('autohide') ? parseFloat(params.get('autohide')) : NaN;
       const autohideSec = Number.isFinite(rawAutohide) ? Math.max(0, rawAutohide) : 8;
 
-      const LINE_HEIGHT = variant === 'starting-soon' ? 34 : 28; // px per line
+      const LINE_HEIGHT = variant === 'starting-soon' ? 34 : 30;
 
       let activeMediaMode = 'local';
       let lastLocalTrack = null;
 
       coverEl.addEventListener('error', () => {
         coverEl.style.display = 'none';
-        fallbackEl.style.display = 'block';
+        fallbackEl.style.display = 'flex';
       });
 
-      let state = {
+      const state = {
         available: false,
         player: 'media',
         status: 'Stopped',
@@ -118,13 +109,13 @@
         duration_ms: null,
         has_cover: false,
         cover_url: '',
-        source: 'local'
+        source: 'local',
       };
 
       let currentLyrics = {
         instrumental: false,
         has_synced: false,
-        lines: [] // [{t: ms, text: ''}, ...]
+        lines: [],
       };
 
       let systemBroadcastState = 'live';
@@ -140,42 +131,21 @@
         return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
       }
 
-      function renderAsciiBar(currMs, totalMs) {
-        if (!totalMs || totalMs <= 0) {
-          // Streaming or live track: animated marquee
-          const tick = Math.floor((performance.now() / 250) % BAR_WIDTH);
-          let bar = '[';
-          for (let i = 0; i < BAR_WIDTH; i++) {
-            bar += (i === tick || i === (tick + 1) % BAR_WIDTH) ? '█' : '░';
-          }
-          return bar + ']';
-        }
-        const pct = Math.max(0, Math.min(1, currMs / totalMs));
-        const filled = Math.round(pct * BAR_WIDTH);
-        const empty = Math.max(0, BAR_WIDTH - filled);
-        return `[${'█'.repeat(filled)}${'░'.repeat(empty)}]`;
-      }
-
       function updateCardVisibility() {
         if (state.available && state.status === 'Playing' && state.title) {
-          // Track is actively playing -> show immediately and cancel any hide timers
           if (hideTimeout) {
             clearTimeout(hideTimeout);
             hideTimeout = null;
           }
           card.classList.remove('is-hidden');
         } else if (state.available && state.status === 'Paused') {
-          // Track is paused -> auto-hide after autohideSec (default 8s)
-          if (autohideSec > 0) {
-            if (!hideTimeout && !card.classList.contains('is-hidden')) {
-              hideTimeout = setTimeout(() => {
-                card.classList.add('is-hidden');
-                hideTimeout = null;
-              }, autohideSec * 1000);
-            }
+          if (autohideSec > 0 && !hideTimeout && !card.classList.contains('is-hidden')) {
+            hideTimeout = setTimeout(() => {
+              card.classList.add('is-hidden');
+              hideTimeout = null;
+            }, autohideSec * 1000);
           }
         } else {
-          // Track stopped, unavailable, or empty -> cancel any longer Paused timer and hide after 2s
           if (hideTimeout) {
             clearTimeout(hideTimeout);
             hideTimeout = null;
@@ -204,7 +174,7 @@
         } else {
           coverEl.removeAttribute('src');
           coverEl.style.display = 'none';
-          fallbackEl.style.display = 'block';
+          fallbackEl.style.display = 'flex';
         }
       }
 
@@ -220,19 +190,18 @@
         lastActiveIdx = -1;
 
         if (currentLyrics.instrumental) {
-          lyricsStream.innerHTML = '<div class="np-lyric-instrumental">♪ [ INSTRUMENTAL — NO VOCALS ] ♪</div>';
+          lyricsStream.innerHTML = '<div class="np-lyric-instrumental">Инструментальный трек</div>';
           lyricsStream.style.transform = 'translateY(0)';
           return;
         }
 
         const lines = currentLyrics.lines || [];
         if (lines.length === 0) {
-          lyricsStream.innerHTML = '<div class="np-lyric-instrumental">[ NO SYNCHRONIZED LYRICS ]</div>';
+          lyricsStream.innerHTML = '<div class="np-lyric-instrumental">Текст недоступен</div>';
           lyricsStream.style.transform = 'translateY(0)';
           return;
         }
 
-        // Build rolling list of pure lyric lines (NO timestamps)
         const frag = document.createDocumentFragment();
         lines.forEach((line, idx) => {
           const div = document.createElement('div');
@@ -252,17 +221,10 @@
           lastLyricsDisplay = nextDisplay;
           lyricsBox.style.display = nextDisplay;
         }
-        if (nextDisplay === 'none') {
-          return;
-        }
-
-        if (currentLyrics.instrumental || !currentLyrics.lines || currentLyrics.lines.length === 0) {
-          return;
-        }
+        if (nextDisplay === 'none') return;
+        if (currentLyrics.instrumental || !currentLyrics.lines || currentLyrics.lines.length === 0) return;
 
         const lines = currentLyrics.lines;
-
-        // Binary search for active lyric cue
         let low = 0;
         let high = lines.length - 1;
         let activeIdx = -1;
@@ -279,28 +241,19 @@
 
         if (activeIdx !== lastActiveIdx) {
           lastActiveIdx = activeIdx;
-
-          // Update active/past/future classes
           const lineElements = lyricsStream.children;
           for (let i = 0; i < lineElements.length; i++) {
             const el = lineElements[i];
-            if (i < activeIdx) {
-              el.className = 'np-lyric-line is-past';
-            } else if (i === activeIdx) {
-              el.className = 'np-lyric-line is-active';
-            } else {
-              el.className = 'np-lyric-line is-future';
-            }
+            if (i < activeIdx) el.className = 'np-lyric-line is-past';
+            else if (i === activeIdx) el.className = 'np-lyric-line is-active';
+            else el.className = 'np-lyric-line is-future';
           }
-
-          // Smooth teleprompter roll: center active line around row 2 (56px offset)
           const targetY = Math.max(0, (activeIdx * LINE_HEIGHT) - (LINE_HEIGHT * 2));
           lyricsStream.style.transform = `translateY(-${targetY}px)`;
         }
       }
 
-      // Demand-driven 250ms ticker: runs ONLY while actively playing (0% CPU when paused/stopped)
-      let lastBarText = '';
+      let lastTimeCurText = '';
       let lastTimeText = '';
       let lastPctStr = '';
       let tickerTimer = null;
@@ -317,7 +270,7 @@
         }
 
         if (progressFillEl) {
-          const pctVal = (state.duration_ms && state.duration_ms > 0)
+          const pctVal = hasDur
             ? Math.max(0, Math.min(100, (currentPosMs / state.duration_ms) * 100))
             : 100;
           const pctStr = `${pctVal.toFixed(1)}%`;
@@ -327,17 +280,15 @@
           }
         }
 
-        const nextBar = renderAsciiBar(currentPosMs, state.duration_ms);
-        if (nextBar !== lastBarText) {
-          lastBarText = nextBar;
-          barEl.textContent = nextBar;
+        const nextCur = formatTime(currentPosMs);
+        if (nextCur !== lastTimeCurText && timeCurEl) {
+          lastTimeCurText = nextCur;
+          timeCurEl.textContent = nextCur;
         }
-        const nextTime = state.duration_ms
-          ? `${formatTime(currentPosMs)} / ${formatTime(state.duration_ms)}`
-          : `${formatTime(currentPosMs)} / [LIVE]`;
-        if (nextTime !== lastTimeText) {
-          lastTimeText = nextTime;
-          timeEl.textContent = nextTime;
+        const nextTotal = hasDur ? formatTime(state.duration_ms) : 'LIVE';
+        if (nextTotal !== lastTimeText && timeEl) {
+          lastTimeText = nextTotal;
+          timeEl.textContent = nextTotal;
         }
 
         updateLyricsScroll(currentPosMs);
@@ -363,27 +314,34 @@
 
       document.addEventListener('visibilitychange', syncTicker);
 
-      // Handle server updates
+      function formatPlayerName(raw) {
+        const name = String(raw || 'Медиа').trim();
+        if (!name || name.toLowerCase() === 'media') return 'Медиа';
+        if (name.toLowerCase() === 'donatex') return 'DonateX';
+        if (name.toLowerCase() === 'vlc') return 'VLC';
+        return name.charAt(0).toUpperCase() + name.slice(1);
+      }
+
       function applyNowPlaying(payload) {
         Object.assign(state, payload);
         lastPacketTime = performance.now();
 
-        playerEl.textContent = `[ NOW PLAYING // ${String(state.player || 'MEDIA').toUpperCase()} ]`;
-        titleEl.textContent = state.title || 'Unknown Track';
-        artistEl.textContent = state.artist || '—';
+        playerEl.textContent = formatPlayerName(state.player);
+        titleEl.textContent = state.title || 'Неизвестный трек';
+        artistEl.textContent = state.artist || '';
         albumEl.textContent = state.album || '';
         albumEl.style.display = state.album ? 'block' : 'none';
 
         statusEl.className = 'np-status-tag';
         if (state.source === 'donatex' || state.source === 'channel_points') {
           statusEl.classList.add('is-request');
-          statusEl.textContent = 'ORDERED';
+          statusEl.textContent = 'Заказ';
         } else if (state.status === 'Playing') {
           statusEl.classList.add('is-playing');
-          statusEl.textContent = 'PLAYING';
+          statusEl.textContent = 'Играет';
         } else {
           statusEl.classList.add('is-paused');
-          statusEl.textContent = 'PAUSED';
+          statusEl.textContent = 'Пауза';
         }
 
         if (spectrumEl) {
@@ -399,49 +357,45 @@
         currentLyrics = {
           instrumental: payload.instrumental === true || payload.instrumental === 'true',
           has_synced: payload.has_synced === true || payload.has_synced === 'true',
-          lines: payload.lines || []
+          lines: payload.lines || [],
         };
         buildLyricsStreamDOM();
         renderPlaybackFrame();
       }
 
-      // Mock preview mode (?ws=off)
       if (params.get('ws') === 'off') {
         applyNowPlaying({
           available: true,
           player: 'vlc',
           status: 'Playing',
-          title: 'Numb',
-          artist: 'Linkin Park',
-          album: 'Meteora',
-          position_ms: 21500,
-          duration_ms: 186000,
+          title: 'Танцевать',
+          artist: 'Молчат Дома',
+          album: 'Этажи',
+          position_ms: 134000,
+          duration_ms: 202000,
           has_cover: false,
-          cover_url: ''
+          cover_url: '',
         });
         applyLyrics({
           instrumental: false,
           has_synced: true,
           lines: [
-            { t: 10000, text: "I'm tired of being what you want me to be" },
-            { t: 15000, text: "Feeling so faithless, lost under the surface" },
-            { t: 21500, text: "Don't know what you're expecting of me" },
-            { t: 26000, text: "Put under the pressure of walking in your shoes" },
-            { t: 31000, text: "Every step that I take is another mistake to you" },
-            { t: 36000, text: "I've become so numb, I can't feel you there" },
-            { t: 42000, text: "Become so tired, so much more aware" }
-          ]
+            { t: 120000, text: 'Я не умею танцевать' },
+            { t: 126000, text: 'Стою в углу и жду рассвет' },
+            { t: 134000, text: 'Я не умею танцевать, но я хочу' },
+            { t: 141000, text: 'Но я хочу остаться с тобой' },
+            { t: 149000, text: 'Пока не стихнет старый бит' },
+            { t: 156000, text: 'И не погаснет синий свет' },
+          ],
         });
         return;
       }
 
-      // Live WebSocket connection
       SystemWS.connect({
         topics: ['theme_update', 'now_playing', 'lyrics_update', 'status', 'media_mode'],
         onMessage: (data) => {
           if (data.type === 'now_playing') {
             lastLocalTrack = { ...data };
-            // Ignore local MPRIS auto-pause/stopped updates while a DonateX ORDERED track is active
             if (activeMediaMode === 'request') return;
             applyNowPlaying(data);
           } else if (data.type === 'lyrics_update') {
@@ -458,14 +412,14 @@
                 available: true,
                 player: 'donatex',
                 status: 'Playing',
-                title: data.request.title || 'YouTube Track',
-                artist: `Ordered by ${data.request.user || 'viewer'}`,
-                album: data.request.amount ? `Donation: ${data.request.amount}` : '',
+                title: data.request.title || 'YouTube-трек',
+                artist: `Заказал ${data.request.user || 'зритель'}`,
+                album: data.request.amount ? `Донат: ${data.request.amount}` : '',
                 position_ms: 0,
                 duration_ms: null,
                 has_cover: false,
                 cover_url: '',
-                source: 'donatex'
+                source: 'donatex',
               });
             } else if (data.mode === 'local') {
               activeMediaMode = 'local';

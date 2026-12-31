@@ -146,8 +146,8 @@ def build_collection(base_url: str = BASE_URL) -> dict:
         "SYSTEM: Alerts",
         "alerts.html",
         "pos=top-center&fit=1",
-        width=520,
-        height=340,
+        width=480,
+        height=320,
         fps=60,
         shutdown=False,
         audio_monitor=True,
@@ -155,7 +155,7 @@ def build_collection(base_url: str = BASE_URL) -> dict:
 
     # Single unified state indicator (stateless badge; server caches last_status)
     state_ind = _src(
-        "SYSTEM: State", "scene-indicator.html", "state=main&fit=1", width=340, height=52, fps=15, shutdown=True
+        "SYSTEM: State", "scene-indicator.html", "state=main&fit=1", width=320, height=44, fps=15, shutdown=True
     )
 
     chat_half = _src(
@@ -171,8 +171,8 @@ def build_collection(base_url: str = BASE_URL) -> dict:
         "SYSTEM: Chat (Main Sidebar)",
         "chat.html",
         "pos=main-right&fit=1",
-        width=416,
-        height=720,
+        width=400,
+        height=680,
         fps=30,
         shutdown=False,
     )
@@ -180,7 +180,7 @@ def build_collection(base_url: str = BASE_URL) -> dict:
         "SYSTEM: Chat",
         "chat.html",
         "pos=bottom-right&fit=1",
-        width=416,
+        width=400,
         height=540,
         fps=30,
         shutdown=True,
@@ -189,9 +189,9 @@ def build_collection(base_url: str = BASE_URL) -> dict:
     countdown = _src(
         "SYSTEM: Countdown",
         "countdown.html",
-        "minutes=10&pos=center&fit=1",
-        width=460,
-        height=180,
+        "minutes=10&pos=top-left&fit=1",
+        width=560,
+        height=156,
         fps=15,
         shutdown=True,
     )
@@ -199,8 +199,8 @@ def build_collection(base_url: str = BASE_URL) -> dict:
         "SYSTEM: Ending Card",
         "ending-card.html",
         "pos=center&fit=1",
-        width=720,
-        height=400,
+        width=760,
+        height=420,
         fps=15,
         shutdown=True,
     )
@@ -208,8 +208,8 @@ def build_collection(base_url: str = BASE_URL) -> dict:
         "SYSTEM: Media Request",
         "media-request.html",
         "pos=bottom-left&fit=1",
-        width=500,
-        height=420,
+        width=480,
+        height=396,
         fps=30,
         shutdown=False,
         audio_monitor=True,
@@ -219,7 +219,7 @@ def build_collection(base_url: str = BASE_URL) -> dict:
         "goal.html",
         "pos=bottom-center&fit=1",
         width=440,
-        height=124,
+        height=112,
         fps=20,
         shutdown=False,
     )
@@ -228,7 +228,7 @@ def build_collection(base_url: str = BASE_URL) -> dict:
         "tts.html",
         "fit=1",
         width=640,
-        height=180,
+        height=160,
         fps=30,
         shutdown=False,
         audio_monitor=True,
@@ -237,8 +237,8 @@ def build_collection(base_url: str = BASE_URL) -> dict:
         "SYSTEM: Now Playing",
         "now-playing.html",
         "variant=compact&fit=1",
-        width=440,
-        height=124,
+        width=420,
+        height=108,
         fps=30,
         shutdown=False,
     )
@@ -247,7 +247,7 @@ def build_collection(base_url: str = BASE_URL) -> dict:
         "now-playing.html",
         "variant=starting-soon&fit=1",
         width=660,
-        height=480,
+        height=456,
         fps=30,
         shutdown=True,
     )
@@ -278,74 +278,74 @@ def build_collection(base_url: str = BASE_URL) -> dict:
         now_playing_brb,
     ]
 
-    # 2. Build Scenes (ordered layers from bottom to top, with exact (x, y) coordinates on 1920x1080)
+    # 2. Build Scenes (ordered layers from bottom to top, with exact non-overlapping (x, y) on 1920x1080)
     scene_starting = make_scene(
         "SYSTEM: Starting Soon",
         [
             (bg, (0, 0)),
-            (state_ind, (48, 44)),
-            (countdown, (48, 112)),
-            (now_playing_starting, (48, 316)),
+            (state_ind, (48, 40)),
+            (countdown, (48, 100)),
+            (now_playing_starting, (48, 280)),
             (chat_half, (980, 32)),
-            (alerts, (700, 32)),
-            (media_request, (48, 628)),
-            (goal, (740, 924)),
-            (tts, (640, 732)),
+            (alerts, (460, 40)),
+            (media_request, (48, 512)),
+            (tts, (48, 756)),
+            (goal, (48, 928)),
         ],
     )
     scene_main = make_scene(
         "SYSTEM: Main (Gameplay)",
         [
             (bg, (0, 0)),
-            (state_ind, (48, 44)),
-            (now_playing, (32, 96)),
-            (chat_main, (1472, 118)),
-            (alerts, (700, 32)),
-            (media_request, (32, 628)),
-            (goal, (740, 924)),
-            (tts, (640, 732)),
+            (state_ind, (32, 32)),
+            (now_playing, (32, 88)),
+            (chat_main, (1488, 32)),
+            (alerts, (720, 32)),
+            (media_request, (32, 652)),
+            (goal, (740, 936)),
+            (tts, (640, 760)),
         ],
     )
     scene_chatting = make_scene(
         "SYSTEM: Chatting",
         [
             (bg, (0, 0)),
-            (state_ind, (790, 44)),
-            (now_playing, (48, 44)),
-            (chat_standard, (1472, 508)),
-            (alerts, (700, 32)),
-            (media_request, (48, 628)),
-            (goal, (740, 924)),
-            (tts, (640, 732)),
+            (state_ind, (800, 32)),
+            (now_playing, (32, 32)),
+            (chat_standard, (1488, 508)),
+            (alerts, (720, 88)),
+            (media_request, (32, 652)),
+            (goal, (740, 936)),
+            (tts, (640, 760)),
         ],
     )
     scene_focus = make_scene(
         "SYSTEM: Focus",
         [
-            (state_ind, (48, 44)),
-            (alerts, (700, 32)),
-            (tts, (640, 732)),
+            (state_ind, (32, 32)),
+            (alerts, (720, 32)),
+            (tts, (640, 888)),
         ],
     )
     scene_break = make_scene(
         "SYSTEM: Break (BRB)",
         [
             (bg, (0, 0)),
-            (state_ind, (48, 44)),
-            (now_playing_brb, (690, 330)),
-            (chat_standard, (1472, 508)),
-            (alerts, (700, 32)),
-            (media_request, (48, 628)),
-            (goal, (740, 924)),
-            (tts, (640, 732)),
+            (state_ind, (32, 32)),
+            (now_playing_brb, (690, 310)),
+            (chat_standard, (1488, 508)),
+            (alerts, (720, 32)),
+            (media_request, (32, 652)),
+            (goal, (740, 936)),
+            (tts, (640, 760)),
         ],
     )
     scene_ending = make_scene(
         "SYSTEM: Ending",
         [
             (bg, (0, 0)),
-            (state_ind, (48, 44)),
-            (ending_card, (600, 340)),
+            (state_ind, (48, 40)),
+            (ending_card, (580, 330)),
         ],
     )
 

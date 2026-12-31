@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>VOKIRY // Scene Indicator</title>
+  <title>Vokiry · Статус эфира</title>
   <link rel="icon" type="image/svg+xml" href="../assets/brand/favicon.svg">
   <link rel="stylesheet" href="../base/fonts.css">
   <link rel="stylesheet" href="../tokens/tokens.css">
@@ -15,39 +15,39 @@
   <div class="overlay">
     <span class="scene-indicator" data-state="main">
       <span class="scene-indicator__dot"></span>
-      <span class="scene-indicator__value">LIVE / MAIN</span>
+      <span class="scene-indicator__value">LIVE · MAIN</span>
     </span>
   </div>
   <script src="../components/api-client.js"></script>
   <script src="overlay.js"></script>
   <script>
     (() => {
-    const STATES = {
-      offline: 'SYSTEM OFFLINE',
-      starting: 'STARTING SOON',
-      intro: 'INTRO / NOW PLAYING',
-      main: 'LIVE / MAIN',
-      chatting: 'LIVE / CHAT',
-      focus: 'LIVE / FOCUS',
-      brb: 'PAUSED / BRB',
-      ending: 'ENDING',
-    };
-    const rawState = new URLSearchParams(location.search).get('state');
-    const state = rawState ? rawState.trim().toLowerCase() : 'offline';
-    const el = document.querySelector('.scene-indicator');
-    el.dataset.state = state;
-    el.querySelector('.scene-indicator__value').textContent = STATES[state] || state.toUpperCase();
+      const STATES = {
+        offline: 'OFFLINE',
+        starting: 'STARTING SOON',
+        intro: 'INTRO',
+        main: 'LIVE · MAIN',
+        chatting: 'LIVE · CHAT',
+        focus: 'LIVE · FOCUS',
+        brb: 'PAUSED · BRB',
+        ending: 'ENDING',
+      };
+      const rawState = new URLSearchParams(location.search).get('state');
+      const state = rawState ? rawState.trim().toLowerCase() : 'offline';
+      const el = document.querySelector('.scene-indicator');
+      el.dataset.state = state;
+      el.querySelector('.scene-indicator__value').textContent = STATES[state] || state.toUpperCase();
 
-    SystemWS.connect({
-      topics: ['theme_update', 'status'],
-      onMessage: (data) => {
-        if (data.type === 'status' && data.state) {
-          const s = data.state.toLowerCase();
-          el.dataset.state = s;
-          el.querySelector('.scene-indicator__value').textContent = STATES[s] || s.toUpperCase();
-        }
-      },
-    });
+      SystemWS.connect({
+        topics: ['theme_update', 'status'],
+        onMessage: (data) => {
+          if (data.type === 'status' && data.state) {
+            const s = data.state.toLowerCase();
+            el.dataset.state = s;
+            el.querySelector('.scene-indicator__value').textContent = STATES[s] || s.toUpperCase();
+          }
+        },
+      });
     })();
   </script>
 </body>

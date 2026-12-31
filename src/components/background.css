@@ -2,16 +2,42 @@
   position: absolute;
   inset: 0;
   z-index: var(--z-background);
-  background:
-    radial-gradient(ellipse 64% 44% at 24% 0%, rgba(var(--vk-accent-rgb), 0.085), transparent 68%),
-    radial-gradient(ellipse 48% 36% at 88% 92%, rgba(var(--vk-soul-rgb), 0.065), transparent 68%),
-    linear-gradient(rgba(var(--text-rgb), 0.032) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(var(--text-rgb), 0.032) 1px, transparent 1px),
-    var(--color-base);
-  background-size: auto, auto, 64px 64px, 64px 64px, auto;
+  overflow: hidden;
+  background-color: var(--color-base);
+  background-image:
+    linear-gradient(rgba(var(--text-rgb), 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(var(--text-rgb), 0.025) 1px, transparent 1px);
+  background-size: 64px 64px;
 }
 
-/* Crisp 4-corner Swiss Obsidian technical frame (0% idle CPU) */
+.bg__studio {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--vk-dur-scene, 320ms) var(--vk-ease, ease);
+}
+
+.bg__scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    linear-gradient(90deg, rgba(var(--vk-crust-rgb), 0.56) 0%, rgba(var(--vk-crust-rgb), 0.28) 55%, rgba(var(--vk-crust-rgb), 0.54) 100%),
+    linear-gradient(180deg, rgba(var(--vk-crust-rgb), 0.36) 0%, rgba(var(--vk-crust-rgb), 0.14) 50%, rgba(var(--vk-crust-rgb), 0.48) 100%);
+  transition: opacity var(--vk-dur-scene, 320ms) var(--vk-ease, ease);
+}
+
+body.is-studio .bg__studio,
+body.is-studio .bg__scrim {
+  opacity: 1;
+}
+
+/* Quiet 4-corner Swiss Obsidian safe-area frame (0% idle CPU) */
 .hud {
   position: absolute;
   inset: var(--safe-area);
@@ -24,9 +50,9 @@
 .hud::after {
   content: "";
   position: absolute;
-  width: 22px;
-  height: 22px;
-  border: 1.5px solid var(--color-border-hover);
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--color-border-hover);
 }
 
 .hud::before {
@@ -54,9 +80,9 @@
 .hud__corners::after {
   content: "";
   position: absolute;
-  width: 22px;
-  height: 22px;
-  border: 1.5px solid var(--color-border-hover);
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--color-border-hover);
 }
 
 .hud__corners::before {
@@ -74,38 +100,21 @@
   border-color: var(--vk-soul-border);
 }
 
-/* ==========================================================================
-   Visual Effects Variants (Static, 0% idle CPU; toggleable via ?fx=...)
-   ========================================================================== */
-
-/* Variant 1: Subtle CRT Scanlines */
+/* Static optional FX variants (?fx=...) */
 .fx--scanlines::after {
   content: "";
   position: absolute;
   inset: 0;
   z-index: var(--z-transition);
   pointer-events: none;
-  background:
-    repeating-linear-gradient(
-      0deg,
-      rgba(0, 0, 0, 0.22) 0px,
-      rgba(0, 0, 0, 0.22) 1px,
-      transparent 1px,
-      transparent 3px
-    ),
-    linear-gradient(180deg, rgba(var(--accent-rgb), 0.025) 0%, transparent 50%, rgba(0, 0, 0, 0.14) 100%);
-  background-size: 100% 3px, 100% 100%;
-}
-
-/* Variant 2: Swiss Dot-Matrix Grid (zero fake telemetry text) */
-.fx--telemetry .hud::before,
-.fx--telemetry .hud__corners::before {
-  border-color: var(--color-accent);
-}
-
-.fx--telemetry .hud::after,
-.fx--telemetry .hud__corners::after {
-  border-color: var(--vk-soul);
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.2) 0px,
+    rgba(0, 0, 0, 0.2) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  background-size: 100% 3px;
 }
 
 .fx--telemetry::after {
@@ -114,13 +123,10 @@
   inset: 0;
   z-index: var(--z-background);
   pointer-events: none;
-  background:
-    radial-gradient(circle 1.2px at center, var(--color-accent-dim) 1px, transparent 1px);
+  background: radial-gradient(circle 1px at center, rgba(var(--vk-accent-rgb), 0.22) 1px, transparent 1px);
   background-size: 48px 48px;
-  opacity: 0.35;
 }
 
-/* Variant 3: Analog Deep Vignette */
 .fx--vhs::after,
 .fx--vhs-grain::after {
   content: "";
@@ -128,5 +134,5 @@
   inset: 0;
   z-index: var(--z-transition);
   pointer-events: none;
-  background: radial-gradient(ellipse at center, transparent 58%, rgba(0, 0, 0, 0.7) 100%);
+  background: radial-gradient(ellipse at center, transparent 58%, rgba(0, 0, 0, 0.68) 100%);
 }

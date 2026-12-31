@@ -1,13 +1,22 @@
 (() => {
-  const SPIN_FRAMES = ['|', '/', '-', '\\'];
-  const TYPE_INTERVAL_MS = 24;
-  const SPIN_INTERVAL_MS = 90;
-  const BAR_WIDTH = 12;
-  const BAR_FILLED = '█';
-  const BAR_EMPTY = '░';
-  const EXIT_FALLBACK_MS = 600;
-  const NEXT_DELAY_MS = 150;
+  const EXIT_FALLBACK_MS = 280;
+  const NEXT_DELAY_MS = 120;
   const ALLOWED_KINDS = new Set(['donate', 'sub', 'resub', 'gift', 'raid', 'cheer', 'follow', 'default']);
+
+  const TITLE_MAP = {
+    'new donation': 'Новый донат',
+    'donation': 'Новый донат',
+    'new sub': 'Подписка',
+    'sub': 'Подписка',
+    'resub': 'Продление подписки',
+    'gift sub': 'Подарочная подписка',
+    'gift subs': 'Подарочные подписки',
+    'raid': 'Рейд',
+    'cheer': 'Чир',
+    'new follow': 'Новый фолловер',
+    'follow': 'Новый фолловер',
+    'alert': 'Событие',
+  };
 
   const DEFAULT_SOUNDS = {
     donate: { file: '../sounds/donate.wav', volume: 0.8 },
@@ -34,6 +43,12 @@
     const num = Number(val);
     if (!Number.isFinite(num)) return fallback;
     return Math.max(0, Math.min(1, num));
+  }
+
+  function formatAlertTitle(rawTitle) {
+    const clean = String(rawTitle || '').trim();
+    if (!clean) return 'Событие';
+    return TITLE_MAP[clean.toLowerCase()] || clean;
   }
 
   class AlertQueue {
@@ -82,13 +97,13 @@
       if (ALLOWED_KINDS.has(rawKind)) return rawKind;
       if (rawKind === 'donation') return 'donate';
       const t = String(event.title || '').toLowerCase();
-      if (t.includes('resub')) return 'resub';
-      if (t.includes('gift')) return 'gift';
-      if (t.includes('sub')) return 'sub';
-      if (t.includes('raid')) return 'raid';
-      if (t.includes('cheer') || t.includes('bit')) return 'cheer';
-      if (t.includes('donat')) return 'donate';
-      if (t.includes('follow')) return 'follow';
+      if (t.includes('resub') || t.includes('продлен')) return 'resub';
+      if (t.includes('gift') || t.includes('подар')) return 'gift';
+      if (t.includes('sub') || t.includes('подпис')) return 'sub';
+      if (t.includes('raid') || t.includes('рейд')) return 'raid';
+      if (t.includes('cheer') || t.includes('bit') || t.includes('чир')) return 'cheer';
+      if (t.includes('donat') || t.includes('донат')) return 'donate';
+      if (t.includes('follow') || t.includes('фоллов')) return 'follow';
       return 'default';
     }
 
@@ -159,6 +174,7 @@
     show(event) {
       this.activeCount += 1;
       const kind = this.resolveKind(event);
+      const isSticky = Boolean(event.sticky);
       const timers = [];
       const audios = [];
       const controller = new AbortController();
@@ -169,40 +185,33 @@
         el.classList.add('alert--donation');
       }
 
+      const header = document.createElement('div');
+      header.className = 'alert__header';
       const title = document.createElement('span');
       title.className = 'alert__title';
-      const spinner = document.createElement('span');
-      spinner.className = 'alert__spinner';
-      const titleText = document.createElement('span');
-      titleText.textContent = ' ';
-      const cursor = document.createElement('span');
-      cursor.className = 'alert__cursor';
-      cursor.textContent = '_';
-      title.append(spinner, titleText, cursor);
+      title.textContent = formatAlertTitle(event.title);
+      header.append(title);
+
+      const voiceUrl = isSafeHttpUrl(event.voiceUrl) ? event.voiceUrl.trim() : '';
+      const aiVoiceUrl = isSafeHttpUrl(event.aiVoiceUrl) ? event.aiVoiceUrl.trim() : '';
+      if (voiceUrl) {
+        const voiceBadge = document.createElement('span');
+        voiceBadge.className = 'alert__voice-badge';
+        voiceBadge.textContent = 'Голос';
+        header.append(voiceBadge);
+      }
 
       const body = document.createElement('span');
       body.className = 'alert__body';
-      body.textContent = event.body;
+      body.textContent = event.body || '';
 
-      const progress = document.createElement('span');
-      progress.className = 'alert__progress';
+      el.append(header, body);
 
       if (event.message) {
         const msgEl = document.createElement('div');
         msgEl.className = 'alert__message';
         msgEl.textContent = event.message;
-        el.append(title, body, msgEl);
-      } else {
-        el.append(title, body);
-      }
-
-      const voiceUrl = isSafeHttpUrl(event.voiceUrl) ? event.voiceUrl.trim() : '';
-      const aiVoiceUrl = isSafeHttpUrl(event.aiVoiceUrl) ? event.aiVoiceUrl.trim() : '';
-
-      if (voiceUrl) {
-        const voiceBadge = document.createElement('span');
-        voiceBadge.className = 'alert__voice-badge';
-        el.append(voiceBadge);
+        el.append(msgEl);
       }
 
       if (event.aiResponse) {
@@ -210,35 +219,55 @@
         aiEl.className = 'alert__ai';
         const aiLabel = document.createElement('span');
         aiLabel.className = 'alert__ai-label';
-        aiLabel.textContent = '[ ai // response ]:';
-        aiEl.append(aiLabel, document.createTextNode(' ' + event.aiResponse));
+        aiLabel.textContent = 'Ответ';
+        aiEl.append(aiLabel, document.createTextNode(event.aiResponse));
         el.append(aiEl);
       }
 
-      el.append(progress);
+      const meter = document.createElement('div');
+      meter.className = 'alert__meter';
+      const meterFill = document.createElement('div');
+      meterFill.className = 'alert__meter-fill';
+      meter.append(meterFill);
+      el.append(meter);
 
       let activeHoldMs = this.holdMs;
       let dismissTimeout = null;
       const start = performance.now();
 
+      const startMeterTransition = (remainingMs) => {
+        if (this.reducedMotion || isSticky) {
+          meterFill.style.transition = 'none';
+          meterFill.style.transform = isSticky ? 'scaleX(0.68)' : 'scaleX(0)';
+          return;
+        }
+        const safeMs = Math.max(100, remainingMs);
+        meterFill.style.transition = `transform ${safeMs}ms linear`;
+        requestAnimationFrame(() => {
+          meterFill.style.transform = 'scaleX(0)';
+        });
+      };
+
       const scheduleDismiss = (ms) => {
-        if (controller.signal.aborted) return;
+        if (isSticky || controller.signal.aborted) return;
         if (dismissTimeout) clearTimeout(dismissTimeout);
         dismissTimeout = setTimeout(() => this.dismiss(el, timers, audios, controller), ms);
         timers.push(dismissTimeout);
       };
 
       const extendHold = (neededTotalMs) => {
+        if (isSticky) return;
         if (neededTotalMs > activeHoldMs) {
           activeHoldMs = neededTotalMs;
           const remaining = Math.max(800, activeHoldMs - (performance.now() - start));
           scheduleDismiss(remaining);
+          startMeterTransition(remaining);
         }
       };
 
       // Unified sequential audio pipeline: SFX -> voiceUrl -> aiVoiceUrl
       const runAudioPipeline = async () => {
-        if (event.dnd || !this.sfx || this.masterVolume <= 0) return;
+        if (isSticky || event.dnd || !this.sfx || this.masterVolume <= 0) return;
         const soundConfig = this.soundMap[kind] || this.soundMap.default;
         const hasVoice = Boolean(voiceUrl || aiVoiceUrl);
 
@@ -271,76 +300,23 @@
         }
         if (!controller.signal.aborted) {
           scheduleDismiss(800);
+          startMeterTransition(800);
         }
       };
 
-      if (!event.dnd && this.sfx && this.masterVolume > 0) {
+      if (!isSticky && !event.dnd && this.sfx && this.masterVolume > 0) {
         timers.push(setTimeout(() => { runAudioPipeline(); }, 50));
       }
 
-      const safeTitle = String(event.title || '');
-      titleText.textContent = ' ' + safeTitle;
-      progress.textContent = this.bar(1);
-
-      el.style.opacity = '0';
       this.container.prepend(el);
-
-      el.style.height = 'auto';
-      const targetHeight = el.offsetHeight;
-      el.style.height = '0px';
-      void el.offsetHeight;
-
-      titleText.textContent = ' ';
-
       requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          el.style.height = targetHeight + 'px';
-          el.style.opacity = '1';
-        });
+        el.classList.add('is-visible');
+        startMeterTransition(activeHoldMs);
       });
 
-      timers.push(setTimeout(() => {
-        if (el.dataset.dismissed !== '1' && el.style.height !== '0px') {
-          el.style.height = 'auto';
-        }
-      }, 320));
-
-      if (this.reducedMotion || safeTitle.length === 0) {
-        spinner.replaceWith(this.doneMark());
-        cursor.remove();
-        titleText.textContent = ' ' + safeTitle;
-      } else {
-        let frame = 0;
-        let typed = 0;
-        const spinTimer = setInterval(() => {
-          frame = (frame + 1) % SPIN_FRAMES.length;
-          spinner.textContent = SPIN_FRAMES[frame];
-        }, SPIN_INTERVAL_MS);
-        timers.push(spinTimer);
-
-        const typeTimer = setInterval(() => {
-          typed += 1;
-          titleText.textContent = ' ' + safeTitle.slice(0, typed);
-          if (typed >= safeTitle.length) {
-            clearInterval(spinTimer);
-            clearInterval(typeTimer);
-            spinner.replaceWith(this.doneMark());
-            cursor.remove();
-          }
-        }, TYPE_INTERVAL_MS);
-        timers.push(typeTimer);
+      if (!isSticky) {
+        scheduleDismiss(activeHoldMs);
       }
-
-      if (this.reducedMotion) {
-        progress.textContent = this.bar(0);
-      } else {
-        timers.push(setInterval(() => {
-          const left = Math.max(0, 1 - (performance.now() - start) / activeHoldMs);
-          progress.textContent = this.bar(left);
-        }, 100));
-      }
-
-      scheduleDismiss(activeHoldMs);
       this.activeAlerts.push({ el, timers, audios, controller });
     }
 
@@ -349,19 +325,6 @@
         const target = this.activeAlerts[0];
         this.dismiss(target.el, target.timers, target.audios, target.controller);
       }
-    }
-
-    doneMark() {
-      const mark = document.createElement('span');
-      mark.className = 'alert__done';
-      mark.textContent = '>';
-      return mark;
-    }
-
-    bar(fractionLeft) {
-      const clamped = clamp01(fractionLeft, 0);
-      const filled = Math.round(BAR_WIDTH * clamped);
-      return '[' + BAR_FILLED.repeat(filled) + BAR_EMPTY.repeat(BAR_WIDTH - filled) + ']';
     }
 
     dismiss(el, timers, audios = [], controller = null) {
@@ -387,21 +350,9 @@
           }
         });
       }
-      el.style.height = el.offsetHeight + 'px';
-      void el.offsetHeight;
-      requestAnimationFrame(() => {
-        el.style.height = '0px';
-        el.style.opacity = '0';
-      });
-      const onEnd = (e) => {
-        if (e.target === el && e.propertyName === 'height') {
-          el.removeEventListener('transitionend', onEnd);
-          el.remove();
-        }
-      };
-      el.addEventListener('transitionend', onEnd);
+      el.classList.remove('is-visible');
+      el.classList.add('is-exiting');
       setTimeout(() => {
-        el.removeEventListener('transitionend', onEnd);
         el.remove();
       }, EXIT_FALLBACK_MS);
       this.activeCount = Math.max(0, this.activeCount - 1);

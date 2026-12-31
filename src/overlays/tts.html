@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>VOKIRY // TTS</title>
+  <title>Vokiry · Озвучка TTS</title>
   <link rel="icon" type="image/svg+xml" href="../assets/brand/favicon.svg">
   <link rel="stylesheet" href="../base/fonts.css">
   <link rel="stylesheet" href="../tokens/tokens.css">
@@ -26,100 +26,18 @@
   <script src="overlay.js"></script>
   <script>
     (() => {
-    const MAX_QUEUE = 6;
-    const FALLBACK_WATCHDOG_MS = 35000;
-    const queue = [];
-    let isPlaying = false;
-    let currentAudio = null;
-    let currentObjectUrl = null;
-    let currentStartTimer = null;
-    let currentWatchdogTimer = null;
-    let nextTimer = null;
-    let playbackGeneration = 0;
+      const MAX_QUEUE = 6;
+      const FALLBACK_WATCHDOG_MS = 35000;
+      const queue = [];
+      let isPlaying = false;
+      let currentAudio = null;
+      let currentObjectUrl = null;
+      let currentStartTimer = null;
+      let currentWatchdogTimer = null;
+      let nextTimer = null;
+      let playbackGeneration = 0;
 
-    function clearTimers() {
-      if (currentStartTimer !== null) {
-        clearTimeout(currentStartTimer);
-        currentStartTimer = null;
-      }
-      if (currentWatchdogTimer !== null) {
-        clearTimeout(currentWatchdogTimer);
-        currentWatchdogTimer = null;
-      }
-      if (nextTimer !== null) {
-        clearTimeout(nextTimer);
-        nextTimer = null;
-      }
-    }
-
-    function releaseAudio(audio) {
-      if (!audio) return;
-      audio.onended = null;
-      audio.onerror = null;
-      audio.oncanplay = null;
-      audio.oncanplaythrough = null;
-      audio.onloadedmetadata = null;
-      try {
-        audio.pause();
-        audio.removeAttribute('src');
-        audio.load();
-      } catch (e) {}
-    }
-
-    function scheduleNext(generation, delayMs) {
-      if (nextTimer !== null) {
-        clearTimeout(nextTimer);
-        nextTimer = null;
-      }
-      nextTimer = setTimeout(() => {
-        nextTimer = null;
-        if (generation === playbackGeneration) {
-          playNext();
-        }
-      }, delayMs);
-    }
-
-    function playNext() {
-      if (queue.length === 0) {
-        isPlaying = false;
-        hideCard();
-        return;
-      }
-
-      isPlaying = true;
-      const generation = playbackGeneration;
-      const item = queue.shift();
-      if (!item || typeof item.audio_b64 !== 'string' || !item.audio_b64) {
-        scheduleNext(generation, 50);
-        return;
-      }
-
-      let url;
-      try {
-        const mime = (typeof item.audio_mime === 'string' && item.audio_mime.startsWith('audio/'))
-          ? item.audio_mime
-          : 'audio/ogg';
-        url = URL.createObjectURL(b64toBlob(item.audio_b64, mime));
-      } catch (e) {
-        console.warn('tts: invalid base64 audio payload, skipping:', e);
-        scheduleNext(generation, 50);
-        return;
-      }
-
-      if (item.show_card) showCard(item.nickname, item.text);
-      const audio = new Audio();
-      currentAudio = audio;
-      currentObjectUrl = url;
-      audio.preload = 'auto';
-      const itemVol = typeof item.volume === 'number' && isFinite(item.volume) ? item.volume : 0.8;
-      audio.volume = Math.max(0, Math.min(1, itemVol));
-      audio.src = url;
-
-      let started = false;
-      let cleaned = false;
-      const cleanup = () => {
-        if (cleaned) return;
-        cleaned = true;
+      function clearTimers() {
         if (currentStartTimer !== null) {
           clearTimeout(currentStartTimer);
           currentStartTimer = null;
@@ -128,95 +46,177 @@
           clearTimeout(currentWatchdogTimer);
           currentWatchdogTimer = null;
         }
-        releaseAudio(audio);
-        URL.revokeObjectURL(url);
-        if (currentAudio === audio) {
-          currentAudio = null;
-          currentObjectUrl = null;
-          hideCard();
+        if (nextTimer !== null) {
+          clearTimeout(nextTimer);
+          nextTimer = null;
         }
-        if (generation === playbackGeneration) {
-          scheduleNext(generation, 200);
-        }
-      };
+      }
 
-      const armWatchdog = (ms) => {
-        if (currentWatchdogTimer !== null) clearTimeout(currentWatchdogTimer);
-        currentWatchdogTimer = setTimeout(() => {
-          currentWatchdogTimer = null;
-          if (!cleaned && generation === playbackGeneration && currentAudio === audio) {
-            console.warn('tts: playback watchdog triggered, advancing queue');
-            cleanup();
+      function releaseAudio(audio) {
+        if (!audio) return;
+        audio.onended = null;
+        audio.onerror = null;
+        audio.oncanplay = null;
+        audio.oncanplaythrough = null;
+        audio.onloadedmetadata = null;
+        try {
+          audio.pause();
+          audio.removeAttribute('src');
+          audio.load();
+        } catch (e) {}
+      }
+
+      function scheduleNext(generation, delayMs) {
+        if (nextTimer !== null) {
+          clearTimeout(nextTimer);
+          nextTimer = null;
+        }
+        nextTimer = setTimeout(() => {
+          nextTimer = null;
+          if (generation === playbackGeneration) {
+            playNext();
           }
-        }, ms);
-      };
-
-      const startPlayback = () => {
-        if (started || generation !== playbackGeneration || currentAudio !== audio) return;
-        started = true;
-        audio.play().catch(cleanup);
-      };
-
-      audio.onloadedmetadata = () => {
-        if (generation !== playbackGeneration || currentAudio !== audio) return;
-        if (audio.duration && isFinite(audio.duration) && audio.duration > 0) {
-          armWatchdog(Math.min(60000, Math.round(audio.duration * 1000) + 5000));
-        }
-      };
-      audio.onended = cleanup;
-      audio.onerror = cleanup;
-      audio.oncanplay = startPlayback;
-      audio.oncanplaythrough = startPlayback;
-      armWatchdog(FALLBACK_WATCHDOG_MS);
-      currentStartTimer = setTimeout(startPlayback, 80);
-    }
-
-    function stopAll() {
-      playbackGeneration += 1;
-      queue.length = 0;
-      clearTimers();
-      if (currentAudio) {
-        const audio = currentAudio;
-        currentAudio = null;
-        releaseAudio(audio);
+        }, delayMs);
       }
-      if (currentObjectUrl) {
-        URL.revokeObjectURL(currentObjectUrl);
-        currentObjectUrl = null;
-      }
-      isPlaying = false;
-      hideCard();
-    }
 
-    function showCard(nickname, text) {
-      document.getElementById('tts-user').textContent = nickname || '???';
-      document.getElementById('tts-text').textContent = text || '';
-      document.getElementById('tts-card').classList.add('is-visible');
-    }
-
-    function hideCard() {
-      document.getElementById('tts-card').classList.remove('is-visible');
-    }
-
-    function b64toBlob(b64, type) {
-      const bin = atob(b64);
-      const bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      return new Blob([bytes], { type });
-    }
-
-    SystemWS.connect({
-      topics: ['theme_update', 'tts_speak', 'tts_stop'],
-      onMessage: (data) => {
-        if (data.type === 'tts_speak') {
-          while (queue.length >= MAX_QUEUE) queue.shift();
-          queue.push(data);
-          if (!isPlaying) playNext();
-        } else if (data.type === 'tts_stop') {
-          stopAll();
+      function playNext() {
+        if (queue.length === 0) {
+          isPlaying = false;
+          hideCard();
+          return;
         }
-      },
-    });
+
+        isPlaying = true;
+        const generation = playbackGeneration;
+        const item = queue.shift();
+        if (!item || typeof item.audio_b64 !== 'string' || !item.audio_b64) {
+          scheduleNext(generation, 50);
+          return;
+        }
+
+        let url;
+        try {
+          const mime = (typeof item.audio_mime === 'string' && item.audio_mime.startsWith('audio/'))
+            ? item.audio_mime
+            : 'audio/ogg';
+          url = URL.createObjectURL(b64toBlob(item.audio_b64, mime));
+        } catch (e) {
+          console.warn('tts: invalid base64 audio payload, skipping:', e);
+          scheduleNext(generation, 50);
+          return;
+        }
+
+        if (item.show_card) showCard(item.nickname, item.text);
+        const audio = new Audio();
+        currentAudio = audio;
+        currentObjectUrl = url;
+        audio.preload = 'auto';
+        const itemVol = typeof item.volume === 'number' && isFinite(item.volume) ? item.volume : 0.8;
+        audio.volume = Math.max(0, Math.min(1, itemVol));
+        audio.src = url;
+
+        let started = false;
+        let cleaned = false;
+        const cleanup = () => {
+          if (cleaned) return;
+          cleaned = true;
+          if (currentStartTimer !== null) {
+            clearTimeout(currentStartTimer);
+            currentStartTimer = null;
+          }
+          if (currentWatchdogTimer !== null) {
+            clearTimeout(currentWatchdogTimer);
+            currentWatchdogTimer = null;
+          }
+          releaseAudio(audio);
+          URL.revokeObjectURL(url);
+          if (currentAudio === audio) {
+            currentAudio = null;
+            currentObjectUrl = null;
+            hideCard();
+          }
+          if (generation === playbackGeneration) {
+            scheduleNext(generation, 200);
+          }
+        };
+
+        const armWatchdog = (ms) => {
+          if (currentWatchdogTimer !== null) clearTimeout(currentWatchdogTimer);
+          currentWatchdogTimer = setTimeout(() => {
+            currentWatchdogTimer = null;
+            if (!cleaned && generation === playbackGeneration && currentAudio === audio) {
+              console.warn('tts: playback watchdog triggered, advancing queue');
+              cleanup();
+            }
+          }, ms);
+        };
+
+        const startPlayback = () => {
+          if (started || generation !== playbackGeneration || currentAudio !== audio) return;
+          started = true;
+          audio.play().catch(cleanup);
+        };
+
+        audio.onloadedmetadata = () => {
+          if (generation !== playbackGeneration || currentAudio !== audio) return;
+          if (audio.duration && isFinite(audio.duration) && audio.duration > 0) {
+            armWatchdog(Math.min(60000, Math.round(audio.duration * 1000) + 5000));
+          }
+        };
+        audio.onended = cleanup;
+        audio.onerror = cleanup;
+        audio.oncanplay = startPlayback;
+        audio.oncanplaythrough = startPlayback;
+        armWatchdog(FALLBACK_WATCHDOG_MS);
+        currentStartTimer = setTimeout(startPlayback, 80);
+      }
+
+      function stopAll() {
+        playbackGeneration += 1;
+        queue.length = 0;
+        clearTimers();
+        if (currentAudio) {
+          const audio = currentAudio;
+          currentAudio = null;
+          releaseAudio(audio);
+        }
+        if (currentObjectUrl) {
+          URL.revokeObjectURL(currentObjectUrl);
+          currentObjectUrl = null;
+        }
+        isPlaying = false;
+        hideCard();
+      }
+
+      function showCard(nickname, text) {
+        document.getElementById('tts-user').textContent = nickname || 'Зритель';
+        document.getElementById('tts-text').textContent = text || '';
+        document.getElementById('tts-card').classList.add('is-visible');
+      }
+
+      function hideCard() {
+        document.getElementById('tts-card').classList.remove('is-visible');
+      }
+
+      function b64toBlob(b64, type) {
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return new Blob([bytes], { type });
+      }
+
+      SystemWS.connect({
+        topics: ['theme_update', 'tts_speak', 'tts_stop'],
+        onMessage: (data) => {
+          if (data.type === 'tts_speak') {
+            while (queue.length >= MAX_QUEUE) queue.shift();
+            queue.push(data);
+            if (!isPlaying) playNext();
+          } else if (data.type === 'tts_stop') {
+            stopAll();
+          }
+        },
+      });
     })();
   </script>
 </body>

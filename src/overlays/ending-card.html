@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>VOKIRY // Ending Card</title>
+  <title>Vokiry · Финал эфира</title>
   <link rel="icon" type="image/svg+xml" href="../assets/brand/favicon.svg">
   <link rel="stylesheet" href="../base/fonts.css">
   <link rel="stylesheet" href="../tokens/tokens.css">
@@ -14,83 +14,85 @@
 <body>
   <div class="overlay overlay--center">
     <div class="ending-card">
-      <span class="ending-card__status">ending transmission</span>
-      <span class="ending-card__message">thanks for watching</span>
+      <img class="ending-card__mark" src="../assets/brand/vokiry-mark.svg" alt="Vokiry" width="32" height="32">
+      <h1 class="ending-card__message">Спасибо за просмотр</h1>
       <div class="ending-card__next">
-        <span class="ending-card__label">next stream</span>
-        <span class="ending-card__time">fri 20:00</span>
+        <span class="ending-card__label">Следующий эфир</span>
+        <span class="ending-card__time">Пт 20:00</span>
       </div>
       <div class="ending-card__links">
-        <span id="link-twitch">twitch.tv/channel</span>
-        <span id="link-discord">discord.gg/channel</span>
+        <span id="link-twitch">twitch.tv/vokiry</span>
+        <span id="link-discord">t.me/vokiry</span>
       </div>
-      <span class="ending-card__offline">system offline</span>
     </div>
   </div>
   <script src="../components/api-client.js"></script>
   <script src="overlay.js"></script>
   <script>
     (() => {
-    const params = new URLSearchParams(location.search);
-    const msgEl = document.querySelector('.ending-card__message');
-    const nextWrap = document.querySelector('.ending-card__next');
-    const timeEl = document.querySelector('.ending-card__time');
-    const linksWrap = document.querySelector('.ending-card__links');
+      const params = new URLSearchParams(location.search);
+      const msgEl = document.querySelector('.ending-card__message');
+      const nextWrap = document.querySelector('.ending-card__next');
+      const timeEl = document.querySelector('.ending-card__time');
+      const linksWrap = document.querySelector('.ending-card__links');
 
-    const overrides = {
-      message: params.get('message'),
-      next: params.get('next'),
-      twitch: params.get('twitch'),
-      discord: params.get('discord'),
-    };
+      const overrides = {
+        message: params.get('message'),
+        next: params.get('next'),
+        twitch: params.get('twitch'),
+        discord: params.get('discord'),
+      };
 
-    function applyEndingConfig(cfg = {}) {
-      const message = overrides.message ?? cfg.message ?? 'thanks for watching';
-      const next = overrides.next ?? cfg.next_stream ?? 'fri 20:00';
-      const twitch = overrides.twitch ?? cfg.twitch ?? '';
-      const discord = overrides.discord ?? cfg.discord ?? '';
-
-      if (msgEl) msgEl.textContent = message;
-      if (nextWrap && timeEl) {
-        if (next) {
-          nextWrap.style.display = '';
-          timeEl.textContent = next;
-        } else {
-          nextWrap.style.display = 'none';
-        }
+      function normalizeMessage(raw) {
+        const val = String(raw || '').trim();
+        if (!val || val.toLowerCase() === 'thanks for watching') return 'Спасибо за просмотр';
+        return val;
       }
-      if (linksWrap) {
-        const items = [twitch, discord].map(s => String(s || '').trim()).filter(Boolean);
-        if (items.length > 0) {
-          linksWrap.style.display = '';
-          linksWrap.innerHTML = '';
-          for (const text of items) {
-            const span = document.createElement('span');
-            span.textContent = text;
-            linksWrap.appendChild(span);
+
+      function applyEndingConfig(cfg = {}) {
+        const message = normalizeMessage(overrides.message ?? cfg.message);
+        const next = overrides.next ?? cfg.next_stream ?? 'Пт 20:00';
+        const twitch = overrides.twitch ?? cfg.twitch ?? '';
+        const discord = overrides.discord ?? cfg.discord ?? '';
+
+        if (msgEl) msgEl.textContent = message;
+        if (nextWrap && timeEl) {
+          if (next) {
+            nextWrap.style.display = '';
+            timeEl.textContent = next;
+          } else {
+            nextWrap.style.display = 'none';
           }
-        } else if (!cfg._fromServer) {
-          // Keep clean fallback placeholders before config arrives
-        } else {
-          linksWrap.style.display = 'none';
+        }
+        if (linksWrap) {
+          const items = [twitch, discord].map(s => String(s || '').trim()).filter(Boolean);
+          if (items.length > 0) {
+            linksWrap.style.display = '';
+            linksWrap.innerHTML = '';
+            for (const text of items) {
+              const span = document.createElement('span');
+              span.textContent = text;
+              linksWrap.appendChild(span);
+            }
+          } else if (cfg._fromServer) {
+            linksWrap.style.display = 'none';
+          }
         }
       }
-    }
 
-    // Apply URL query overrides immediately
-    applyEndingConfig({
-      twitch: overrides.twitch ?? 'twitch.tv/channel',
-      discord: overrides.discord ?? 'discord.gg/channel',
-    });
+      applyEndingConfig({
+        twitch: overrides.twitch ?? 'twitch.tv/vokiry',
+        discord: overrides.discord ?? 't.me/vokiry',
+      });
 
-    SystemWS.connect({
-      topics: ['theme_update', 'ending_config'],
-      onMessage: (data) => {
-        if (data.type === 'ending_config') {
-          applyEndingConfig({ ...data, _fromServer: true });
-        }
-      },
-    });
+      SystemWS.connect({
+        topics: ['theme_update', 'ending_config'],
+        onMessage: (data) => {
+          if (data.type === 'ending_config') {
+            applyEndingConfig({ ...data, _fromServer: true });
+          }
+        },
+      });
     })();
   </script>
 </body>
